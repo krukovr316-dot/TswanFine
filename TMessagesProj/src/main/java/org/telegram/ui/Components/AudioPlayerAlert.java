@@ -227,6 +227,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
     private ActionBarMenuSubItem repeatListItem;
     private ActionBarMenuSubItem shuffleListItem;
     private ActionBarMenuSubItem reverseOrderItem;
+    private ActionBarMenuSubItem topToBottomOrderItem;
     private ImageView playButton;
     private PlayPauseDrawable playPauseDrawable;
     private FrameLayout blurredView;
@@ -1000,10 +1001,14 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         shuffleListItem = repeatButton.addSubItem(2, R.drawable.player_new_shuffle, LocaleController.getString(R.string.ShuffleList));
         repeatButton.addColoredGap().getLayoutParams().height = dp(4);
         reverseOrderItem = repeatButton.addSubItem(1, R.drawable.player_new_order, LocaleController.getString(R.string.ReverseOrder));
+        topToBottomOrderItem = repeatButton.addSubItem(5, R.drawable.player_new_order, LocaleController.getString(R.string.PlaybackOrderTopToBottom));
         repeatButton.setShowedFromBottom(true);
 
         repeatButton.setDelegate(id -> {
-            if (id == 1 || id == 2) {
+            if (id == 5) {
+                boolean enableTopToBottom = !SharedConfig.musicTopToBottom || SharedConfig.shuffleMusic;
+                SharedConfig.setMusicTopToBottom(enableTopToBottom);
+            } else if (id == 1 || id == 2) {
                 boolean oldReversed = SharedConfig.playOrderReversed;
                 if (SharedConfig.playOrderReversed && id == 1 || SharedConfig.shuffleMusic && id == 2) {
                     MediaController.getInstance().setPlaybackOrderType(0);
@@ -2344,6 +2349,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
     private void updateSubMenu() {
         setMenuItemChecked(shuffleListItem, SharedConfig.shuffleMusic);
         setMenuItemChecked(reverseOrderItem, SharedConfig.playOrderReversed);
+        setMenuItemChecked(topToBottomOrderItem, SharedConfig.musicTopToBottom && !SharedConfig.shuffleMusic);
         setMenuItemChecked(repeatListItem, SharedConfig.repeatMode == 1);
         setMenuItemChecked(repeatSongItem, SharedConfig.repeatMode == 2);
     }

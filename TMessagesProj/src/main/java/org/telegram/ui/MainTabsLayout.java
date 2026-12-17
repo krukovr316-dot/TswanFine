@@ -50,10 +50,27 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
 
     private final Theme.ResourcesProvider resourcesProvider;
+    private Runnable onSwipeUpListener;
+    private final Paint tswanBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint tswanBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint tswanGarlandWirePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint tswanGarlandGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint tswanGarlandBulbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path tswanGarlandPath = new Path();
+    private final android.graphics.RectF tswanPillRect = new android.graphics.RectF();
 
     public MainTabsLayout(Context context, Theme.ResourcesProvider resourcesProvider) {
         super(context);
         this.resourcesProvider = resourcesProvider;
+        tswanBorderPaint.setStyle(Paint.Style.STROKE);
+        tswanBorderPaint.setStrokeWidth(AndroidUtilities.dpf2(1.1f));
+        tswanGarlandWirePaint.setStyle(Paint.Style.STROKE);
+        tswanGarlandWirePaint.setStrokeCap(Paint.Cap.ROUND);
+        tswanGarlandWirePaint.setStrokeWidth(AndroidUtilities.dpf2(1.2f));
+    }
+
+    public void setOnSwipeUpListener(@Nullable Runnable listener) {
+        this.onSwipeUpListener = listener;
     }
 
     private static final float[] PASS_TEXT_SIZES_DP = {12f, 12f, 10f};
@@ -330,11 +347,19 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
+        final com.th3nekit.finegram.tswan.TswanAppearanceConfig.Palette tswanPalette =
+                com.th3nekit.finegram.tswan.TswanAppearanceConfig.resolvePalette(resourcesProvider);
+        tswanPillRect.set(dp(6), dp(5), getWidth() - dp(6), getHeight() - dp(5));
+        final float pillRadius = tswanPillRect.height() / 2f;
+        tswanBgPaint.setColor(tswanPalette.getBottomPillBg());
+        canvas.drawRoundRect(tswanPillRect, pillRadius, pillRadius, tswanBgPaint);
+
         if (drawCustomSelector) {
             final float x = animatedLongSelectedViewCenterX + animatedLongSelectedViewOffsetX;
             final float sWidth = getInterpolatedWidthByX(x, this);
             final float sHeight = getHeight() - getPaddingTop() - getPaddingBottom();
 
+            selectorPaint.setColor(tswanPalette.getBottomActiveChip());
             canvas.drawRoundRect(
                     x - sWidth / 2f, (getHeight() - sHeight) / 2f,
                     x + sWidth / 2f, (getHeight() + sHeight) / 2f,
@@ -342,6 +367,26 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         }
 
         super.dispatchDraw(canvas);
+
+        tswanBorderPaint.setColor(tswanPalette.getBottomPillStroke());
+        canvas.drawRoundRect(tswanPillRect, pillRadius, pillRadius, tswanBorderPaint);
+
+        if (com.th3nekit.finegram.tswan.TswanAppearanceConfig.getGarlandEnabled()) {
+            com.th3nekit.finegram.tswan.TswanEffectsOverlay.drawGarlandStrip(
+                    canvas,
+                    tswanPillRect.left + dp(18),
+                    tswanPillRect.right - dp(18),
+                    tswanPillRect.top + dp(1.5f),
+                    SystemClock.uptimeMillis(),
+                    tswanGarlandWirePaint,
+                    tswanGarlandGlowPaint,
+                    tswanGarlandBulbPaint,
+                    tswanGarlandPath,
+                    null,
+                    AndroidUtilities.dpf2(4.2f)
+            );
+            postInvalidateOnAnimation();
+        }
     }
 
 
@@ -445,6 +490,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
     private float touchDownX;
     private float touchDownY;
+    private int activePointerId = MotionEvent.INVALID_POINTER_ID;
     private boolean dragCandidate;
     private boolean dragMoved;
     private boolean consumeUntilUp;
@@ -509,20 +555,37 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         }
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                touchDownX = event.getX();
-                touchDownY = event.getY();
+                activePointerId = event.getPointerId(0);
+                touchDownX = event.getX(0);
+                touchDownY = event.getY(0);
                 touchDownTime = SystemClock.uptimeMillis();
                 dragCandidate = findChildUnder(this, touchDownX, touchDownY) != null;
                 dragMoved = false;
                 break;
             case MotionEvent.ACTION_MOVE:
                 if (dragCandidate && event.getPointerCount() == 1) {
-                    float dx = Math.abs(event.getX() - touchDownX);
-                    float dy = Math.abs(event.getY() - touchDownY);
+                    int pointerIndex = event.findPointerIndex(activePointerId);
+                    if (pointerIndex < 0) {
+                        cancelTabGesture();
+                        return true;
+                    }
+                    float x = event.getX(pointerIndex);
+                    float y = event.getY(pointerIndex);
+                    float rawDy = y - touchDownY;
+                    float dx = Math.abs(x - touchDownX);
+                    float dy = Math.abs(rawDy);
                     int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+                    if (rawDy < -dp(24) && dy > dx * 1.15f && onSwipeUpListener != null) {
+                        dragCandidate = false;
+                        consumeUntilUp = true;
+                        for (int i = 0; i < getChildCount(); i++) getChildAt(i).cancelLongPress();
+                        performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+                        onSwipeUpListener.run();
+                        return true;
+                    }
                     if (dx > slop && dx > dy) {
                         dragMoved = true;
-                        startDrag(event.getX(), event.getY());
+                        startDrag(x, y);
                         return true;
                     }
                     if (dy > slop) {
@@ -531,13 +594,48 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                     }
                 }
                 break;
+            case MotionEvent.ACTION_POINTER_DOWN:
+                if (dragCandidate || isInLongPress) {
+                    cancelGestureForMultitouch(event);
+                    return true;
+                }
+                break;
+            case MotionEvent.ACTION_POINTER_UP:
+                if (dragCandidate || isInLongPress) {
+                    cancelGestureForMultitouch(event);
+                    return true;
+                }
+                break;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
-            case MotionEvent.ACTION_POINTER_DOWN:
+                activePointerId = MotionEvent.INVALID_POINTER_ID;
                 dragCandidate = false;
                 break;
         }
         return isInLongPress || super.onInterceptTouchEvent(event);
+    }
+
+    private void cancelGestureForMultitouch(MotionEvent event) {
+        int pointerIndex = activePointerId == MotionEvent.INVALID_POINTER_ID
+                ? -1 : event.findPointerIndex(activePointerId);
+        if (pointerIndex < 0) {
+            pointerIndex = Math.min(event.getActionIndex(), event.getPointerCount() - 1);
+        }
+        float x = pointerIndex >= 0 ? event.getX(pointerIndex) : touchDownX;
+        float y = pointerIndex >= 0 ? event.getY(pointerIndex) : touchDownY;
+        if (isInLongPress) {
+            finishDrag(x, y, true);
+        } else {
+            dragCandidate = false;
+            dragMoved = false;
+            AndroidUtilities.cancelRunOnUIThread(openHeldMenu);
+            activePointerId = MotionEvent.INVALID_POINTER_ID;
+        }
+        consumeUntilUp = true;
+        for (int i = 0; i < getChildCount(); i++) {
+            getChildAt(i).cancelLongPress();
+        }
+        if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
     }
 
     private void startDrag(float x, float y) {
@@ -571,9 +669,11 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         selectedTabPositionOffsetX.cancel();
         animatedLongSelectedViewOffsetX = 0;
         View selected = findSelectedTab();
-        if (drawCustomSelector && !cancelled && moved && selected != null) {
+        activePointerId = MotionEvent.INVALID_POINTER_ID;
+        if (drawCustomSelector && selected != null) {
             selectedTabPositionX.animateToFinalPosition(selected.getX() + selected.getWidth() / 2f);
-            AndroidUtilities.runOnUIThread(restoreDrawSelector, 450);
+            AndroidUtilities.cancelRunOnUIThread(restoreDrawSelector);
+            AndroidUtilities.runOnUIThread(restoreDrawSelector, cancelled ? 300 : 380);
         } else {
             AndroidUtilities.cancelRunOnUIThread(restoreDrawSelector);
             setSkipDrawSelector(false);
@@ -589,6 +689,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         if (consumeUntilUp) {
             if (event.getActionMasked() == MotionEvent.ACTION_UP || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
                 consumeUntilUp = false;
+                activePointerId = MotionEvent.INVALID_POINTER_ID;
                 if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
             }
             return true;
@@ -596,29 +697,47 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         if (!isInLongPress) return super.onTouchEvent(event);
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_MOVE:
-                float dx = Math.abs(event.getX() - touchDownX);
-                float dy = Math.abs(event.getY() - touchDownY);
+                int pointerIndex = event.findPointerIndex(activePointerId);
+                if (pointerIndex < 0) {
+                    finishDrag(touchDownX, touchDownY, true);
+                    consumeUntilUp = true;
+                    break;
+                }
+                float x = event.getX(pointerIndex);
+                float y = event.getY(pointerIndex);
+                float dx = Math.abs(x - touchDownX);
+                float dy = Math.abs(y - touchDownY);
                 int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
                 if (dy > slop && dy > dx) {
-                    finishDrag(event.getX(), event.getY(), true);
+                    finishDrag(x, y, true);
                     consumeUntilUp = true;
                     break;
                 }
                 if (dx > slop) dragMoved = true;
                 View previousTarget = lastLongSelectedView;
-                checkPivot(this, event.getX(), event.getY());
-                checkLongMove(event.getX(), event.getY(), false, false);
-                if (previousTarget != lastLongSelectedView || Math.abs(event.getX() - holdX) > slop || Math.abs(event.getY() - holdY) > slop) {
-                    scheduleHeldMenu(event.getX(), event.getY(), 1000);
+                checkPivot(this, x, y);
+                checkLongMove(x, y, false, false);
+                if (previousTarget != lastLongSelectedView || Math.abs(x - holdX) > slop || Math.abs(y - holdY) > slop) {
+                    scheduleHeldMenu(x, y, 1000);
                 }
                 break;
-            case MotionEvent.ACTION_UP:
-                finishDrag(event.getX(), event.getY(), false);
+            case MotionEvent.ACTION_UP: {
+                int upIndex = activePointerId == MotionEvent.INVALID_POINTER_ID ? event.getActionIndex() : event.findPointerIndex(activePointerId);
+                if (upIndex < 0) upIndex = event.getActionIndex();
+                finishDrag(event.getX(upIndex), event.getY(upIndex), false);
+                consumeUntilUp = false;
                 break;
-            case MotionEvent.ACTION_CANCEL:
+            }
+            case MotionEvent.ACTION_CANCEL: {
+                float cancelX = event.getPointerCount() > 0 ? event.getX(0) : touchDownX;
+                float cancelY = event.getPointerCount() > 0 ? event.getY(0) : touchDownY;
+                finishDrag(cancelX, cancelY, true);
+                consumeUntilUp = false;
+                break;
+            }
             case MotionEvent.ACTION_POINTER_DOWN:
-                finishDrag(event.getX(), event.getY(), true);
-                consumeUntilUp = event.getActionMasked() != MotionEvent.ACTION_CANCEL;
+            case MotionEvent.ACTION_POINTER_UP:
+                cancelGestureForMultitouch(event);
                 break;
         }
         return true;
@@ -647,6 +766,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         dragMoved = false;
         lastLongSelectedView = null;
         consumeUntilUp = false;
+        activePointerId = MotionEvent.INVALID_POINTER_ID;
         setSkipDrawSelector(false);
         animatorIsScaled.setValue(false, false);
         for (int i = 0; i < getChildCount(); i++) {

@@ -412,7 +412,7 @@ object FGMessageMenuInjector {
         options: ArrayList<Int?>,
         icons: ArrayList<Int?>
     ) {
-        if (message == null || !com.th3nekit.finegram.core.configs.FinegramPrivacyConfig.keepEdits) {
+        if (message == null) {
             return
         }
         val owner = message.messageOwner ?: return

@@ -2472,14 +2472,20 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
 
     @Override
     public boolean presentFragment(NavigationParams params) {
+        if (params == null) {
+            return false;
+        }
         BaseFragment fragment = params.fragment;
+        if (fragment == null) {
+            return false;
+        }
         boolean removeLast = params.removeLast;
         boolean forceWithoutAnimation = params.noAnimation;
         boolean check = params.checkPresentFromDelegate;
         boolean preview = params.preview;
         ActionBarPopupWindow.ActionBarPopupWindowLayout menu = params.menuView;
 
-        if (fragment == null || checkTransitionAnimation() || delegate != null && check && !delegate.needPresentFragment(this, params) || !fragment.onFragmentCreate()) {
+        if (checkTransitionAnimation() || delegate != null && check && !delegate.needPresentFragment(this, params) || !fragment.onFragmentCreate()) {
             return false;
         }
         final EdgeToEdgeSupportMode edgeToEdgeSupportMode = fragment.getEdgeToEdgeSupportMode();
@@ -2532,7 +2538,11 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         View fragmentView = fragment.fragmentView;
         if (fragmentView == null) {
             fragmentView = fragment.performCreateView(parentActivity);
-            if (fragmentView != null && fragment.isSupportEdgeToEdge() && fragment.drawEdgeNavigationBar()) {
+            if (fragmentView == null) {
+                FileLog.e(new IllegalStateException("Fragment returned a null view: " + fragment.getClass().getName()));
+                return false;
+            }
+            if (fragment.isSupportEdgeToEdge() && fragment.drawEdgeNavigationBar()) {
                 if (FinegramChatsConfig.INSTANCE.getDisableVibration()) {
                     VibrateUtil.INSTANCE.disableHapticFeedback(fragmentView);
                 }
@@ -2881,6 +2891,9 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
 
     @Override
     public boolean addFragmentToStack(BaseFragment fragment, int position) {
+        if (fragment == null) {
+            return false;
+        }
         if (delegate != null && !delegate.needAddFragmentToStack(fragment, this) || !fragment.onFragmentCreate()) {
             return false;
         }
@@ -2937,7 +2950,11 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         View fragmentView = fragment.fragmentView;
         if (fragmentView == null) {
             fragmentView = fragment.performCreateView(parentActivity);
-            if (fragmentView != null && fragment.isSupportEdgeToEdge() && fragment.drawEdgeNavigationBar()) {
+            if (fragmentView == null) {
+                FileLog.e(new IllegalStateException("Fragment returned a null view: " + fragment.getClass().getName()));
+                return;
+            }
+            if (fragment.isSupportEdgeToEdge() && fragment.drawEdgeNavigationBar()) {
                 if (FinegramChatsConfig.INSTANCE.getDisableVibration()) {
                     VibrateUtil.INSTANCE.disableHapticFeedback(fragmentView);
                 }
@@ -2975,7 +2992,11 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         View fragmentView = fragment.fragmentView;
         if (fragmentView == null) {
             fragmentView = fragment.performCreateView(parentActivity);
-            if (fragmentView != null && fragment.isSupportEdgeToEdge() && fragment.drawEdgeNavigationBar()) {
+            if (fragmentView == null) {
+                FileLog.e(new IllegalStateException("Fragment returned a null view: " + fragment.getClass().getName()));
+                return;
+            }
+            if (fragment.isSupportEdgeToEdge() && fragment.drawEdgeNavigationBar()) {
                 if (FinegramChatsConfig.INSTANCE.getDisableVibration()) {
                     VibrateUtil.INSTANCE.disableHapticFeedback(fragmentView);
                 }
@@ -3760,9 +3781,13 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         if (inPreviewMode) {
             size--;
         }
-        for (int a = 0; a < size; a++) {
-            fragmentsStack.get(a).clearViews();
-            fragmentsStack.get(a).setParentLayout(this);
+        for (int a = 0; a < Math.max(0, size); a++) {
+            BaseFragment fragment = fragmentsStack.get(a);
+            if (fragment == null) {
+                continue;
+            }
+            fragment.clearViews();
+            fragment.setParentLayout(this);
         }
         if (delegate != null) {
             delegate.onRebuildAllFragments(this, last);

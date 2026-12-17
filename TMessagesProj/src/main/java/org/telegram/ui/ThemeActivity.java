@@ -154,6 +154,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
 
     @Keep
     private int backgroundRow;
+    private int tswanWallpapersRow;
     private int textSizeHeaderRow;
     @Keep
     private int textSizeRow;
@@ -689,6 +690,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
 
         textSizeRow = -1;
         backgroundRow = -1;
+        tswanWallpapersRow = -1;
         changeUserColor = -1;
         settingsRow = -1;
         directShareRow = -1;
@@ -765,7 +767,8 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
             textSizeHeaderRow = rowCount++;
             textSizeRow = rowCount++;
             backgroundRow = rowCount++;
-            changeUserColor = rowCount++;
+            tswanWallpapersRow = -1;
+            changeUserColor = -1;
             newThemeInfoRow = rowCount++;
             themeHeaderRow = rowCount++;
 
@@ -1228,6 +1231,8 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                 }
             } else if (position == backgroundRow) {
                 presentFragment(new WallpapersListActivity(WallpapersListActivity.TYPE_ALL));
+            } else if (position == tswanWallpapersRow) {
+                TswanWallpaperPresets.showPicker(this);
             } else if (position == changeUserColor) {
                 presentFragment(new PeerColorActivity(0).setOnApplied(this));
             } else if (position == sendByEnterRow) {
@@ -2771,6 +2776,15 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                         cell.setSubtitle(null);
                         cell.setColors(Theme.key_windowBackgroundWhiteBlueText4, Theme.key_windowBackgroundWhiteBlueText4);
                         cell.setTextAndIcon(getString(R.string.ChangeChatBackground), R.drawable.msg_background, changeUserColor >= 0);
+                    } else if (position == tswanWallpapersRow) {
+                        cell.setColors(Theme.key_windowBackgroundWhiteBlueText4, Theme.key_windowBackgroundWhiteBlackText);
+                        cell.setTextAndIcon("Обои TswanFine", R.drawable.msg_background, false);
+                        cell.setSubtitle(TswanWallpaperPresets.getPresetsCount() + " тем: "
+                                + TswanWallpaperPresets.getTelegramDoodlePresetsCount() + " узоров TG, "
+                                + TswanWallpaperPresets.getPatternPresetsCount() + " арт и "
+                                + TswanWallpaperPresets.getGradientPresetsCount() + " градиентов");
+                        cell.heightDp = 60;
+                        cell.offsetFromImage = 64;
                     } else if (position == editThemeRow) {
                         cell.setSubtitle(null);
                         cell.setColors(Theme.key_windowBackgroundWhiteBlueText4, Theme.key_windowBackgroundWhiteBlueText4);
@@ -2874,7 +2888,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                 return TYPE_THEME_ACCENT_LIST;
             } else if (position == bubbleRadiusRow) {
                 return TYPE_BUBBLE_RADIUS;
-            } else if (position == backgroundRow || position == editThemeRow || position == createNewThemeRow ||
+            } else if (position == backgroundRow || position == tswanWallpapersRow || position == editThemeRow || position == createNewThemeRow ||
                         position == liteModeRow || position == stickersRow || position == speechRow) {
                 return TYPE_TEXT_PREFERENCE;
             } else if (position == swipeGestureRow) {

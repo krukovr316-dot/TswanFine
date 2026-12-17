@@ -5,39 +5,86 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.R;
 
 public class LauncherIconController {
     public static void tryFixLauncherIconIfNeeded() {
-        for (LauncherIcon icon : LauncherIcon.values()) {
-            if (isEnabled(icon)) {
-                if (icon.replacement != null) {
-                    setIcon(icon.replacement);
+        try {
+            for (LauncherIcon icon : LauncherIcon.values()) {
+                if (isEnabled(icon)) {
+                    if (icon.replacement != null) {
+                        setIcon(icon.replacement);
+                    }
+                    return;
                 }
-                return;
             }
-        }
 
-        setIcon(LauncherIcon.DEFAULT_ICON);
+            setIcon(LauncherIcon.DEFAULT_ICON);
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
     }
 
     public static boolean isEnabled(LauncherIcon icon) {
-        Context ctx = ApplicationLoader.applicationContext;
-        int i = ctx.getPackageManager().getComponentEnabledSetting(icon.getComponentName(ctx));
-        return i == PackageManager.COMPONENT_ENABLED_STATE_ENABLED || i == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && icon == LauncherIcon.DEFAULT_ICON;
+        if (icon == null) {
+            return false;
+        }
+        try {
+            Context ctx = ApplicationLoader.applicationContext;
+            if (ctx == null) {
+                return icon == LauncherIcon.DEFAULT_ICON;
+            }
+            int i = ctx.getPackageManager().getComponentEnabledSetting(icon.getComponentName(ctx));
+            return i == PackageManager.COMPONENT_ENABLED_STATE_ENABLED || i == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && icon == LauncherIcon.DEFAULT_ICON;
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return icon == LauncherIcon.DEFAULT_ICON;
+        }
     }
 
     public static void setIcon(LauncherIcon icon) {
-        Context ctx = ApplicationLoader.applicationContext;
-        PackageManager pm = ctx.getPackageManager();
-        for (LauncherIcon i : LauncherIcon.values()) {
-            pm.setComponentEnabledSetting(i.getComponentName(ctx), i == icon ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED :
-                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+        if (icon == null) {
+            return;
+        }
+        try {
+            Context ctx = ApplicationLoader.applicationContext;
+            if (ctx == null) {
+                return;
+            }
+            PackageManager pm = ctx.getPackageManager();
+            for (LauncherIcon i : LauncherIcon.values()) {
+                try {
+                    pm.setComponentEnabledSetting(i.getComponentName(ctx), i == icon ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED :
+                            PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                }
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
         }
     }
 
     public enum LauncherIcon {
-        DEFAULT_ICON("FG_Icon_Default", R.drawable.icon_background_laguna, R.drawable.fg_plane_laguna, R.string.Default),
+        DEFAULT_ICON("FG_Icon_Default", R.drawable.tswanfine_icon_bg, R.drawable.tswanfine_icon_fg, R.string.Default, false, R.mipmap.icon_launcher_finegram, true, "Стандартная"),
+
+        TSWAN_RUBY_NEON("TswanIcon_RubyNeon", R.drawable.tswan_ic_bg_dark, R.drawable.tswan_ic_fg_ruby_neon, R.string.TswanAppIcon_RubyNeon, false, R.mipmap.icon_launcher_tswan_ruby_neon, true, "Ruby Neon"),
+        TSWAN_ELECTRIC_CYAN("TswanIcon_ElectricCyan", R.drawable.tswan_ic_bg_dark, R.drawable.tswan_ic_fg_electric_cyan, R.string.TswanAppIcon_ElectricCyan, false, R.mipmap.icon_launcher_tswan_electric_cyan, true, "Electric Cyan"),
+        TSWAN_CYBER_VIOLET("TswanIcon_CyberViolet", R.drawable.tswan_ic_bg_dark, R.drawable.tswan_ic_fg_cyber_violet, R.string.TswanAppIcon_CyberViolet, false, R.mipmap.icon_launcher_tswan_cyber_violet, true, "Cyber Violet"),
+        TSWAN_TOXIC_MATRIX("TswanIcon_ToxicMatrix", R.drawable.tswan_ic_bg_dark, R.drawable.tswan_ic_fg_toxic_matrix, R.string.TswanAppIcon_ToxicMatrix, false, R.mipmap.icon_launcher_tswan_toxic_matrix, true, "Toxic Matrix"),
+        TSWAN_GOLD_LUX("TswanIcon_GoldLux", R.drawable.tswan_ic_bg_dark, R.drawable.tswan_ic_fg_gold_lux, R.string.TswanAppIcon_GoldLux, false, R.mipmap.icon_launcher_tswan_gold_lux, true, "Gold Lux"),
+        TSWAN_SUNSET_WAVE("TswanIcon_SunsetWave", R.drawable.tswan_ic_bg_dark, R.drawable.tswan_ic_fg_sunset_wave, R.string.TswanAppIcon_SunsetWave, false, R.mipmap.icon_launcher_tswan_sunset_wave, true, "Sunset Wave"),
+        TSWAN_ICE_FROST("TswanIcon_IceFrost", R.drawable.tswan_ic_bg_dark, R.drawable.tswan_ic_fg_ice_frost, R.string.TswanAppIcon_IceFrost, false, R.mipmap.icon_launcher_tswan_ice_frost, true, "Ice Frost"),
+        TSWAN_PLASMA_FLAME("TswanIcon_PlasmaFlame", R.drawable.tswan_ic_bg_dark, R.drawable.tswan_ic_fg_plasma_flame, R.string.TswanAppIcon_PlasmaFlame, false, R.mipmap.icon_launcher_tswan_plasma_flame, true, "Plasma Flame"),
+        TSWAN_AMETHYST("TswanIcon_Amethyst", R.drawable.tswan_ic_bg_dark, R.drawable.tswan_ic_fg_amethyst, R.string.TswanAppIcon_Amethyst, false, R.mipmap.icon_launcher_tswan_amethyst, true, "Amethyst"),
+        TSWAN_HOLO_CHROME("TswanIcon_HoloChrome", R.drawable.tswan_ic_bg_dark, R.drawable.tswan_ic_fg_holo_chrome, R.string.TswanAppIcon_HoloChrome, false, R.mipmap.icon_launcher_tswan_holo_chrome, true, "Holo Chrome"),
+        TSWAN_CARBON_STEALTH("TswanIcon_CarbonStealth", R.drawable.tswan_ic_bg_dark, R.drawable.tswan_ic_fg_carbon_stealth, R.string.TswanAppIcon_CarbonStealth, false, R.mipmap.icon_launcher_tswan_carbon_stealth, true, "Carbon Stealth"),
+        TSWAN_AQUA_NEON("TswanIcon_AquaNeon", R.drawable.tswan_ic_bg_dark, R.drawable.tswan_ic_fg_aqua_neon, R.string.TswanAppIcon_AquaNeon, false, R.mipmap.icon_launcher_tswan_aqua_neon, true, "Aqua Neon"),
+        TSWAN_NEON_CHROME("TswanIcon_NeonChrome", R.drawable.tswan_ic_bg_dark, R.drawable.tswan_ic_fg_neon_chrome, R.string.TswanAppIcon_NeonChrome, false, R.mipmap.icon_launcher_tswan_neon_chrome, true, "Neon Chrome"),
+        TSWAN_COSMIC_GALAXY("TswanIcon_CosmicGalaxy", R.drawable.tswan_ic_bg_dark, R.drawable.tswan_ic_fg_cosmic_galaxy, R.string.TswanAppIcon_CosmicGalaxy, false, R.mipmap.icon_launcher_tswan_cosmic_galaxy, true, "Cosmic Galaxy"),
+        TSWAN_VAPORWAVE("TswanIcon_Vaporwave", R.drawable.tswan_ic_bg_dark, R.drawable.tswan_ic_fg_vaporwave, R.string.TswanAppIcon_Vaporwave, false, R.mipmap.icon_launcher_tswan_vaporwave, true, "Vaporwave"),
+
         DARK("FG_Icon_Dark", R.drawable.icon_background_dark, R.drawable.fg_plane_dark, R.string.AP_ChangeIcon_Dark),
         DARK_ALT("FG_Icon_Dark_Bra", DARK),
         WHITE("FG_Icon_White", R.drawable.icon_background_white, R.drawable.fg_plane_white, R.string.AP_ChangeIcon_White),
@@ -78,27 +125,38 @@ public class LauncherIconController {
         public final int foreground;
         public final int title;
         public final boolean premium;
+        public final int previewMipmap;
+        public final boolean tswanSelectable;
+        public final String displayLabel;
         public final LauncherIcon replacement;
 
         private ComponentName componentName;
 
         public ComponentName getComponentName(Context ctx) {
             if (componentName == null) {
-                componentName = new ComponentName(ctx.getPackageName(), "com.th3nekit.finegram." + key);
+                componentName = new ComponentName(ctx.getPackageName(), "com.tswan.fine." + key);
             }
             return componentName;
         }
 
         LauncherIcon(String key, int background, int foreground, int title) {
-            this(key, background, foreground, title, false);
+            this(key, background, foreground, title, false, 0, false, null);
         }
 
         LauncherIcon(String key, int background, int foreground, int title, boolean premium) {
+            this(key, background, foreground, title, premium, 0, false, null);
+        }
+
+        LauncherIcon(String key, int background, int foreground, int title, boolean premium,
+                     int previewMipmap, boolean tswanSelectable, String displayLabel) {
             this.key = key;
             this.background = background;
             this.foreground = foreground;
             this.title = title;
             this.premium = premium;
+            this.previewMipmap = previewMipmap;
+            this.tswanSelectable = tswanSelectable;
+            this.displayLabel = displayLabel;
             this.replacement = null;
         }
 
@@ -108,7 +166,29 @@ public class LauncherIconController {
             this.foreground = replacement.foreground;
             this.title = replacement.title;
             this.premium = replacement.premium;
+            this.previewMipmap = replacement.previewMipmap;
+            this.tswanSelectable = false;
+            this.displayLabel = replacement.displayLabel;
             this.replacement = replacement;
         }
+    }
+
+    public static java.util.List<LauncherIcon> getTswanSelectableIcons() {
+        java.util.ArrayList<LauncherIcon> out = new java.util.ArrayList<>();
+        for (LauncherIcon icon : LauncherIcon.values()) {
+            if (icon.tswanSelectable && icon.replacement == null) {
+                out.add(icon);
+            }
+        }
+        return out;
+    }
+
+    public static LauncherIcon getCurrentEnabledIcon() {
+        for (LauncherIcon icon : LauncherIcon.values()) {
+            if (isEnabled(icon)) {
+                return icon.replacement != null ? icon.replacement : icon;
+            }
+        }
+        return LauncherIcon.DEFAULT_ICON;
     }
 }

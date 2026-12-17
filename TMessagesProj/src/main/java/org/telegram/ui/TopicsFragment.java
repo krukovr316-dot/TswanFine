@@ -609,20 +609,19 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
 
             @Override
             public void drawBlurRect(Canvas canvas, float y, Rect rectTmp, Paint blurScrimPaint, boolean top) {
+                final int surfaceColor = com.th3nekit.finegram.tswan.TswanAppearanceConfig.getChatCardsEnabled()
+                        ? com.th3nekit.finegram.tswan.TswanAppearanceConfig.resolvePalette(getResourceProvider()).getChatListBg()
+                        : getThemedColor(Theme.key_windowBackgroundWhite);
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !SharedConfig.chatBlurEnabled() || iBlur3SourceGlassFrosted == null) {
                     canvas.drawRect(rectTmp, blurScrimPaint);
                     return;
                 }
 
-                canvas.save();
-                canvas.translate(0, -y);
-                iBlur3SourceGlassFrosted.draw(canvas, rectTmp.left, rectTmp.top + y, rectTmp.right, rectTmp.bottom + y);
-                canvas.restore();
-
-                final int oldScrimAlpha = blurScrimPaint.getAlpha();
-                blurScrimPaint.setAlpha(ChatActivity.ACTION_BAR_BLUR_ALPHA);
+                final int prevColor = blurScrimPaint.getColor();
+                blurScrimPaint.setColor(surfaceColor);
+                blurScrimPaint.setAlpha(242);
                 canvas.drawRect(rectTmp, blurScrimPaint);
-                blurScrimPaint.setAlpha(oldScrimAlpha);
+                blurScrimPaint.setColor(prevColor);
             }
         };
 
@@ -3093,7 +3092,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
         public TopicDialogCell(DialogsActivity fragment, Context context, boolean needCheck, boolean forceThreeLines) {
             super(fragment, context, needCheck, forceThreeLines);
             drawAvatar = false;
-            messagePaddingStart = isInPreviewMode() ? 11 : 50;
+            messagePaddingStart = isInPreviewMode() ? 11 : 12;
             chekBoxPaddingTop = 24;
             heightDefault = 64;
             heightThreeLines = 76;
@@ -3117,12 +3116,14 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
             xOffset = inPreviewMode && checkBox != null ? checkBox.getProgress() * AndroidUtilities.dp(30) : 0;
             canvas.save();
             canvas.translate(xOffset, translateY = -AndroidUtilities.dp(4));
-            canvas.drawColor(getThemedColor(Theme.key_windowBackgroundWhite));
+            canvas.drawColor(com.th3nekit.finegram.tswan.TswanAppearanceConfig.getChatCardsEnabled()
+                    ? com.th3nekit.finegram.tswan.TswanAppearanceConfig.resolvePalette(getResourceProvider()).getChatListBg()
+                    : getThemedColor(Theme.key_windowBackgroundWhite));
             super.onDraw(canvas);
             canvas.restore();
             canvas.save();
             canvas.translate(super.translationX, 0);
-            if (drawDivider) {
+            if (drawDivider && !com.th3nekit.finegram.tswan.TswanAppearanceConfig.getChatCardsEnabled()) {
                 int left = fullSeparator ? 0 : AndroidUtilities.dp(messagePaddingStart);
                 if (LocaleController.isRTL) {
                     canvas.drawLine(0 - super.translationX, getMeasuredHeight() - 1, getMeasuredWidth() - left, getMeasuredHeight() - 1, Theme.dividerPaint);
@@ -3131,9 +3132,9 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
                 }
             }
             if ((!isGeneral || archivedChatsDrawable == null || archivedChatsDrawable.outProgress != 0.0f) && (animatedEmojiDrawable != null || forumIcon != null)) {
-                int padding = AndroidUtilities.dp(10);
+                int padding = AndroidUtilities.dp(18);
                 int paddingTop = AndroidUtilities.dp(10);
-                int size = AndroidUtilities.dp(28);
+                int size = AndroidUtilities.dp(14);
                 if (animatedEmojiDrawable != null) {
                     if (LocaleController.isRTL) {
                         animatedEmojiDrawable.setBounds(getWidth() - padding - size, paddingTop, getWidth() - padding, paddingTop + size);
@@ -3898,6 +3899,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
     @Override
     public void onResume() {
         super.onResume();
+        com.th3nekit.finegram.tswan.TswanAppearanceConfig.setTopicsSidebarCompactMode(true);
         getMessagesController().getTopicsController().onTopicFragmentResume(chatId);
         animatedUpdateEnabled = false;
         AndroidUtilities.updateVisibleRows(recyclerListView);
@@ -3916,6 +3918,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
     @Override
     public void onPause() {
         super.onPause();
+        com.th3nekit.finegram.tswan.TswanAppearanceConfig.setTopicsSidebarCompactMode(false);
         getMessagesController().getTopicsController().onTopicFragmentPause(chatId);
         Bulletin.removeDelegate(this);
     }

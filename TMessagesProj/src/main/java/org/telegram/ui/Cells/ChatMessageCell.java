@@ -18750,6 +18750,10 @@ if (documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC) {
                             color = getThemedColor(Theme.key_chat_inForwardedNameText);
                         }
                     }
+                    if (currentMessageObject.isFromUser() && currentUser != null) {
+                        final int localProfileColor = MessagesController.getInstance(currentAccount).getTswanProfileColor(currentUser.id);
+                        if (localProfileColor != 0) color = localProfileColor;
+                    }
                 } else {
                     color = getThemedColor(Theme.key_chat_inForwardedNameText);
                 }
@@ -19625,6 +19629,10 @@ if (documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC) {
                             Theme.chat_namePaint.setColor(getThemedColor(Theme.key_chat_inForwardedNameText));
                         }
                     }
+                    if (currentMessageObject.isFromUser() && currentUser != null) {
+                        final int localProfileColor = MessagesController.getInstance(currentAccount).getTswanProfileColor(currentUser.id);
+                        if (localProfileColor != 0) Theme.chat_namePaint.setColor(localProfileColor);
+                    }
                 } else {
                     Theme.chat_namePaint.setColor(getThemedColor(Theme.key_chat_inForwardedNameText));
                 }
@@ -20067,6 +20075,10 @@ if (documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC) {
                         if (peerColor != null) {
                             Theme.chat_forwardNamePaint.setColor(peerColor.getColor(0, resourcesProvider));
                         }
+                    }
+                    if (dialogId > 0) {
+                        final int localProfileColor = MessagesController.getInstance(currentAccount).getTswanProfileColor(dialogId);
+                        if (localProfileColor != 0) Theme.chat_forwardNamePaint.setColor(localProfileColor);
                     }
                 }
                 if (currentMessageObject.isOutOwner()) {

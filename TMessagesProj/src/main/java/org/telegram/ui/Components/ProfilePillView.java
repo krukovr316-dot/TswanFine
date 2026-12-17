@@ -101,7 +101,7 @@ public class ProfilePillView extends View {
                 MeasureSpec.EXACTLY
             ),
             MeasureSpec.makeMeasureSpec(
-                dp(37),
+                dp(modernPill ? 30 : 37),
                 MeasureSpec.EXACTLY
             )
         );
@@ -135,11 +135,14 @@ public class ProfilePillView extends View {
     }
 
     private boolean isButtonColorLight() {
-        return AndroidUtilities.computePerceivedBrightness(buttonColor) > 0.72f;
+        if (hasColorById || Theme.isCurrentThemeDark()) {
+            return false;
+        }
+        return Color.alpha(buttonColor) >= 180 && AndroidUtilities.computePerceivedBrightness(buttonColor) > 0.72f;
     }
 
     private void checkTextColor() {
-        final boolean useBlackText = parentExpanded < 0.8f && isButtonColorLight();
+        final boolean useBlackText = isButtonColorLight();
         textColor = useBlackText ? Color.BLACK : Color.WHITE;
         icon.setColorFilter(useBlackText ? filterColorBlack : filterColorWhite);
         iconPaint.setColor(textColor);
@@ -213,8 +216,8 @@ public class ProfilePillView extends View {
     }
 
     public void setText(CharSequence author, CharSequence title) {
-        this.author = new Text(author, 11, AndroidUtilities.bold());
-        this.title = new Text(title, 11);
+        this.author = new Text(author, modernPill ? 12 : 11, AndroidUtilities.bold());
+        this.title = new Text(title, modernPill ? 12 : 11);
 
         setContentDescription(getString(R.string.AccDescrProfileMusic) + " " + author + " — " + title);
     }
@@ -336,7 +339,9 @@ public class ProfilePillView extends View {
             left = (getWidth() - containerWidth) / 2f;
         }
 
-        rect.set(left, dp(10), left + containerWidth, dp(10) + dp(modernPill ? 24 : 17) * alpha);
+        final float pillHeight = dp(modernPill ? 24 : 17) * alpha;
+        final float pillTop = modernPill ? (getHeight() - pillHeight) / 2f : dp(10);
+        rect.set(left, pillTop, left + containerWidth, pillTop + pillHeight);
         canvas.save();
         canvas.scale(scale, scale, rect.centerX(), getHeight() / 2f);
 
@@ -350,18 +355,22 @@ public class ProfilePillView extends View {
             glass.setAlpha((int) (0xFF * alpha));
             glass.draw(canvas);
         } else {
-            final float bgAlpha = hasColorById ? 0.1f : 1f;
-            backgroundPaint.setShadowLayer(0, 0, 0, 0);
-            int wasAlpha = backgroundPaint.getAlpha();
-            backgroundPaint.setAlpha((int) (wasAlpha * alpha * bgAlpha));
-            canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, backgroundPaint);
-            backgroundPaint.setAlpha(wasAlpha);
             if (hasColorById && buttonColor != 0) {
+                backgroundPaint.setShadowLayer(0, 0, 0, 0);
+                final int wasAlpha = backgroundPaint.getAlpha();
+                final int wasColor = backgroundPaint.getColor();
+                backgroundPaint.setColor(0x62090B12);
+                backgroundPaint.setAlpha((int) (0x62 * alpha));
+                canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, backgroundPaint);
+                backgroundPaint.setColor(wasColor);
+                backgroundPaint.setAlpha(wasAlpha);
+
                 if (radialGradient == null || radialGradientWidth != rect.width()) {
                     radialGradientWidth = rect.width();
+                    final int glow = Theme.multAlpha(buttonColor, 0.36f);
                     radialGradient = new RadialGradient(
                         rect.width() / 2f, dp(modernPill ? 24 : 17) / 2f, rect.width() * 0.65f,
-                        Theme.multAlpha(buttonColor, 0.8f), buttonColor,
+                        Theme.multAlpha(glow, 0.75f), glow,
                         Shader.TileMode.CLAMP
                     );
                     shaderPaint.setShader(radialGradient);
@@ -370,6 +379,20 @@ public class ProfilePillView extends View {
                 radialGradient.setLocalMatrix(matrix);
                 shaderPaint.setAlpha((int) (0xFF * alpha));
                 canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, shaderPaint);
+
+                final int prevStrokeColor = arrowPaint.getColor();
+                final float prevStrokeWidth = arrowPaint.getStrokeWidth();
+                arrowPaint.setColor(Theme.multAlpha(0x36FFFFFF, alpha));
+                arrowPaint.setStrokeWidth(dpf2(0.9f));
+                canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, arrowPaint);
+                arrowPaint.setColor(prevStrokeColor);
+                arrowPaint.setStrokeWidth(prevStrokeWidth);
+            } else {
+                backgroundPaint.setShadowLayer(0, 0, 0, 0);
+                int wasAlpha = backgroundPaint.getAlpha();
+                backgroundPaint.setAlpha((int) (wasAlpha * alpha));
+                canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, backgroundPaint);
+                backgroundPaint.setAlpha(wasAlpha);
             }
         }
 

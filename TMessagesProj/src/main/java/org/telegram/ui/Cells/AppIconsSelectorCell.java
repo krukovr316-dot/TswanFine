@@ -81,10 +81,6 @@ public class AppIconsSelectorCell extends RecyclerListView implements Notificati
             public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
                 IconHolderView holderView = (IconHolderView) holder.itemView;
                 LauncherIconController.LauncherIcon icon = availableIcons.get(position);
-
-                if (!icon.premium && icon != LauncherIconController.LauncherIcon.DEFAULT_ICON && Build.VERSION.SDK_INT < 26) {
-                    return;
-                }
                 holderView.bind(icon);
                 ThemeBind.selectorBackground(holderView.iconView, Theme.createSimpleSelectorRoundRectDrawable(AndroidUtilities.dp(ICONS_ROUND_RADIUS), Color.TRANSPARENT, Theme.getColor(Theme.key_listSelector), Color.BLACK), null, ThemeBind.of(Theme.key_listSelector));
                 holderView.iconView.setForeground(icon.foreground);
@@ -145,21 +141,7 @@ public class AppIconsSelectorCell extends RecyclerListView implements Notificati
     @SuppressLint("NotifyDataSetChanged")
     private void updateIconsVisibility() {
         availableIcons.clear();
-        availableIcons.addAll(Arrays.asList(LauncherIconController.LauncherIcon.values()));
-        availableIcons.removeIf(p -> p.replacement != null);
-
-        if (Build.VERSION.SDK_INT < 27) {
-            availableIcons.removeIf(p -> !p.premium && p != LauncherIconController.LauncherIcon.DEFAULT_ICON);
-        }
-
-        if (MessagesController.getInstance(currentAccount).premiumFeaturesBlocked()) {
-            for (int i = 0; i < availableIcons.size(); i++) {
-                if (availableIcons.get(i).premium) {
-                    availableIcons.remove(i);
-                    i--;
-                }
-            }
-        }
+        availableIcons.addAll(LauncherIconController.getTswanSelectableIcons());
         getAdapter().notifyDataSetChanged();
         invalidateItemDecorations();
 

@@ -2353,10 +2353,6 @@ public class EmojiView extends FrameLayout implements
                 }
                 ContentPreviewViewer.getInstance().reset();
 
-                if (cell.isDisabled()) {
-                    return;
-                }
-                cell.disable();
                 delegate.onStickerSelected(cell, cell.getSticker(), query, cell.getParentObject(), cell.getSendAnimationData(), true, 0, 0);
             };
             stickersGridView.setOnItemClickListener(stickersOnItemClickListener);

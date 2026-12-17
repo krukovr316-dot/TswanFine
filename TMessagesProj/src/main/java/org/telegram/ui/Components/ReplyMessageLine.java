@@ -139,6 +139,12 @@ public class ReplyMessageLine {
     private long wasCollectionId;
     private void resolveColor(MessageObject messageObject, int colorId, Theme.ResourcesProvider resourcesProvider) {
         final boolean dark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+        final int localProfileColor = messageObject != null ? messageObject.getTswanProfileColor() : 0;
+        if (localProfileColor != 0) {
+            color1 = color2 = color3 = localProfileColor;
+            hasColor2 = hasColor3 = false;
+            return;
+        }
         if (wasColorId != colorId) {
             final int msgId = messageObject != null ? messageObject.getId() : 0;
             if (msgId == wasMessageId) {
@@ -454,8 +460,15 @@ public class ReplyMessageLine {
             if (type == TYPE_CODE && !messageObject.isOutOwner()) {
                 color1 = color2 = color3 = Theme.getColor(Theme.key_chat_inCodeBackground, resourcesProvider);
             } else {
-                final Integer compactLine = Theme.getCompactColor(Theme.key_chat_outReplyLine, resourcesProvider);
-                color1 = color2 = color3 = compactLine != null ? compactLine : Theme.getColor(hasColor2 || hasColor3 ? Theme.key_chat_outReplyLine2 : Theme.key_chat_outReplyLine, resourcesProvider);
+                final int localTargetColor = type != TYPE_CODE && messageObject.replyMessageObject != null
+                        ? messageObject.replyMessageObject.getTswanProfileColor() : 0;
+                if (localTargetColor != 0) {
+                    color1 = color2 = color3 = localTargetColor;
+                    hasColor2 = hasColor3 = false;
+                } else {
+                    final Integer compactLine = Theme.getCompactColor(Theme.key_chat_outReplyLine, resourcesProvider);
+                    color1 = color2 = color3 = compactLine != null ? compactLine : Theme.getColor(hasColor2 || hasColor3 ? Theme.key_chat_outReplyLine2 : Theme.key_chat_outReplyLine, resourcesProvider);
+                }
             }
             if (hasColor3) {
                 reversedOut = true;
@@ -466,7 +479,9 @@ public class ReplyMessageLine {
                 color1 = Theme.multAlpha(color1, .35f);
             }
             backgroundColor = Theme.multAlpha(color3, dark ? 0.12f : 0.10f);
-            nameColor = Theme.getColor(Theme.key_chat_outReplyNameText, resourcesProvider);
+            final int localTargetColor = type != TYPE_CODE && messageObject.replyMessageObject != null
+                    ? messageObject.replyMessageObject.getTswanProfileColor() : 0;
+            nameColor = localTargetColor != 0 ? localTargetColor : Theme.getColor(Theme.key_chat_outReplyNameText, resourcesProvider);
             if (messageObject.isCompactMode() && messageObject.isOutOwner()) {
                 backgroundColor = ColorUtils.compositeColors(Theme.getColor(Theme.key_chat_compact_outReplyBackground, resourcesProvider), Theme.getCompactOutBubbleColor(resourcesProvider));
                 nameColor = Theme.getCompactColor(Theme.key_chat_outReplyNameText, resourcesProvider);

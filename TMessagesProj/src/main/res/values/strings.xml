@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="AppName">Telegram</string>
-    <string name="AppNameBeta">Telegram Beta</string>
+    <string name="AppName">TswanFine</string>
+    <string name="AppNameBeta">TswanFine</string>
     <string name="LanguageName">English</string>
     <string name="English">English</string>
     <string name="LanguageNameInEnglish">English</string>
@@ -1167,6 +1167,7 @@
     <string name="RepeatList">Repeat list</string>
     <string name="ShuffleList">Shuffle list</string>
     <string name="ReverseOrder">Reverse order</string>
+    <string name="PlaybackOrderTopToBottom">Play from top to bottom</string>
     
     <string name="SelectFile">Select File</string>
     <string name="FreeOfTotal">Free %1$s of %2$s</string>

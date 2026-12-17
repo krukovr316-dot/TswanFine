@@ -4498,10 +4498,7 @@ public class Theme {
         defaultDrawable.getPaint().setColor(defaultColor);
         ShapeDrawable pressedDrawable = new ShapeDrawable(ovalShape);
         pressedDrawable.getPaint().setColor(0xffffffff);
-        ColorStateList colorStateList = new ColorStateList(
-                new int[][]{StateSet.WILD_CARD},
-                new int[]{pressedColor}
-        );
+        ColorStateList colorStateList = pressedOnlyRippleColor(pressedColor);
         return new BaseCell.RippleDrawableSafe(colorStateList, defaultDrawable, pressedDrawable);
     }
 
@@ -4611,17 +4608,23 @@ public class Theme {
         ShapeDrawable pressedDrawable = new ShapeDrawable(new RoundRectShape(rad, null, null));
         pressedDrawable.getPaint().setColor(maskColor);
         pressedDrawable.setPadding(inset, inset, inset, inset);
-        ColorStateList colorStateList = new ColorStateList(
-                new int[][]{StateSet.WILD_CARD},
-                new int[]{pressedColor}
-        );
+        ColorStateList colorStateList = pressedOnlyRippleColor(pressedColor);
         return new BaseCell.RippleDrawableSafe(colorStateList, defaultDrawable, pressedDrawable);
+    }
+
+    private static ColorStateList pressedOnlyRippleColor(int color) {
+        return new ColorStateList(
+                new int[][]{
+                        new int[]{android.R.attr.state_pressed},
+                        new int[0]
+                },
+                new int[]{color, Color.TRANSPARENT}
+        );
     }
 
     public static Drawable createSelectorDrawableFromDrawables(Drawable normal, Drawable pressed) {
         StateListDrawable stateListDrawable = new StateListDrawable();
         stateListDrawable.addState(new int[]{android.R.attr.state_pressed}, pressed);
-        stateListDrawable.addState(new int[]{android.R.attr.state_selected}, pressed);
         stateListDrawable.addState(StateSet.WILD_CARD, normal);
         return stateListDrawable;
     }
@@ -4632,19 +4635,13 @@ public class Theme {
 
     public static Drawable getRoundRectSelectorDrawable(int corners, int color) {
         Drawable maskDrawable = createRoundRectDrawable(corners, 0xffffffff);
-        ColorStateList colorStateList = new ColorStateList(
-                new int[][]{StateSet.WILD_CARD},
-                new int[]{(color & 0x00ffffff) | 0x19000000}
-        );
+        ColorStateList colorStateList = pressedOnlyRippleColor((color & 0x00ffffff) | 0x19000000);
         return new BaseCell.RippleDrawableSafe(colorStateList, null, maskDrawable);
     }
 
     public static Drawable createSelectorWithBackgroundDrawable(int backgroundColor, int color) {
         Drawable maskDrawable = new ColorDrawable(backgroundColor);
-        ColorStateList colorStateList = new ColorStateList(
-                new int[][]{StateSet.WILD_CARD},
-                new int[]{color}
-        );
+        ColorStateList colorStateList = pressedOnlyRippleColor(color);
         return new BaseCell.RippleDrawableSafe(colorStateList, new ColorDrawable(backgroundColor), maskDrawable);
     }
 
@@ -4674,10 +4671,7 @@ public class Theme {
     public static Drawable getSelectorDrawable(int color, int backgroundColor, Theme.ResourcesProvider resourcesProvider) {
         if (backgroundColor >= 0) {
             Drawable maskDrawable = new ColorDrawable(0xffffffff);
-            ColorStateList colorStateList = new ColorStateList(
-                    new int[][]{StateSet.WILD_CARD},
-                    new int[]{color}
-            );
+            ColorStateList colorStateList = pressedOnlyRippleColor(color);
             return new BaseCell.RippleDrawableSafe(colorStateList, new ColorDrawable(getColor(backgroundColor, resourcesProvider)), maskDrawable);
         } else {
             return createSelectorDrawable(color, 2);
@@ -4765,10 +4759,7 @@ public class Theme {
         } else if (maskType == RIPPLE_MASK_ALL) {
             maskDrawable = new ColorDrawable(0xffffffff);
         }
-        ColorStateList colorStateList = new ColorStateList(
-            new int[][]{ StateSet.WILD_CARD },
-            new int[]{ color }
-        );
+        ColorStateList colorStateList = pressedOnlyRippleColor(color);
         RippleDrawable rippleDrawable = new BaseCell.RippleDrawableSafe(colorStateList, null, maskDrawable);
         if (Build.VERSION.SDK_INT >= 23) {
             if (maskType == RIPPLE_MASK_CIRCLE_20DP) {
@@ -4816,10 +4807,7 @@ public class Theme {
                 return PixelFormat.UNKNOWN;
             }
         };
-        ColorStateList colorStateList = new ColorStateList(
-                new int[][]{StateSet.WILD_CARD},
-                new int[]{color}
-        );
+        ColorStateList colorStateList = pressedOnlyRippleColor(color);
         return new BaseCell.RippleDrawableSafe(colorStateList, null, maskDrawable);
     }
 
@@ -4847,10 +4835,7 @@ public class Theme {
                 return PixelFormat.UNKNOWN;
             }
         };
-        ColorStateList colorStateList = new ColorStateList(
-                new int[][]{StateSet.WILD_CARD},
-                new int[]{color}
-        );
+        ColorStateList colorStateList = pressedOnlyRippleColor(color);
         return new BaseCell.RippleDrawableSafe(colorStateList, null, maskDrawable);
     }
 
@@ -4980,10 +4965,7 @@ public class Theme {
                 ((ShapeDrawable) maskDrawable).getPaint().setColor(0xffffffff);
             }
             return new BaseCell.RippleDrawableSafe(
-                new ColorStateList(
-                    new int[][]{ StateSet.WILD_CARD },
-                    new int[]{ rippleColor }
-                ),
+                pressedOnlyRippleColor(rippleColor),
                 background,
                 maskDrawable
             );
@@ -5004,10 +4986,7 @@ public class Theme {
         }
         private static Drawable createCircle(Drawable background, int rippleColor, float radius) {
             return new BaseCell.RippleDrawableSafe(
-                new ColorStateList(
-                        new int[][]{StateSet.WILD_CARD},
-                        new int[]{rippleColor}
-                ),
+                pressedOnlyRippleColor(rippleColor),
                 background,
                 new CircleDrawable(radius)
             );
@@ -5193,30 +5172,21 @@ public class Theme {
     public static Drawable createRadSelectorDrawable(int color, int topRad, int bottomRad) {
         maskPaint.setColor(0xffffffff);
         Drawable maskDrawable = new RippleRadMaskDrawable(topRad, bottomRad);
-        ColorStateList colorStateList = new ColorStateList(
-            new int[][] { StateSet.WILD_CARD },
-            new int[] { color }
-        );
+        ColorStateList colorStateList = pressedOnlyRippleColor(color);
         return new BaseCell.RippleDrawableSafe(colorStateList, null, maskDrawable);
     }
 
     public static Drawable createRadSelectorDrawable(int color, int rippleColor, int topRad, int bottomRad) {
         maskPaint.setColor(0xffffffff);
         Drawable maskDrawable = new RippleRadMaskDrawable(topRad, bottomRad);
-        ColorStateList colorStateList = new ColorStateList(
-            new int[][] { StateSet.WILD_CARD },
-            new int[] { rippleColor }
-        );
+        ColorStateList colorStateList = pressedOnlyRippleColor(rippleColor);
         return new BaseCell.RippleDrawableSafe(colorStateList, createRoundRectDrawable(dp(topRad), dp(bottomRad), color), maskDrawable);
     }
 
     public static Drawable createRadSelectorDrawable(int color, int topLeftRad, int topRightRad, int bottomRightRad, int bottomLeftRad) {
         maskPaint.setColor(0xffffffff);
         Drawable maskDrawable = new RippleRadMaskDrawable(topLeftRad, topRightRad, bottomRightRad, bottomLeftRad);
-        ColorStateList colorStateList = new ColorStateList(
-                new int[][]{StateSet.WILD_CARD},
-                new int[]{color}
-        );
+        ColorStateList colorStateList = pressedOnlyRippleColor(color);
         return new BaseCell.RippleDrawableSafe(colorStateList, null, maskDrawable);
     }
 
@@ -5897,6 +5867,12 @@ public class Theme {
         applyCalculatedArticleCodeColors(currentColorsNoAccent, colors, currentTheme.isDark());
         shouldDrawGradientIcons = gradientIcons;
         currentColors = colors;
+        // TswanFine's palette must be installed before ChatActivity creates its first views.
+        // LaunchActivity's didSetNewTheme notification is intentionally asynchronous, so
+        // applying the palette there alone leaves a frame with the base Telegram colors.
+        if (ApplicationLoader.applicationContext != null) {
+            com.th3nekit.finegram.tswan.TswanAppearanceConfig.applyGlobalPalette(true);
+        }
         if (!messages) {
             boolean async = !(LaunchActivity.getLastFragment() instanceof ChatActivity);
             reloadWallpaper(async);
@@ -6578,22 +6554,8 @@ public class Theme {
         SparseIntArray colorsMap = useDefaultColors ? null : currentColors;
 
         StringBuilder result = new StringBuilder();
-        if (!useDefaultColors) {
-            int outBubbleColor = accent != null ? accent.myMessagesAccentColor : 0;
-            int outBubbleGradient1 = accent != null ? accent.myMessagesGradientAccentColor1 : 0;
-            int outBubbleGradient2 = accent != null ? accent.myMessagesGradientAccentColor2 : 0;
-            int outBubbleGradient3 = accent != null ? accent.myMessagesGradientAccentColor3 : 0;
-            if (outBubbleColor != 0 && outBubbleGradient1 != 0) {
-                colorsMap.put(key_chat_outBubble, outBubbleColor);
-                colorsMap.put(key_chat_outBubbleGradient1, outBubbleGradient1);
-                if (outBubbleGradient2 != 0) {
-                    colorsMap.put(key_chat_outBubbleGradient2, outBubbleGradient2);
-                    if (outBubbleGradient3 != 0) {
-                        colorsMap.put(key_chat_outBubbleGradient3, outBubbleGradient3);
-                    }
-                }
-                colorsMap.put(key_chat_outBubbleGradientAnimated, accent != null && accent.myMessagesAnimated ? 1 : 0);
-            }
+        if (TextUtils.isEmpty(themeInfo.pathToFile)) {
+            return;
         }
         if (useDefaultColors) {
             for (int i = 0; i < defaultColors.length; i++) {
@@ -7754,6 +7716,70 @@ public class Theme {
             profile_verifiedDrawable = null;
             createProfileResources(context);
         }
+    }
+
+    public static void refreshTswanFonts() {
+        final Typeface boldTf = AndroidUtilities.bold();
+        final Typeface regTf = AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_REGULAR);
+        if (dialogs_countTextPaint != null) dialogs_countTextPaint.setTypeface(boldTf);
+        if (dialogs_countTextPaint2 != null) dialogs_countTextPaint2.setTypeface(boldTf);
+        if (dialogs_countTextPaintFinegram != null) dialogs_countTextPaintFinegram.setTypeface(boldTf);
+        if (dialogs_namePaint != null) {
+            for (int a = 0; a < dialogs_namePaint.length; a++) {
+                if (dialogs_namePaint[a] != null) dialogs_namePaint[a].setTypeface(boldTf);
+                if (dialogs_nameEncryptedPaint != null && dialogs_nameEncryptedPaint[a] != null) {
+                    dialogs_nameEncryptedPaint[a].setTypeface(boldTf);
+                }
+                if (dialogs_messagePaint != null && dialogs_messagePaint[a] != null) {
+                    dialogs_messagePaint[a].setTypeface(regTf);
+                }
+                if (dialogs_messagePrintingPaint != null && dialogs_messagePrintingPaint[a] != null) {
+                    dialogs_messagePrintingPaint[a].setTypeface(regTf);
+                }
+            }
+        }
+        if (dialogs_searchNamePaint != null) dialogs_searchNamePaint.setTypeface(boldTf);
+        if (dialogs_searchNameEncryptedPaint != null) dialogs_searchNameEncryptedPaint.setTypeface(boldTf);
+        if (dialogs_messageNamePaint != null) dialogs_messageNamePaint.setTypeface(boldTf);
+        if (dialogs_timePaint != null) dialogs_timePaint.setTypeface(regTf);
+        if (dialogs_timePaintBold != null) dialogs_timePaintBold.setTypeface(boldTf);
+        if (dialogs_timePaintBoldAccent != null) dialogs_timePaintBoldAccent.setTypeface(boldTf);
+        if (dialogs_archiveTextPaint != null) dialogs_archiveTextPaint.setTypeface(boldTf);
+        if (dialogs_archiveTextPaintSmall != null) dialogs_archiveTextPaintSmall.setTypeface(boldTf);
+        if (dialogs_onlinePaint != null) dialogs_onlinePaint.setTypeface(regTf);
+        if (dialogs_offlinePaint != null) dialogs_offlinePaint.setTypeface(regTf);
+        if (dialogs_tagTextPaint != null) dialogs_tagTextPaint.setTypeface(boldTf);
+
+        if (chat_msgTextPaint != null) chat_msgTextPaint.setTypeface(regTf);
+        if (chat_msgGameTextPaint != null) chat_msgGameTextPaint.setTypeface(regTf);
+        if (chat_msgBotButtonPaint != null) chat_msgBotButtonPaint.setTypeface(boldTf);
+        if (chat_namePaint != null) chat_namePaint.setTypeface(boldTf);
+        if (chat_replyNamePaint != null) chat_replyNamePaint.setTypeface(boldTf);
+        if (chat_replyTextPaint != null) chat_replyTextPaint.setTypeface(regTf);
+        if (chat_quoteTextPaint != null) chat_quoteTextPaint.setTypeface(regTf);
+        if (chat_explanationTextPaint != null) chat_explanationTextPaint.setTypeface(regTf);
+        if (chat_titleLabelTextPaint != null) chat_titleLabelTextPaint.setTypeface(regTf);
+        if (chat_topicTextPaint != null) chat_topicTextPaint.setTypeface(boldTf);
+        if (chat_forwardNamePaint != null) chat_forwardNamePaint.setTypeface(regTf);
+        if (chat_adminPaint != null) chat_adminPaint.setTypeface(regTf);
+        if (chat_timePaint != null) chat_timePaint.setTypeface(regTf);
+        if (chat_livePaint != null) chat_livePaint.setTypeface(boldTf);
+        if (chat_audioTitlePaint != null) chat_audioTitlePaint.setTypeface(boldTf);
+        if (chat_audioPerformerPaint != null) chat_audioPerformerPaint.setTypeface(regTf);
+        if (chat_botButtonPaint != null) chat_botButtonPaint.setTypeface(boldTf);
+        if (chat_contactNamePaint != null) chat_contactNamePaint.setTypeface(boldTf);
+        if (chat_contactPhonePaint != null) chat_contactPhonePaint.setTypeface(regTf);
+        if (chat_durationPaint != null) chat_durationPaint.setTypeface(regTf);
+        if (chat_gamePaint != null) chat_gamePaint.setTypeface(boldTf);
+        if (chat_shipmentPaint != null) chat_shipmentPaint.setTypeface(regTf);
+        if (chat_commentTextPaint != null) chat_commentTextPaint.setTypeface(regTf);
+        if (chat_instantViewPaint != null) chat_instantViewPaint.setTypeface(boldTf);
+        if (chat_actionTextPaint != null) chat_actionTextPaint.setTypeface(boldTf);
+        if (chat_actionTextPaint2 != null) chat_actionTextPaint2.setTypeface(regTf);
+        if (chat_actionTextPaint3 != null) chat_actionTextPaint3.setTypeface(regTf);
+        if (chat_unlockExtendedMediaTextPaint != null) chat_unlockExtendedMediaTextPaint.setTypeface(boldTf);
+        if (chat_contextResult_titleTextPaint != null) chat_contextResult_titleTextPaint.setTypeface(boldTf);
+        if (chat_contextResult_descriptionTextPaint != null) chat_contextResult_descriptionTextPaint.setTypeface(regTf);
     }
 
     public static void createCommonMessageResources() {
@@ -9170,6 +9196,10 @@ public class Theme {
                         applyChatServiceMessageColor(null, null, drawable);
                         applyChatMessageSelectedBackgroundColor(null, drawable);
                     }
+                    if (ApplicationLoader.applicationContext != null) {
+                        com.th3nekit.finegram.tswan.TswanAppearanceConfig.applyGlobalPalette(false);
+                        applyChatTheme(false, true);
+                    }
                     NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didSetNewWallpapper);
                 });
             });
@@ -9179,6 +9209,10 @@ public class Theme {
             if (!disallowChangeServiceMessageColor) {
                 applyChatServiceMessageColor(null, null, drawable);
                 applyChatMessageSelectedBackgroundColor(null, drawable);
+            }
+            if (ApplicationLoader.applicationContext != null) {
+                com.th3nekit.finegram.tswan.TswanAppearanceConfig.applyGlobalPalette(false);
+                applyChatTheme(false, true);
             }
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didSetNewWallpapper);
         }
@@ -9253,7 +9287,11 @@ public class Theme {
         boolean overrideTheme = (!hasPreviousTheme || isApplyingAccent) && overrideWallpaper != null;
         if (overrideWallpaper != null) {
             settings.isWallpaperMotion = overrideWallpaper.isMotion;
-            settings.isPatternWallpaper = overrideWallpaper.color != 0 && !overrideWallpaper.isDefault() && !overrideWallpaper.isColor();
+            final String overrideSlug = overrideWallpaper.slug;
+            final boolean localTswanGradient = !TextUtils.isEmpty(overrideSlug)
+                    && (overrideSlug.startsWith("tswanfine_gradient_") || overrideSlug.startsWith("tswanfine_local_"));
+            settings.isPatternWallpaper = overrideWallpaper.color != 0 && !overrideWallpaper.isDefault()
+                    && !overrideWallpaper.isColor() && !localTswanGradient;
         } else {
             settings.isWallpaperMotion = currentTheme.isMotion;
             settings.isPatternWallpaper = currentTheme.patternBgColor != 0;
@@ -9361,9 +9399,7 @@ public class Theme {
                             motionBackgroundDrawable.setPhase(previousPhase);
                             if (patternBitmap != null) {
                                 motionBackgroundDrawable.setPatternBitmap((int) (overrideWallpaper.intensity * 100), patternBitmap);
-                                if (!legacyPattern) {
-                                    motionBackgroundDrawable.setPatternColorFilter(motionBackgroundDrawable.getPatternColor());
-                                }
+                                if (!legacyPattern) motionBackgroundDrawable.setPatternColorFilter(motionBackgroundDrawable.getPatternColor());
                                 settings.isCustomTheme = true;
                             }
                             settings.wallpaper = motionBackgroundDrawable;

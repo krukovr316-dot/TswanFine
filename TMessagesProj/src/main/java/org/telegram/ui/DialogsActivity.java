@@ -308,8 +308,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     private static final boolean TMP_DISABLE_TOPICS_TWO_COLUMNS = false;
 
-    public static final int MAIN_TABS_HEIGHT = 56;
-    public static final int MAIN_TABS_MARGIN = dp(6);
+    public static final int MAIN_TABS_HEIGHT = 48;
+    public static final int MAIN_TABS_MARGIN = dp(4);
     public static final int MAIN_TABS_HEIGHT_WITH_MARGINS = MAIN_TABS_HEIGHT + MAIN_TABS_MARGIN * 2;
     public static final int FILTER_TABS_HEIGHT = 36;
     public static final int SEARCH_TABS_HEIGHT = 36 + 7 + 7;
@@ -662,6 +662,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private boolean checkPermission = true;
 
     private int currentConnectionState;
+    private boolean connectionTitleOnSelectedTab = true;
+    private CharSequence currentSelectedTabTitle;
+    private ConnectionTitleSpinner connectionTitleSpinner;
 
     private boolean disableActionBarScrolling;
 
@@ -2141,8 +2144,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 additionalPadding += h;
             }
 
-            t -= dp(5 * Math.max(filterTabsVisibility, topPanelsVisibility));
-            additionalPadding -= dp(5 * Math.max(filterTabsVisibility, topPanelsVisibility));
+            final float overlapAdjust = (topPanelsVisibility > 0 && filterTabsVisibility <= 0f)
+                    ? -dp(5 * topPanelsVisibility)
+                    : dp(5 * filterTabsVisibility);
+            t += (int) overlapAdjust;
+            additionalPadding += (int) overlapAdjust;
 
             final int b = calculateListViewPaddingBottom();
             if (t != topPadding || b != getPaddingBottom()) {
@@ -2965,11 +2971,52 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         BirthdayController.getInstance(currentAccount).check();
         final boolean bottomTabs = hasMainTabs && FinegramAppearanceConfig.INSTANCE.bottomTabsVisible();
-        additionNavigationBarHeight = bottomTabs ? dp(MAIN_TABS_HEIGHT_WITH_MARGINS) : 0;
+        additionNavigationBarHeight = bottomTabs ? (dp(MAIN_TABS_HEIGHT) + MAIN_TABS_MARGIN * 2) : 0;
         additionFloatingButtonOffset = foldersAtBottom ? additionNavigationBarHeight
-                : bottomTabs ? dp(MAIN_TABS_HEIGHT + MAIN_TABS_MARGIN) : 0;
+                : bottomTabs ? (dp(MAIN_TABS_HEIGHT) + MAIN_TABS_MARGIN + dp(8)) : 0;
+        com.th3nekit.finegram.tswan.TswanAppearanceConfig.addListener(tswanAppearanceListener);
 
         return true;
+    }
+
+    private final Runnable tswanAppearanceListener = () -> {
+        if (fragmentView == null) return;
+        updateTswanChatListSurface();
+        if (floatingButton3 != null) {
+            floatingButton3.updateColors();
+        }
+        if (floatingButtonStories != null) {
+            floatingButtonStories.updateColors();
+        }
+        if (filterTabsView != null) {
+            filterTabsView.updateColors();
+        }
+        if (viewPages != null) {
+            for (int a = 0; a < viewPages.length; a++) {
+                if (viewPages[a] != null && viewPages[a].listView != null) {
+                    if (viewPages[a].dialogsAdapter != null) {
+                        viewPages[a].dialogsAdapter.notifyDataSetChanged();
+                    }
+                    viewPages[a].listView.invalidateViews();
+                    viewPages[a].listView.invalidate();
+                }
+            }
+        }
+        checkUi_chatListViewPaddingsBottom();
+        updateFloatingButtonOffset();
+    };
+
+    private void updateTswanChatListSurface() {
+        final int bgColor = com.th3nekit.finegram.tswan.TswanAppearanceConfig.getChatCardsEnabled()
+                ? com.th3nekit.finegram.tswan.TswanAppearanceConfig.resolvePalette(getResourceProvider()).getChatListBg()
+                : getThemedColor(Theme.key_windowBackgroundWhite);
+        if (viewPages != null) {
+            for (int a = 0; a < viewPages.length; a++) {
+                if (viewPages[a] != null && viewPages[a].listView != null) {
+                    viewPages[a].listView.setBackgroundColor(bgColor);
+                }
+            }
+        }
     }
 
     public static void loadDialogs(AccountInstance accountInstance) {
@@ -3065,6 +3112,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onFragmentDestroy() {
+        com.th3nekit.finegram.tswan.TswanAppearanceConfig.removeListener(tswanAppearanceListener);
         cancelStoriesVisibilityAnimations();
         AndroidUtilities.cancelRunOnUIThread(resortAfterTopicsLoaded);
         endListViews();
@@ -3234,6 +3282,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void setTitleOverlayText(String title, int titleId, Runnable action) {
+        if (canUseConnectionAwareTitle()) {
+            currentConnectionState = getConnectionsManager().getConnectionState();
+            updateConnectionAwareDialogsTitle();
+            return;
+        }
         super.setTitleOverlayText(title, titleId, action);
         if (actionBar != null && selectAnimatedEmojiDialog != null && selectAnimatedEmojiDialog.getContentView() instanceof SelectAnimatedEmojiDialog) {
             SimpleTextView textView = actionBar.getTitleTextView();
@@ -3554,7 +3607,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
             ThemeBind.backgroundColor(actionBar, Theme.key_windowBackgroundWhite, getResourceProvider());
         } else {
-            if (searchString != null || folderId != 0 || communityId != 0) {
+            if (searchString != null || (folderId != 0 && !(hasMainTabs && folderId == 1)) || communityId != 0) {
                 actionBar.setBackButtonDrawable(backDrawable = new BackDrawable(false));
                 backDrawable.setShowStick(!FinegramAppearanceConfig.INSTANCE.getCenterTitle());
             } else if (!onlySelect && initialDialogsType == DIALOGS_TYPE_DEFAULT
@@ -3566,6 +3619,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
             if (folderId != 0) {
                 actionBar.setTitle(actionBarDefaultTitle = getString(R.string.ArchivedChats), null, true);
+                updateConnectionAwareDialogsTitle();
             } else if (communityId != 0) {
                 actionBar.setTitle(DialogObject.getName(community));
                 actionBar.setAdditionalTextLeft(dp(28));
@@ -3580,6 +3634,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
                 actionBar.setTitle(actionBarDefaultTitle = com.th3nekit.finegram.core.ui.FGTitles.dialogsTitle(), statusDrawable, true);
                 updateStatus(UserConfig.getInstance(currentAccount).getCurrentUser(), false);
+                updateConnectionAwareDialogsTitle();
             }
             if (folderId == 0) {
                 actionBar.setSupportsHolidayImage(true);
@@ -3998,21 +4053,23 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
                 @Override
                 public void onTabSelected(FilterTabsView.Tab tab, boolean forward, boolean animated) {
+                    connectionTitleOnSelectedTab = tab.isDefault;
+                    currentSelectedTabTitle = tab.isDefault ? null : tab.realTitle;
                     if (folderCoverView != null) {
                         setFolderCover(tab.id, animated);
                     }
                     if (actionBar != null) {
                         if (FinegramAppearanceConfig.INSTANCE.getFolderNameInHeader()) {
+                            CharSequence title = getConnectionAwareDialogsTitle();
+                            android.graphics.drawable.Drawable titleDrawable = getConnectionAwareTitleDrawable();
+                            boolean showStatusEmoji = isDefaultMainTabConnected();
                             if (dialogStoriesCell != null) {
-                                dialogStoriesCell.setTitleEmojiStatusAllowed(tab.isDefault);
-                                dialogStoriesCell.setTitleOverlayText(tab.isDefault ? actionBarDefaultTitle : tab.realTitle, tab.isDefault && statusDrawable != null);
+                                dialogStoriesCell.setTitleEmojiStatusAllowed(showStatusEmoji);
+                                dialogStoriesCell.setTitleOverlayText(title, showStatusEmoji);
                             }
-                            actionBar.setTitleAnimatedX(tab.isDefault ? actionBarDefaultTitle : tab.realTitle, tab.isDefault ? statusDrawable : null, forward, 250, true);
+                            actionBar.setTitleAnimatedX(title, titleDrawable, forward, 250, true);
                         } else {
-                            if (dialogStoriesCell != null) {
-                                dialogStoriesCell.setTitleEmojiStatusAllowed(true);
-                            }
-                            actionBar.setTitle(actionBarDefaultTitle, statusDrawable, true);
+                            updateConnectionAwareDialogsTitle();
                         }
                     }
                 }
@@ -4047,7 +4104,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
                 if (id == -1) {
 
-                    if (searchString == null && folderId == 0 && communityId == 0
+                    if (searchString == null && (folderId == 0 || (hasMainTabs && folderId == 1)) && communityId == 0
                             && !onlySelect && initialDialogsType == DIALOGS_TYPE_DEFAULT
                             && FinegramAppearanceConfig.INSTANCE.getSideDrawer()
                             && !actionBar.isActionModeShowed()
@@ -7185,16 +7242,21 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
 
                 filterTabsView.resetTabId();
+                connectionTitleOnSelectedTab = true;
+                currentSelectedTabTitle = null;
 
                 if (actionBar != null && !actionBarDefaultTitle.equals(actionBar.getTitle())) {
                     if (FinegramAppearanceConfig.INSTANCE.getFolderNameInHeader()) {
+                        CharSequence title = getConnectionAwareDialogsTitle();
+                        android.graphics.drawable.Drawable titleDrawable = getConnectionAwareTitleDrawable();
+                        boolean showStatusEmoji = isDefaultMainTabConnected();
                         if (dialogStoriesCell != null) {
-                            dialogStoriesCell.setTitleEmojiStatusAllowed(true);
-                            dialogStoriesCell.setTitleOverlayText(actionBarDefaultTitle, statusDrawable != null);
+                            dialogStoriesCell.setTitleEmojiStatusAllowed(showStatusEmoji);
+                            dialogStoriesCell.setTitleOverlayText(title, showStatusEmoji);
                         }
-                        actionBar.setTitleAnimatedX(actionBarDefaultTitle, statusDrawable, false, 250, true);
+                        actionBar.setTitleAnimatedX(title, titleDrawable, false, 250, true);
                     } else {
-                        actionBar.setTitle(actionBarDefaultTitle, statusDrawable, true);
+                        updateConnectionAwareDialogsTitle();
                     }
                 }
             }
@@ -7310,6 +7372,17 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             setFolderCover(filterTabsView == null ? 0 : filterTabsView.getCurrentTabId(), false);
         }
         listViewTick();
+        if (canUseConnectionAwareTitle()) {
+            int latestState = getConnectionsManager().getConnectionState();
+            if (latestState != ConnectionsManager.ConnectionStateConnected && ApplicationLoader.isNetworkOnline()) {
+                getConnectionsManager().checkConnection();
+                latestState = getConnectionsManager().getConnectionState();
+            }
+            if (currentConnectionState != latestState) {
+                currentConnectionState = latestState;
+            }
+            updateConnectionAwareDialogsTitle();
+        }
         if (dialogStoriesCell != null) {
             dialogStoriesCell.onResume();
         }
@@ -7321,6 +7394,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             blurredView.setBackground(null);
         }
         if (viewPages != null) {
+            updateTswanChatListSurface();
             for (int a = 0; a < viewPages.length; a++) {
                 viewPages[a].dialogsAdapter.notifyDataSetChanged();
             }
@@ -10788,6 +10862,141 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         return undoView[0];
     }
 
+    private static final class ConnectionTitleSpinner extends android.graphics.drawable.Drawable implements Runnable {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF arc = new android.graphics.RectF();
+        private boolean running;
+        private boolean scheduled;
+
+        ConnectionTitleSpinner() {
+            paint.setStyle(android.graphics.Paint.Style.STROKE);
+            paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            paint.setStrokeWidth(AndroidUtilities.dpf2(2f));
+        }
+
+        void setRunning(boolean value) {
+            if (running == value) return;
+            running = value;
+            if (!running) {
+                unscheduleSelf(this);
+                scheduled = false;
+            }
+            invalidateSelf();
+        }
+
+        @Override
+        public void draw(android.graphics.Canvas canvas) {
+            if (!running) return;
+            android.graphics.Rect bounds = getBounds();
+            float size = Math.min(bounds.width(), bounds.height());
+            if (size <= 0f) return;
+            float cx = bounds.centerX();
+            float cy = bounds.centerY();
+            float radius = size * .34f;
+            arc.set(cx - radius, cy - radius, cx + radius, cy + radius);
+            paint.setColor(Theme.getColor(Theme.key_actionBarDefaultTitle));
+            canvas.save();
+            canvas.rotate((android.os.SystemClock.uptimeMillis() % 900L) * .4f, cx, cy);
+            canvas.drawArc(arc, -90f, 275f, false, paint);
+            canvas.restore();
+            if (!scheduled) {
+                scheduled = true;
+                scheduleSelf(this, android.os.SystemClock.uptimeMillis() + 16L);
+            }
+        }
+
+        @Override
+        public void run() {
+            scheduled = false;
+            if (running) invalidateSelf();
+        }
+
+        @Override
+        public int getIntrinsicWidth() { return AndroidUtilities.dp(20); }
+        @Override
+        public int getIntrinsicHeight() { return AndroidUtilities.dp(20); }
+        @Override
+        public void setAlpha(int alpha) { paint.setAlpha(alpha); invalidateSelf(); }
+        @Override
+        public void setColorFilter(android.graphics.ColorFilter colorFilter) { paint.setColorFilter(colorFilter); invalidateSelf(); }
+        @Override
+        public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    }
+
+    private boolean canUseConnectionAwareTitle() {
+        return actionBar != null && initialDialogsType == DIALOGS_TYPE_DEFAULT
+                && (folderId == 0 || folderId == 1)
+                && communityId == 0 && searchString == null && !onlySelect && !actionBar.isActionModeShowed();
+    }
+
+    private boolean isDefaultMainTabConnected() {
+        return folderId == 0
+                && (!FinegramAppearanceConfig.INSTANCE.getFolderNameInHeader() || isTitleOnDefaultTab())
+                && currentConnectionState == ConnectionsManager.ConnectionStateConnected
+                && statusDrawable != null;
+    }
+
+    private CharSequence getConnectedDialogsTitle() {
+        if (folderId == 0 && FinegramAppearanceConfig.INSTANCE.getFolderNameInHeader() && !isTitleOnDefaultTab()) {
+            if (!TextUtils.isEmpty(currentSelectedTabTitle)) {
+                return currentSelectedTabTitle;
+            }
+            if (filterTabsView != null) {
+                CharSequence selected = filterTabsView.getSelectedTabTitle();
+                if (!TextUtils.isEmpty(selected)) {
+                    return selected;
+                }
+            }
+        }
+        return actionBarDefaultTitle;
+    }
+
+    private CharSequence getConnectionAwareDialogsTitle() {
+        if (!canUseConnectionAwareTitle()) return actionBarDefaultTitle;
+        switch (currentConnectionState) {
+            case ConnectionsManager.ConnectionStateWaitingForNetwork:
+                return getString(R.string.WaitingForNetwork);
+            case ConnectionsManager.ConnectionStateConnecting:
+                return getString(R.string.Connecting);
+            case ConnectionsManager.ConnectionStateConnectingToProxy:
+                return getString(R.string.ConnectingToProxyWithDots);
+            case ConnectionsManager.ConnectionStateUpdating:
+                return getString(R.string.Updating);
+            case ConnectionsManager.ConnectionStateConnected:
+            default:
+                return getConnectedDialogsTitle();
+        }
+    }
+
+    private android.graphics.drawable.Drawable getConnectionAwareTitleDrawable() {
+        if (!canUseConnectionAwareTitle()) return statusDrawable;
+        if (currentConnectionState == ConnectionsManager.ConnectionStateWaitingForNetwork
+                || currentConnectionState == ConnectionsManager.ConnectionStateConnecting
+                || currentConnectionState == ConnectionsManager.ConnectionStateConnectingToProxy
+                || currentConnectionState == ConnectionsManager.ConnectionStateUpdating) {
+            if (connectionTitleSpinner == null) connectionTitleSpinner = new ConnectionTitleSpinner();
+            connectionTitleSpinner.setRunning(true);
+            return connectionTitleSpinner;
+        }
+        if (connectionTitleSpinner != null) connectionTitleSpinner.setRunning(false);
+        return isDefaultMainTabConnected() ? statusDrawable : null;
+    }
+
+    private void updateConnectionAwareDialogsTitle() {
+        if (!canUseConnectionAwareTitle()) {
+            if (connectionTitleSpinner != null) connectionTitleSpinner.setRunning(false);
+            return;
+        }
+        CharSequence title = getConnectionAwareDialogsTitle();
+        android.graphics.drawable.Drawable icon = getConnectionAwareTitleDrawable();
+        boolean showStatusEmoji = isDefaultMainTabConnected();
+        if (dialogStoriesCell != null) {
+            dialogStoriesCell.setTitleEmojiStatusAllowed(showStatusEmoji);
+            dialogStoriesCell.setTitleOverlayText(title, showStatusEmoji);
+        }
+        actionBar.setTitle(title, icon, true);
+    }
+
     private void updateProxyButton(boolean animated, boolean force) {
         if (proxyDrawable == null || doneItem != null && doneItem.getVisibility() == View.VISIBLE) {
             return;
@@ -11257,6 +11466,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             int state = AccountInstance.getInstance(account).getConnectionsManager().getConnectionState();
             if (currentConnectionState != state) {
                 currentConnectionState = state;
+                updateConnectionAwareDialogsTitle();
                 updateProxyButton(true, false);
             }
         } else if (id == NotificationCenter.onDownloadingFilesChanged) {
@@ -11311,7 +11521,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
         } else if (id == NotificationCenter.folderBecomeEmpty) {
             int fid = (Integer) args[0];
-            if (folderId == fid && folderId != 0) {
+            if (folderId == fid && folderId != 0 && !hasMainTabs) {
 
                 if (isLastFragment()) {
                     finishFragment();
@@ -13029,7 +13239,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public INavigationLayout.BackButtonState getBackButtonState() {
-        return isArchive() || searching || searchString != null || onlySelect || cgPrefs || rightSlidingDialogContainer.isOpenned ? INavigationLayout.BackButtonState.BACK : INavigationLayout.BackButtonState.MENU;
+        return (isArchive() && !hasMainTabs) || searching || searchString != null || onlySelect || cgPrefs || rightSlidingDialogContainer.isOpenned ? INavigationLayout.BackButtonState.BACK : INavigationLayout.BackButtonState.MENU;
     }
 
     public void setShowSearch(String query, int i) {
@@ -14019,7 +14229,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final boolean isLastTab = filterTabsView == null || filterTabsView.getTabsCount() < 2 || filterTabsView.getCurrentTabId() == filterTabsView.getLastTabId();
         final int chatSwipeAction = SharedConfig.getChatSwipeAction(currentAccount);
         if (forward) {
-            return isLastTab && !isFirstTab;
+            return isLastTab && (!isFirstTab || isArchive());
         } else {
             return isFirstTab;
         }
@@ -14070,10 +14280,26 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         if (isArchive()) {
+            io.add(R.drawable.settings_filled_solar, "Твой TswanFine", () -> {
+                presentFragment(new com.th3nekit.finegram.tswan.TswanFineSettingsHubActivity());
+            });
+            io.add(R.drawable.msg_settings_old, getString(R.string.Settings), () -> {
+                presentFragment(new SettingsActivity());
+            });
+            io.addChecked(FinegramPrivacyConfig.INSTANCE.getGhostMode(), getString(R.string.FG_Ghost), () -> {
+                final boolean next = !FinegramPrivacyConfig.INSTANCE.getGhostMode();
+                com.th3nekit.finegram.privacy.FGGhost.setEnabled(currentAccount, next);
+                BulletinFactory.of(this).createSimpleBulletin(
+                        R.raw.chats_infotip,
+                        getString(next ? R.string.FG_GhostQuick_On : R.string.FG_GhostQuick_Off)
+                ).show();
+            });
+            io.add(R.drawable.msg_viewintopic, getString(R.string.FG_Anonymity), () -> {
+                presentFragment(new com.th3nekit.finegram.preferences.AnonymityPreferencesEntry());
+            });
             io.add(R.drawable.msg_customize, getString(R.string.ArchiveSettings), () -> presentFragment(new ArchiveSettingsActivity()));
             io.add(R.drawable.msg_help, getString(R.string.HowDoesItWork), this::showArchiveHelp);
             io.show();
-            io.setTranslationY(-dp(64));
             return;
         }
 
@@ -14182,8 +14408,22 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         FGChatMenuInjector.INSTANCE.injectScanQR(io, this);
         FGChatMenuInjector.INSTANCE.injectCreateQR(io, this);
 
+        io.add(R.drawable.settings_filled_solar, "Твой TswanFine", () -> {
+            presentFragment(new com.th3nekit.finegram.tswan.TswanFineSettingsHubActivity());
+        });
         io.add(R.drawable.msg_settings_old, getString(R.string.Settings), () -> {
             presentFragment(new SettingsActivity());
+        });
+        io.addChecked(FinegramPrivacyConfig.INSTANCE.getGhostMode(), getString(R.string.FG_Ghost), () -> {
+            final boolean next = !FinegramPrivacyConfig.INSTANCE.getGhostMode();
+            com.th3nekit.finegram.privacy.FGGhost.setEnabled(currentAccount, next);
+            BulletinFactory.of(this).createSimpleBulletin(
+                    R.raw.chats_infotip,
+                    getString(next ? R.string.FG_GhostQuick_On : R.string.FG_GhostQuick_Off)
+            ).show();
+        });
+        io.add(R.drawable.msg_viewintopic, getString(R.string.FG_Anonymity), () -> {
+            presentFragment(new com.th3nekit.finegram.preferences.AnonymityPreferencesEntry());
         });
 
         FGChatMenuInjector.INSTANCE.injectGifts(io, currentAccount, getContext());
@@ -14777,7 +15017,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         } else if (communityId != 0) {
             return navigationBarHeight + dp(12 + 48 + 12);
         } else {
-            return navigationBarHeight + additionNavigationBarHeight
+            final int extraTabPad = hasMainTabs && FinegramAppearanceConfig.INSTANCE.bottomTabsVisible() ? dp(8) : 0;
+            return navigationBarHeight + additionNavigationBarHeight + extraTabPad
                     + FoldersHelper.INSTANCE.getFloatingButtonsOffset(filterTabsView);
         }
     }
@@ -14924,24 +15165,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private boolean openAccountSelector(View view) {
-        final ArrayList<Integer> accountNumbers = new ArrayList<>();
-
-        accountNumbers.clear();
-        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-            if (UserConfig.getInstance(a).isClientActivated()) {
-                accountNumbers.add(a);
-            }
-        }
-        Collections.sort(accountNumbers, (o1, o2) -> {
-            long l1 = UserConfig.getInstance(o1).loginTime;
-            long l2 = UserConfig.getInstance(o2).loginTime;
-            if (l1 > l2) {
-                return 1;
-            } else if (l1 < l2) {
-                return -1;
-            }
-            return 0;
-        });
+        final ArrayList<Integer> accountNumbers = UserConfig.getOrderedAccounts(true);
 
         ItemOptions o = ItemOptions.makeOptions(this, view);
         if (accountNumbers.size() > 0) {
@@ -15175,6 +15399,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                             }
                         }
                     }
+                    updateTswanChatListSurface();
                     if (actionBar != null) {
                         actionBar.setPopupBackgroundColor(getThemedColor(Theme.key_actionBarDefaultSubmenuBackground), true);
                         actionBar.setPopupItemsColor(getThemedColor(Theme.key_actionBarDefaultSubmenuItem), false, true);

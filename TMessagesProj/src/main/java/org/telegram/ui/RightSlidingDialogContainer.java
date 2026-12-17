@@ -55,7 +55,7 @@ public abstract class RightSlidingDialogContainer extends FrameLayout {
     }
 
     public void presentFragment(INavigationLayout navigationLayout, BaseFragment fragment) {
-        if (isPaused) {
+        if (isPaused || fragment == null) {
             return;
         }
         this.navigationLayout = navigationLayout;

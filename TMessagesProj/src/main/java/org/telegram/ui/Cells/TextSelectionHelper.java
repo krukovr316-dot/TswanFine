@@ -1930,7 +1930,8 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
         }
 
         MessagesController mc = MessagesController.getInstance(UserConfig.selectedAccount);
-        boolean noforwardsOrPaidMedia = messageObject != null && (mc.isChatNoForwards(messageObject.getChatId()) || messageObject.messageOwner.noforwards || messageObject.getDialogId() == UserObject.VERIFY || messageObject.type == MessageObject.TYPE_PAID_MEDIA);
+        final boolean bypassNoForwards = com.th3nekit.finegram.core.configs.FinegramPrivacyConfig.INSTANCE.getPseudoForward();
+        boolean noforwardsOrPaidMedia = messageObject != null && (!bypassNoForwards && (mc.isChatNoForwards(messageObject.getChatId()) || messageObject.messageOwner.noforwards) || messageObject.getDialogId() == UserObject.VERIFY || messageObject.type == MessageObject.TYPE_PAID_MEDIA);
 
         CharSequence str = getSelectedText();
         if (str == null) {

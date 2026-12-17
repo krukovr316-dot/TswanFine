@@ -51,9 +51,9 @@ public class BackDrawable extends Drawable {
 
     public BackDrawable(boolean close) {
         super();
-        paint.setStrokeWidth(AndroidUtilities.dp(2));
+        paint.setStrokeWidth(AndroidUtilities.dpf2(1.8f));
         paint.setStrokeCap(Paint.Cap.ROUND);
-        prevPaint.setStrokeWidth(AndroidUtilities.dp(2));
+        prevPaint.setStrokeWidth(AndroidUtilities.dpf2(1.8f));
         prevPaint.setColor(Color.RED);
         alwaysClose = close;
     }
@@ -176,8 +176,8 @@ public class BackDrawable extends Drawable {
             rotation = 1.0f;
         }
 
-        float startX = AndroidUtilities.dp(AndroidUtilities.lerp(-6.75f, -8f, rotation));
-        float defaultEndX = AndroidUtilities.dp(8) - (paint.getStrokeWidth() / 2f) * (1f - rotation);
+        float startX = AndroidUtilities.dp(AndroidUtilities.lerp(-5.75f, -7.25f, rotation));
+        float defaultEndX = AndroidUtilities.dp(7.25f) - (paint.getStrokeWidth() / 2f) * (1f - rotation);
 
         float stickFactor = showStick ? 1.0f : rotation;
         float endX = AndroidUtilities.lerp(startX, defaultEndX, stickFactor);
@@ -185,8 +185,8 @@ public class BackDrawable extends Drawable {
         canvas.drawLine(startX, 0, endX, 0, paint);
 
         float startYDiff = AndroidUtilities.dp(-0.25f);
-        float endYDiff = AndroidUtilities.dp(AndroidUtilities.lerp(7f, 8f, rotation)) - (paint.getStrokeWidth() / 4f) * (1f - rotation);
-        float startXDiff = AndroidUtilities.dp(AndroidUtilities.lerp(-7f - 0.25f, 0f, rotation));
+        float endYDiff = AndroidUtilities.dp(AndroidUtilities.lerp(6.1f, 7.25f, rotation)) - (paint.getStrokeWidth() / 4f) * (1f - rotation);
+        float startXDiff = AndroidUtilities.dp(AndroidUtilities.lerp(-6.1f - 0.25f, 0f, rotation));
         float endXDiff = 0;
         canvas.drawLine(startXDiff, -startYDiff, endXDiff, -endYDiff, paint);
         canvas.drawLine(startXDiff, startYDiff, endXDiff, endYDiff, paint);

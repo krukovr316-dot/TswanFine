@@ -29,7 +29,7 @@ public final class FGGhost {
     }
 
     public static final String SHORTCUT_ID = "fg_ghost";
-    public static final String SHORTCUT_ACTION = "com.th3nekit.finegram.GHOST_OPEN";
+    public static final String SHORTCUT_ACTION = "com.tswan.fine.GHOST_OPEN";
 
     public static androidx.core.content.pm.ShortcutInfoCompat launcherShortcut(android.content.Context context) {
         final android.content.Intent intent = new android.content.Intent(context, org.telegram.ui.LaunchActivity.class);
@@ -42,6 +42,25 @@ public final class FGGhost {
                 .setRank(1)
                 .setIntent(intent)
                 .build();
+    }
+
+    public static void setEnabled(int account, boolean enable) {
+        FinegramPrivacyConfig.INSTANCE.setGhostMode(enable);
+        if (enable && FinegramPrivacyConfig.INSTANCE.getGhostHideOnline()) {
+            Utilities.globalQueue.postRunnable(() -> {
+                for (int a = 0; a < org.telegram.messenger.UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                    try {
+                        if (!org.telegram.messenger.UserConfig.getInstance(a).isClientActivated()) {
+                            continue;
+                        }
+                        final TL_account.updateStatus offline = new TL_account.updateStatus();
+                        offline.offline = true;
+                        ConnectionsManager.getInstance(a).sendRequest(offline, (response, error) -> {});
+                    } catch (Throwable ignored) {
+                    }
+                }
+            });
+        }
     }
 
     public static boolean onLaunchIntent(android.content.Intent intent) {

@@ -3180,7 +3180,8 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     }
 
     private boolean isPlaylistOrderReversed() {
-        return currentSavedMusicList != null ? !SharedConfig.playOrderReversed : SharedConfig.playOrderReversed;
+        boolean downDirection = currentSavedMusicList != null ? !SharedConfig.playOrderReversed : SharedConfig.playOrderReversed;
+        return SharedConfig.musicTopToBottom ? downDirection : !downDirection;
     }
 
     private boolean traversePlaylist(ArrayList<MessageObject> playlist, int direction) {

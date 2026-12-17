@@ -611,6 +611,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             px[i] = p[0];
             py[i] = p[1];
             pr[i] = s.radius * unit * (1f - 0.7f * sucked);
+            py[i] = Math.min(py[i], realCY + avatarRadius * 0.35f);
             pa[i] = (1f - com.th3nekit.finegram.profile.FGGiftOrbit.smoothstep((sucked - 0.8f) / 0.2f))
                     * (1.0f - expandProgress) * (1.0f - actionBarProgress) * closedAlpha;
             final com.th3nekit.finegram.profile.FGGiftDrops.State state = gift.drop.state;
@@ -833,6 +834,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
         final float realCX = realX + realW / 2.0f;
         final float realCY = realY + realH / 2.0f;
+        final float avatarRadius = Math.min(realW, realH) / 2.0f;
 
         float expandScale = expandY / maxExpandY;
         float closedAlpha = Utilities.clamp01((expandY - (AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight())) / dp(50));
@@ -885,6 +887,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             } else {
                 collapseProgressWithEnter = Math.min(enter, collapseProgress);
             }
+
+            gy = Math.min(gy, realCY + avatarRadius * 0.35f);
 
             final float delayFraction = 0.2f;
             final float maxDelayFraction = 1.6f * delayFraction;

@@ -323,6 +323,7 @@ public class MainTabsPreferencesEntry extends BaseCGPreferencesEntry {
     private CharSequence tabTitle(MainTabsManager.TabType type) {
         switch (type) {
             case CHATS: return getString(R.string.MainTabsChats);
+            case ARCHIVE: return getString(R.string.ArchivedChats);
             case NEWS: return getString(R.string.NewsTitle);
             case CONTACTS: return getString(R.string.MainTabsContacts);
             case CALLS: return getString(R.string.Calls);

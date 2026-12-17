@@ -45,6 +45,20 @@ public final class FGEditHistory {
         }
     }
 
+    public static final class Record {
+        public final long dialogId;
+        public final int messageId;
+        public final String text;
+        public final long at;
+
+        Record(long dialogId, int messageId, String text, long at) {
+            this.dialogId = dialogId;
+            this.messageId = messageId;
+            this.text = text;
+            this.at = at;
+        }
+    }
+
     private static final class Helper extends SQLiteOpenHelper {
         Helper(Context context) {
             super(context, NAME, null, VERSION);
@@ -171,6 +185,19 @@ public final class FGEditHistory {
             }
         } catch (Throwable e) {
             FinegramLogger.e("FGEdits", () -> "не смог прочитать историю " + messageId, e);
+        }
+        return out;
+    }
+
+    public static List<Record> recentAll(int limit) {
+        final List<Record> out = new ArrayList<>();
+        try (Cursor c = db().query(TABLE, new String[]{"dialog_id", "message_id", "text", "at"},
+                null, null, null, null, "at DESC", String.valueOf(Math.max(1, limit)))) {
+            while (c.moveToNext()) {
+                out.add(new Record(c.getLong(0), c.getInt(1), c.getString(2), c.getLong(3)));
+            }
+        } catch (Throwable e) {
+            FinegramLogger.e("FGEdits", () -> "не смог прочитать общий список правок", e);
         }
         return out;
     }

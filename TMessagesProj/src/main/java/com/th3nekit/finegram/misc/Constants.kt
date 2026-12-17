@@ -49,7 +49,7 @@ object Constants {
     @JvmField
     var FG_GITHUB_URL = ""
 
-    const val PACKAGE_NAME = "com.th3nekit.finegram"
+    const val PACKAGE_NAME = "com.tswan.fine"
 
     const val FG_Owner = 0L
     const val FG_Channel = 0L

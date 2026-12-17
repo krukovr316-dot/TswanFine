@@ -1048,6 +1048,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                     } else {
                         cell.setCustomMessage(null);
                     }
+                    cell.setIsLastPinned(dialog.pinned && (nextDialog == null || !nextDialog.pinned));
                     cell.setDialog(dialog, dialogsType, folderId);
                     cell.checkHeight();
                     if (cell.collapsed != collapsedView) {

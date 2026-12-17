@@ -24,12 +24,12 @@ import org.telegram.messenger.Utilities;
 import org.telegram.ui.LaunchActivity;
 
 public final class FGWrappedService extends Service {
-    public static final String ACTION_OPEN_WRAPPED = "com.th3nekit.finegram.OPEN_WRAPPED";
+    public static final String ACTION_OPEN_WRAPPED = "com.tswan.fine.OPEN_WRAPPED";
     public static final String EXTRA_ACCOUNT = "account";
     public static final String EXTRA_PERIOD = "period";
 
-    private static final String ACTION_START = "com.th3nekit.finegram.WRAPPED_START";
-    private static final String ACTION_CANCEL = "com.th3nekit.finegram.WRAPPED_CANCEL";
+    private static final String ACTION_START = "com.tswan.fine.WRAPPED_START";
+    private static final String ACTION_CANCEL = "com.tswan.fine.WRAPPED_CANCEL";
     private static final String CHANNEL = "finegram_wrapped";
     private static final int NOTIFICATION_ID = 0x464757;
 

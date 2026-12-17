@@ -348,7 +348,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         tabsView = new MainTabsLayout(context, resourceProvider);
         tabsView.setClipChildren(false);
-        tabsView.setPadding(dp(DialogsActivity.MAIN_TABS_MARGIN + 4), dp(DialogsActivity.MAIN_TABS_MARGIN + 4), dp(DialogsActivity.MAIN_TABS_MARGIN + 4), dp(DialogsActivity.MAIN_TABS_MARGIN + 4));
+        tabsView.setPadding(dp(DialogsActivity.MAIN_TABS_MARGIN + 2), dp(DialogsActivity.MAIN_TABS_MARGIN + 2), dp(DialogsActivity.MAIN_TABS_MARGIN + 2), dp(DialogsActivity.MAIN_TABS_MARGIN + 2));
         tabsView.setMaxWidth(dp(328 + DialogsActivity.MAIN_TABS_MARGIN * 2));
 
         if (FinegramAppearanceConfig.INSTANCE.bottomTabsVisible()) {
@@ -637,89 +637,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     public boolean openAccountSelector(View button) {
-        final ArrayList<Integer> accountNumbers = new ArrayList<>();
-
-        accountNumbers.clear();
-        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-            if (UserConfig.getInstance(a).isClientActivated()) {
-                accountNumbers.add(a);
-            }
-        }
-        accountNumbers.sort((o1, o2) -> {
-            long l1 = UserConfig.getInstance(o1).loginTime;
-            long l2 = UserConfig.getInstance(o2).loginTime;
-            return Long.compare(l1, l2);
-        });
-
-        ItemOptions o = ItemOptions.makeOptions(this, button);
-        if (UserConfig.getActivatedAccountsCount() < UserConfig.MAX_ACCOUNT_COUNT) {
-            o.add(R.drawable.msg_addbot, getString(R.string.AddAccount), () -> {
-                int freeAccounts = 0;
-                Integer availableAccount = null;
-                for (int a = UserConfig.MAX_ACCOUNT_COUNT - 1; a >= 0; a--) {
-                    if (!UserConfig.getInstance(a).isClientActivated()) {
-                        freeAccounts++;
-                        if (availableAccount == null) {
-                            availableAccount = a;
-                        }
-                    }
-                }
-                if (!UserConfig.hasPremiumOnAccounts()) {
-                    freeAccounts -= (UserConfig.MAX_ACCOUNT_COUNT - UserConfig.MAX_ACCOUNT_DEFAULT_COUNT);
-                }
-                if (freeAccounts > 0 && availableAccount != null) {
-                    int activeAccountsCount = UserConfig.getActivatedAccountsCount();
-
-                    if (activeAccountsCount >= 4) {
-                        int finalAvailableAccount = availableAccount;
-                        PopupHelper.showLoginWarning(
-                                getContext(), () -> presentFragment(new LoginActivity(finalAvailableAccount))
-                        );
-                    } else {
-                        presentFragment(new LoginActivity(availableAccount));
-                    }
-                } else if (!UserConfig.hasPremiumOnAccounts()) {
-                    showDialog(new LimitReachedBottomSheet(this, getContext(), TYPE_ACCOUNTS, currentAccount, null));
-                }
-            });
-        }
-
-        if (BuildConfig.DEBUG_PRIVATE_VERSION) {
-            o.add(R.drawable.menu_download_round, "Dump Canvas", () -> AndroidUtilities.runOnUIThread(this::dumpCanvas, 1000));
-            o.add(R.drawable.menu_feature_paid, "Test", () -> presentFragment(new NestedRecyclerCoordinatorTestActivity()));
-        }
-
-        if (accountNumbers.size() > 0) {
-            if (o.getItemsCount() > 0) o.addGap();
-            for (int acc : accountNumbers) {
-                final int account = acc;
-                final View btn = accountView(acc, currentAccount == acc);
-                btn.setOnClickListener(v -> {
-                    if (currentAccount == account) return;
-                    o.dismiss();
-                    if (LaunchActivity.instance != null) {
-                        LaunchActivity.instance.switchToAccount(account, true);
-                        FGBulletinCreator.INSTANCE.createSwitchAccountBulletin(account);
-                    }
-                });
-                o.addView(btn, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
-            }
-        }
-
-        o.addGap();
-        o.add(R.drawable.tabs_reorder, getString(R.string.CP_MainTabs_Header), () -> FinegramPreferencesNavigator.INSTANCE.createTabs(this));
-
-        o.setBlur(true);
-        o.translate(-dp(8), -dp(4));
-        o.setGravity(Gravity.LEFT);
-
-        final ShapeDrawable bg = Theme.createRoundRectDrawable(dp(28), getThemedColor(Theme.key_windowBackgroundWhite));
-        bg.getPaint().setShadowLayer(dp(6), 0, dp(1), Theme.multAlpha(0xFF000000, 0.15f));
-        o.setScrimViewBackground(bg);
-        o.show();
-
-        HintsController.Hint.AccountSwitchHint.doNotShowAgain();
-
+        com.th3nekit.finegram.tswan.TswanAccountsBottomSheet.show(this, currentAccount);
         return true;
     }
 
@@ -1457,6 +1375,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         MainTabsManager.TabType[] typesToIgnore = {
                 MainTabsManager.TabType.CHATS,
+                MainTabsManager.TabType.ARCHIVE,
                 MainTabsManager.TabType.CONTACTS,
                 MainTabsManager.TabType.CALLS,
                 MainTabsManager.TabType.SETTINGS,
@@ -1518,7 +1437,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         switch (type) {
             case NEWS: {
-                return new NewsActivity();
+                Bundle args = new Bundle();
+                args.putBoolean("standalone", true);
+                return new NewsActivity(args);
             }
 
             case CONTACTS: {
@@ -1554,6 +1475,15 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 return dialogsActivity;
             }
 
+            case ARCHIVE: {
+                Bundle args = new Bundle();
+                args.putInt("folderId", 1);
+                args.putBoolean("hasMainTabs", FinegramAppearanceConfig.INSTANCE.bottomTabsVisible());
+                DialogsActivity archiveActivity = new DialogsActivity(args);
+                archiveActivity.setMainTabsActivityController(new MainTabsActivityControllerImpl());
+                return archiveActivity;
+            }
+
             case PROFILE: {
                 Bundle args = new Bundle();
                 args.putLong("user_id", UserConfig.getInstance(currentAccount).getClientUserId());
@@ -1567,19 +1497,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     private void switchToNextAccount() {
-        final ArrayList<Integer> accountNumbers = new ArrayList<>();
-
-        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-            if (UserConfig.getInstance(a).isClientActivated()) {
-                accountNumbers.add(a);
-            }
-        }
-
-        accountNumbers.sort((o1, o2) -> {
-            long l1 = UserConfig.getInstance(o1).loginTime;
-            long l2 = UserConfig.getInstance(o2).loginTime;
-            return Long.compare(l1, l2);
-        });
+        final ArrayList<Integer> accountNumbers = UserConfig.getOrderedAccounts(true);
 
         if (accountNumbers.size() <= 1) return;
 

@@ -20,6 +20,7 @@ object MainTabsManager {
 
     enum class TabType {
         CHATS,
+        ARCHIVE,
         NEWS,
         CONTACTS,
         CALLS,
@@ -55,10 +56,44 @@ object MainTabsManager {
         }
     }
 
+    private fun migrateArchiveToNews() {
+        val entries = FinegramAppearanceConfig.mainTabsOrder.split(",").filter { it.isNotBlank() }
+        if (entries.none { it == "ARCHIVE" || it == "!ARCHIVE" }) return
+
+        val archiveWasEnabled = entries.any { it == "ARCHIVE" }
+        val migrated = mutableListOf<String>()
+        var newsAdded = false
+        for (entry in entries) {
+            when {
+                entry == "ARCHIVE" -> {
+                    if (archiveWasEnabled && !newsAdded) {
+                        migrated.add("NEWS")
+                        newsAdded = true
+                    }
+                }
+                entry == "!ARCHIVE" -> Unit
+                entry == "NEWS" || entry == "!NEWS" -> {
+                    if (!archiveWasEnabled) {
+                        if (!newsAdded) {
+                            migrated.add(entry)
+                            newsAdded = true
+                        }
+                    } else if (entry == "NEWS" && !newsAdded) {
+                        migrated.add("NEWS")
+                        newsAdded = true
+                    }
+                }
+                else -> migrated.add(entry)
+            }
+        }
+        FinegramAppearanceConfig.mainTabsOrder = migrated.joinToString(",")
+    }
+
     private fun loadTabs(): MutableList<Tab> {
         migrateOrderIfUntouched()
+        migrateArchiveToNews()
 
-        val allPossibleTypes = TabType.entries.toMutableList()
+        val allPossibleTypes = TabType.entries.filter { it != TabType.ARCHIVE }.toMutableList()
         val result = mutableListOf<Tab>()
 
         for (p in FinegramAppearanceConfig.mainTabsOrder.split(",")) {
@@ -93,6 +128,13 @@ object MainTabsManager {
                 resourceProvider,
                 GlassTabView.TabAnimation.CHATS,
                 R.string.MainTabsChats
+            )
+
+            TabType.ARCHIVE -> GlassTabView.createStaticTab(
+                context,
+                resourceProvider,
+                R.drawable.msg_archive,
+                R.string.ArchivedChats
             )
 
             TabType.NEWS -> GlassTabView.createMainTab(

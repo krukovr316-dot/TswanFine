@@ -89,14 +89,15 @@ public class StarRatingView extends View implements Theme.Colorable {
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
         final float visibility = isVisibleAnimator.set(isVisible);
-        final int x = (getMeasuredWidth() - dp(24)) / 2;
-        final int y = (getMeasuredHeight() - dp(24)) / 2;
+        final int badgeSize = dp(22);
+        final int x = (getMeasuredWidth() - badgeSize) / 2;
+        final int y = (getMeasuredHeight() - badgeSize) / 2;
 
         canvas.save();
         canvas.translate(x, y);
-        canvas.scale(visibility, visibility, 0, dp(12));
+        canvas.scale(visibility, visibility, 0, badgeSize / 2f);
 
-        drawable.setBounds(0, 0, dp(24), dp(24));
+        drawable.setBounds(0, 0, badgeSize, badgeSize);
         drawable.setOuterColor(colors.backgroundColor);
         drawable.setInnerColor(colors.fillingColor);
         drawable.setTextColor(colors.backgroundColor | 0xFF000000);

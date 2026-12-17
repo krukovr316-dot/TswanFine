@@ -8237,15 +8237,34 @@ public class MessageObject {
         if (text == null) {
             return false;
         }
+        final boolean hasLinks;
         if (isRestrictedMessage || getMedia(messageOwner) instanceof TLRPC.TL_messageMediaUnsupported) {
             ArrayList<TLRPC.MessageEntity> entities = new ArrayList<>();
             TLRPC.TL_messageEntityItalic entityItalic = new TLRPC.TL_messageEntityItalic();
             entityItalic.offset = 0;
             entityItalic.length = text.length();
             entities.add(entityItalic);
-            return addEntitiesToText(text, entities, isOutOwner(), true, photoViewer, useManualParse);
+            hasLinks = addEntitiesToText(text, entities, isOutOwner(), true, photoViewer, useManualParse);
         } else {
-            return addEntitiesToText(text, MessagesFilterHelper.INSTANCE.addSpoilerEntities(this, getEntities()), isOutOwner(), true, photoViewer, useManualParse);
+            hasLinks = addEntitiesToText(text, MessagesFilterHelper.INSTANCE.addSpoilerEntities(this, getEntities()), isOutOwner(), true, photoViewer, useManualParse);
+        }
+        applyTswanProfileColorToQuotes(text);
+        return hasLinks;
+    }
+
+    public int getTswanProfileColor() {
+        if (!isOutOwner()) return 0;
+        return MessagesController.getInstance(currentAccount).getTswanProfileColor(
+                UserConfig.getInstance(currentAccount).getClientUserId());
+    }
+
+    private void applyTswanProfileColorToQuotes(CharSequence text) {
+        final int color = getTswanProfileColor();
+        if (color == 0 || !(text instanceof Spannable)) return;
+        final Spannable spannable = (Spannable) text;
+        final QuoteSpan[] spans = spannable.getSpans(0, spannable.length(), QuoteSpan.class);
+        for (QuoteSpan span : spans) {
+            if (span != null) span.setColor(color);
         }
     }
 

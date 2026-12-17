@@ -27,6 +27,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.location.Location;
 import android.os.Build;
@@ -611,6 +612,18 @@ public class MessagesController extends BaseController implements NotificationCe
     public boolean fpnvAllowed;
     public PeerColors peerColors;
     public PeerColors profilePeerColors;
+
+    /** Local TswanFine appearance override; never sent to Telegram servers. */
+    public int getTswanProfileColor(long peerId) {
+        return com.th3nekit.finegram.tswan.TswanAppearanceConfig.getLocalProfileColor(currentAccount, peerId);
+    }
+
+    public PeerColor getTswanProfilePeerColor(long peerId) {
+        return PeerColor.fromTswanColor(
+                getTswanProfileColor(peerId),
+                com.th3nekit.finegram.tswan.TswanAppearanceConfig.getLocalProfileColor2(currentAccount, peerId)
+        );
+    }
     public int transcribeAudioTrialWeeklyNumber;
     public int transcribeAudioTrialCooldownUntil;
     public int transcribeAudioTrialCurrentNumber;
@@ -3314,6 +3327,56 @@ public class MessagesController extends BaseController implements NotificationCe
         public int groupLvl;
         private final int[] colors = new int[6];
         private final int[] darkColors = new int[6];
+
+        public static PeerColor fromTswanColor(int color) {
+            return fromTswanColor(color, 0);
+        }
+
+        private static int calmProfileTone(int rawColor, boolean darkMode, boolean isSecondary) {
+            float[] hsv = new float[3];
+            Color.colorToHSV(rawColor | 0xFF000000, hsv);
+            if (hsv[1] < 0.14f) {
+                float maxV = darkMode ? (isSecondary ? 0.12f : 0.17f) : (isSecondary ? 0.17f : 0.23f);
+                hsv[2] = Math.min(hsv[2], maxV);
+            } else {
+                hsv[1] = Math.min(hsv[1], darkMode ? 0.56f : 0.62f);
+                float maxV = darkMode ? (isSecondary ? 0.23f : 0.35f) : (isSecondary ? 0.30f : 0.43f);
+                hsv[2] = Math.min(hsv[2], maxV);
+            }
+            int toned = Color.HSVToColor(hsv);
+            return ColorUtils.blendARGB(toned, 0xFF0F1118, darkMode ? (isSecondary ? 0.28f : 0.18f) : (isSecondary ? 0.22f : 0.14f));
+        }
+
+        public static PeerColor fromTswanColor(int color, int secondaryColor) {
+            if (color == 0) return null;
+            PeerColor peerColor = new PeerColor();
+            peerColor.id = -2;
+            peerColor.hidden = true;
+            peerColor.patternColor = ColorUtils.blendARGB(Color.WHITE, color, 0.28f);
+            peerColor.textColor = Color.WHITE;
+            boolean gradient = secondaryColor != 0;
+            // Calm velvety editorial tones so profile header and lower blocks remain easy on the eyes
+            int richPrimaryLight = calmProfileTone(color, false, false);
+            int richPrimaryDark = calmProfileTone(color, true, false);
+            int richSecondaryLight = calmProfileTone(gradient ? secondaryColor : color, false, true);
+            int richSecondaryDark = calmProfileTone(gradient ? secondaryColor : color, true, true);
+
+            peerColor.colors[0] = richPrimaryLight;
+            peerColor.colors[1] = richSecondaryLight;
+            peerColor.colors[2] = ColorUtils.blendARGB(richPrimaryLight, Color.BLACK, 0.10f);
+            peerColor.colors[3] = ColorUtils.blendARGB(richSecondaryLight, Color.BLACK, 0.12f);
+            peerColor.colors[4] = ColorUtils.blendARGB(color, richPrimaryLight, 0.22f);
+            peerColor.colors[5] = ColorUtils.blendARGB(gradient ? secondaryColor : color, richSecondaryLight, 0.26f);
+
+            peerColor.darkColors[0] = richPrimaryDark;
+            peerColor.darkColors[1] = richSecondaryDark;
+            peerColor.darkColors[2] = ColorUtils.blendARGB(richPrimaryDark, Color.BLACK, 0.12f);
+            peerColor.darkColors[3] = ColorUtils.blendARGB(richSecondaryDark, Color.BLACK, 0.14f);
+            peerColor.darkColors[4] = ColorUtils.blendARGB(color, richPrimaryDark, 0.28f);
+            peerColor.darkColors[5] = ColorUtils.blendARGB(gradient ? secondaryColor : color, richSecondaryDark, 0.30f);
+            return peerColor;
+        }
+
         public int getColor(int i, Theme.ResourcesProvider resourcesProvider) {
             if (i < 0 || i > 5) return 0;
             if (isDefaultName && id >= 0 && id < 7) {

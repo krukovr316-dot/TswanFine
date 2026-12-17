@@ -48,6 +48,7 @@ public class MessageDrawable extends Drawable {
     private int currentType;
     public boolean isSelected;
     private Path path;
+    private Paint borderPaint;
 
     public Path getPath() {
         return path;
@@ -593,7 +594,9 @@ public class MessageDrawable extends Drawable {
             return;
         }
         Rect bounds = getBounds();
-        if (paintToUse == null && paint.getStyle() == Paint.Style.FILL && gradientShader == null && overrideRoundRadius == 0 && overrideRounding <= 0) {
+        final int borderColor = (paintToUse == null && isOut && overrideColor == null)
+                ? com.th3nekit.finegram.tswan.TswanAppearanceConfig.getOutBubbleBorderColor() : 0;
+        if (paintToUse == null && borderColor == 0 && paint.getStyle() == Paint.Style.FILL && gradientShader == null && overrideRoundRadius == 0 && overrideRounding <= 0) {
             Drawable background = getBackgroundDrawable();
             if (background != null) {
                 background.setBounds(bounds);
@@ -656,6 +659,18 @@ public class MessageDrawable extends Drawable {
             int color = getColor(Theme.key_chat_outBubbleGradientSelectedOverlay);
             selectedPaint.setColor(ColorUtils.setAlphaComponent(color, (int) (Color.alpha(color) * alpha / 255f)));
             canvas.drawPath(path, selectedPaint);
+        }
+        if (borderColor != 0 && paintToUse == null) {
+            if (borderPaint == null) {
+                borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                borderPaint.setStyle(Paint.Style.STROKE);
+                borderPaint.setStrokeJoin(Paint.Join.ROUND);
+                borderPaint.setStrokeCap(Paint.Cap.ROUND);
+            }
+            borderPaint.setStrokeWidth(AndroidUtilities.dpf2(com.th3nekit.finegram.tswan.TswanAppearanceConfig.getOutBubbleBorderWidthDp()));
+            final int c = isSelected ? ColorUtils.blendARGB(borderColor, Color.WHITE, 0.24f) : borderColor;
+            borderPaint.setColor(ColorUtils.setAlphaComponent(c, (int) (Color.alpha(c) * (alpha / 255f))));
+            canvas.drawPath(path, borderPaint);
         }
     }
 

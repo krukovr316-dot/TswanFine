@@ -84,7 +84,7 @@ public class AboutPreferencesEntry extends BaseCGPreferencesEntry {
                         getString(R.string.FGP_About_Desc) + System.lineSeparator() + BuildConfig.GET_BUILD_DATE
                 )
         );
-        items.add(
+        if (!SharedConfig.APP_UPDATES_DISABLED) items.add(
                 SettingsActivity.SettingCell.Factory.of(
                         updatesRow,
                         IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom,
@@ -180,6 +180,7 @@ public class AboutPreferencesEntry extends BaseCGPreferencesEntry {
             if (Constants.FG_GITHUB_URL.isEmpty()) return;
             Browser.openUrl(getContext(), Constants.FG_GITHUB_URL + "#readme");
         } else if (item.id == updatesRow) {
+            if (SharedConfig.APP_UPDATES_DISABLED) return;
             if (FinegramCoreConfig.isPlayStoreBuild() && !Constants.UPDATE_APP_URL.isEmpty()) {
                 SharedConfig.lastUpdateCheckTime = System.currentTimeMillis();
                 SettingsHelper.updateButtonValue(view, getLastCheckUpdateTime());
@@ -228,6 +229,7 @@ public class AboutPreferencesEntry extends BaseCGPreferencesEntry {
             AndroidUtilities.addToClipboard(Constants.FG_GITHUB_URL + "#readme");
             return true;
         } else if (item.id == updatesRow) {
+            if (SharedConfig.APP_UPDATES_DISABLED) return false;
             AndroidUtilities.addToClipboard("tg://" + DeeplinkHelper.DeepLinksRepo.FG_Updater_Bottom_Sheet);
             return true;
         } else if (item.id == debugPrefsRow) {

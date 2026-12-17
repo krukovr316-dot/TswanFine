@@ -216,26 +216,12 @@ public class WearAuthSheet {
         b.setCustomView(container);
 
         int nonTestAccount = UserConfig.selectedAccount;
-        final ArrayList<Integer> accountNumbers = new ArrayList<>();
-        accountNumbers.clear();
-        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-            if (UserConfig.getInstance(a).isClientActivated()) {
-                if (!ConnectionsManager.getInstance(a).isTestBackend()) {
-                    nonTestAccount = a;
-                }
-                accountNumbers.add(a);
+        final ArrayList<Integer> accountNumbers = UserConfig.getOrderedAccounts(true);
+        for (int a : accountNumbers) {
+            if (!ConnectionsManager.getInstance(a).isTestBackend()) {
+                nonTestAccount = a;
             }
         }
-        Collections.sort(accountNumbers, (o1, o2) -> {
-            long l1 = UserConfig.getInstance(o1).loginTime;
-            long l2 = UserConfig.getInstance(o2).loginTime;
-            if (l1 > l2) {
-                return 1;
-            } else if (l1 < l2) {
-                return -1;
-            }
-            return 0;
-        });
         if (accountNumbers.isEmpty())
             return;
 

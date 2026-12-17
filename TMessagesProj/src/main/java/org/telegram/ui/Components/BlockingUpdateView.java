@@ -275,6 +275,10 @@ public class BlockingUpdateView extends FrameLayout implements NotificationCente
     }
 
     public void show(int account, TLRPC.TL_help_appUpdate update, boolean check) {
+        if (SharedConfig.APP_UPDATES_DISABLED) {
+            setVisibility(GONE);
+            return;
+        }
         pressCount = 0;
         appUpdate = update;
         accountNum = account;

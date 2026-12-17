@@ -334,6 +334,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     private SizeNotifierFrameLayout backgroundTablet;
     public FrameLayout frameLayout;
     private FireworksOverlay fireworksOverlay;
+    private com.th3nekit.finegram.tswan.TswanEffectsOverlay tswanEffectsOverlay;
     private BottomSheetTabsOverlay bottomSheetTabsOverlay;
     public DrawerLayoutContainer drawerLayoutContainer;
     private com.th3nekit.finegram.drawer.FGDrawer fgDrawer;
@@ -637,6 +638,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 setVisibility(GONE);
             }
         });
+        frameLayout.addView(tswanEffectsOverlay = new com.th3nekit.finegram.tswan.TswanEffectsOverlay(this),
+                LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         setupActionBarLayout();
         drawerLayoutContainer.setParentActionBarLayout(actionBarLayout);
         actionBarLayout.setDrawerLayoutContainer(drawerLayoutContainer);
@@ -650,6 +653,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         });
         actionBarLayout.setDelegate(this);
         Theme.loadWallpaper(true);
+        com.th3nekit.finegram.tswan.TswanAppearanceConfig.applyGlobalPalette(true);
 
         checkCurrentAccount();
         updateCurrentConnectionState(currentAccount);
@@ -1257,6 +1261,30 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         return fireworksOverlay;
     }
 
+    public void refreshTswanEffects() {
+        if (tswanEffectsOverlay != null) {
+            tswanEffectsOverlay.refreshState();
+        }
+        if (fgDrawerView != null) {
+            fgDrawerView.updateColors();
+        }
+    }
+
+    public void refreshTswanFonts() {
+        if (fgDrawerView != null) {
+            fgDrawerView.refresh();
+        }
+        if (layersActionBarLayout != null) {
+            layersActionBarLayout.rebuildAllFragmentViews(false, false);
+        }
+        if (actionBarLayout != null) {
+            actionBarLayout.rebuildAllFragmentViews(false, false);
+        }
+        if (rightActionBarLayout != null) {
+            rightActionBarLayout.rebuildAllFragmentViews(false, false);
+        }
+    }
+
     public BottomSheetTabsOverlay getBottomSheetTabsOverlay() {
         return bottomSheetTabsOverlay;
     }
@@ -1750,7 +1778,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         final boolean isVoipIntent = action != null && action.equals("voip");
         final boolean isVoipAnswerIntent = action != null && action.equals("voip_answer");
         if (!restore && !fromPassword && !isVoipIntent && !isVoipAnswerIntent) {
-            pendingClientUpdater = "com.th3nekit.finegram.OPEN_UPDATER".equals(action);
+            pendingClientUpdater = "com.tswan.fine.OPEN_UPDATER".equals(action);
             if (com.th3nekit.finegram.wrapped.FGWrappedService.ACTION_OPEN_WRAPPED.equals(action)) {
                 pendingWrapped = true;
                 pendingWrappedAccount = intent.getIntExtra(com.th3nekit.finegram.wrapped.FGWrappedService.EXTRA_ACCOUNT, currentAccount);
@@ -3149,9 +3177,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                             NotificationCenter.getInstance(intentAccount[0]).postNotificationName(NotificationCenter.closeChats);
                                             push_user_id = userId;
                                             String mimeType = cursor.getString(cursor.getColumnIndex(ContactsContract.Data.MIMETYPE));
-                                            if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd.com.th3nekit.finegram.android.call")) {
+                                            if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd.com.tswan.fine.android.call")) {
                                                 audioCallUser = true;
-                                            } else if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd.com.th3nekit.finegram.android.call.video")) {
+                                            } else if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd.com.tswan.fine.android.call.video")) {
                                                 videoCallUser = true;
                                             }
                                         }
@@ -6384,6 +6412,12 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     public void checkAppUpdate(boolean force, Browser.Progress progress, boolean updateAlways) {
+        if (SharedConfig.APP_UPDATES_DISABLED) {
+            if (progress != null) progress.end();
+            SharedConfig.clearPendingAppUpdate();
+            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.appUpdateAvailable);
+            return;
+        }
 
         if (ApplicationLoader.applicationLoaderInstance.isCustomUpdate()) {
             final BetaUpdate prevUpdate = ApplicationLoader.applicationLoaderInstance.getUpdate();
@@ -7057,8 +7091,25 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 presentFragment(new SettingsActivity());
                 break;
             case com.th3nekit.finegram.drawer.FGDrawerItems.ITEM_FINEGRAM:
-                presentFragment(new com.th3nekit.finegram.preferences.FGPreferencesEntry());
+                presentFragment(new com.th3nekit.finegram.tswan.TswanFineSettingsHubActivity());
                 break;
+            case com.th3nekit.finegram.drawer.FGDrawerItems.ITEM_GHOST: {
+                final boolean next = !com.th3nekit.finegram.core.configs.FinegramPrivacyConfig.INSTANCE.getGhostMode();
+                com.th3nekit.finegram.privacy.FGGhost.setEnabled(account, next);
+                if (fgDrawerView != null) {
+                    fgDrawerView.refresh();
+                }
+                try {
+                    org.telegram.ui.Components.BulletinFactory.global().createSimpleBulletin(
+                            org.telegram.messenger.R.raw.chats_infotip,
+                            org.telegram.messenger.LocaleController.getString(
+                                    next ? org.telegram.messenger.R.string.FG_GhostQuick_On : org.telegram.messenger.R.string.FG_GhostQuick_Off
+                            )
+                    ).show();
+                } catch (Throwable ignored) {
+                }
+                break;
+            }
             case com.th3nekit.finegram.drawer.FGDrawerItems.ITEM_PROFILE:
                 presentFragment(ProfileActivity.of(UserConfig.getInstance(account).getClientUserId()));
                 break;
@@ -7176,30 +7227,15 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     private void addAccountFromDrawer() {
-        int freeAccounts = 0;
         Integer availableAccount = null;
-        for (int a = UserConfig.MAX_ACCOUNT_COUNT - 1; a >= 0; a--) {
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             if (!UserConfig.getInstance(a).isClientActivated()) {
-                freeAccounts++;
-                if (availableAccount == null) {
-                    availableAccount = a;
-                }
+                availableAccount = a;
+                break;
             }
         }
-        if (!UserConfig.hasPremiumOnAccounts()) {
-            freeAccounts -= (UserConfig.MAX_ACCOUNT_COUNT - UserConfig.MAX_ACCOUNT_DEFAULT_COUNT);
-        }
-        final BaseFragment last = actionBarLayout == null || actionBarLayout.getFragmentStack().isEmpty() ? null
-                : actionBarLayout.getFragmentStack().get(actionBarLayout.getFragmentStack().size() - 1);
-        if (freeAccounts > 0 && availableAccount != null) {
-            final int account = availableAccount;
-            if (UserConfig.getActivatedAccountsCount() >= 4) {
-                com.th3nekit.finegram.helpers.ui.PopupHelper.showLoginWarning(this, () -> presentFragment(new LoginActivity(account)));
-            } else {
-                presentFragment(new LoginActivity(account));
-            }
-        } else if (!UserConfig.hasPremiumOnAccounts() && last != null) {
-            last.showDialog(new LimitReachedBottomSheet(last, this, LimitReachedBottomSheet.TYPE_ACCOUNTS, UserConfig.selectedAccount, null));
+        if (availableAccount != null) {
+            presentFragment(new LoginActivity(availableAccount));
         }
     }
 
@@ -8153,12 +8189,16 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             fragment.showDialog(dialog);
             dialog.setCanceledOnTouchOutside(false);
         } else if (id == NotificationCenter.didSetNewTheme) {
+            // Theme.refreshThemeColors installs TswanFine's palette synchronously before
+            // posting this event. Do not recapture the already-overridden colors as a base.
+            com.th3nekit.finegram.tswan.TswanAppearanceConfig.applyGlobalPalette(args.length < 2);
             ThemeBind.updateAll();
             notifyThemeColorsChanged();
             if (fgDrawerView != null) {
                 fgDrawerView.updateColors();
             }
-            Boolean nightTheme = (Boolean) args[0];
+            Boolean nightTheme = args.length > 0 && args[0] instanceof Boolean
+                    ? (Boolean) args[0] : Theme.isCurrentThemeDark();
             if (!nightTheme) {
                 try {
                     setTaskDescription(new ActivityManager.TaskDescription(null, null, Theme.getColor(Theme.key_actionBarDefault) | 0xff000000));
@@ -8167,10 +8207,12 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 }
             }
             boolean checkNavigationBarColor = true;
-            if (args.length > 1) {
+            if (args.length > 1 && args[1] instanceof Boolean) {
                 checkNavigationBarColor = (boolean) args[1];
             }
-            checkSystemBarColors(args.length > 2 && (boolean) args[2], true, checkNavigationBarColor && !isNavigationBarColorFrozen && !actionBarLayout.isTransitionAnimationInProgress());
+            boolean checkCurrentFragment = args.length > 2 && args[2] instanceof Boolean && (boolean) args[2];
+            boolean inTransition = actionBarLayout != null && actionBarLayout.isTransitionAnimationInProgress();
+            checkSystemBarColors(checkCurrentFragment, true, checkNavigationBarColor && !isNavigationBarColorFrozen && !inTransition);
         } else if (id == NotificationCenter.needSetDayNightTheme) {
             debugInstantThemeSwitch = false;
             boolean instant = true;
@@ -10106,7 +10148,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     public void showUpdaterBottomSheet(BaseFragment fragment, boolean available, TLRPC.TL_help_appUpdate update) {
-        if (fragment == null) return;
+        if (SharedConfig.APP_UPDATES_DISABLED || fragment == null) return;
         TLRPC.TL_help_appUpdate offered = available ? update : SharedConfig.pendingAppUpdate;
         if (fragment.presentFragment(new com.th3nekit.finegram.core.updater.FGUpdateScreen(offered))) {
             com.th3nekit.finegram.core.updater.FGUpdatePrompts.recordShown(offered,
@@ -10115,7 +10157,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     private boolean openClientUpdater() {
-        if (actionBarLayout == null || SharedConfig.isWaitingForPasscodeEnter || AndroidUtilities.needShowPasscode(true)) return false;
+        if (SharedConfig.APP_UPDATES_DISABLED || actionBarLayout == null || SharedConfig.isWaitingForPasscodeEnter || AndroidUtilities.needShowPasscode(true)) return false;
         BaseFragment fragment = getSafeLastFragment();
         if (fragment == null) return false;
         if (fragment instanceof com.th3nekit.finegram.core.updater.FGUpdateScreen) return true;

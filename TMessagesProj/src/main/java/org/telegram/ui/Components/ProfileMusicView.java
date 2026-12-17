@@ -1,6 +1,7 @@
 package org.telegram.ui.Components;
 
 import com.th3nekit.finegram.core.configs.FinegramPlayerConfig;
+import com.th3nekit.finegram.core.configs.FinegramAppearanceConfig;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
@@ -117,7 +118,7 @@ public class ProfileMusicView extends FrameLayout implements NotificationCenter.
 
     private boolean seekTouch(MotionEvent event) {
         int action = event.getActionMasked();
-        boolean allowed = layout != null && selectedTrack && !FinegramPlayerConfig.capsuleProfileCard()
+        boolean allowed = layout != null && selectedTrack && !usesCapsuleProfileCard()
                 && FinegramPlayerConfig.INSTANCE.getProfileProgress() != FinegramPlayerConfig.PROGRESS_NONE;
         if (!allowed) {
             if (seeking && (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)) {
@@ -239,11 +240,30 @@ public class ProfileMusicView extends FrameLayout implements NotificationCenter.
         return view;
     }
 
+    private boolean compactProfileMode;
+
+    private boolean usesStockProfilePill() {
+        return compactProfileMode || FinegramPlayerConfig.stockProfileCard();
+    }
+
+    private boolean usesCapsuleProfileCard() {
+        return !compactProfileMode && FinegramPlayerConfig.capsuleProfileCard();
+    }
+
+    public void setCompactProfileMode(boolean compact) {
+        if (compactProfileMode == compact) return;
+        compactProfileMode = compact;
+        applyColors();
+        requestLayout();
+        invalidate();
+    }
+
     public static int getExtraHeight(Context context) {
+        if (FinegramAppearanceConfig.INSTANCE.getProfileModern()) return dp(30);
         if (FinegramPlayerConfig.capsuleProfileCard()) return dp(60);
         return dp(FinegramPlayerConfig.stockProfileCard() ? 37f
                 : ProfileMusicLayout.height(context.getResources().getConfiguration().fontScale));
-    }
+}
 
     public void setGlassFactory(org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory factory) {
         stockView.setGlassFactory(factory);
@@ -274,18 +294,18 @@ public class ProfileMusicView extends FrameLayout implements NotificationCenter.
     @Override
     public void setOnClickListener(OnClickListener listener) {
         super.setOnClickListener(listener);
-        if (stockView != null) setClickable(!FinegramPlayerConfig.stockProfileCard() && listener != null);
+        if (stockView != null) setClickable(!usesStockProfilePill() && listener != null);
     }
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int width = MeasureSpec.getSize(widthMeasureSpec);
-        if (FinegramPlayerConfig.stockProfileCard()) {
+        if (usesStockProfilePill()) {
             stockView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), heightMeasureSpec);
             setMeasuredDimension(width, stockView.getMeasuredHeight());
             return;
         }
-        if (FinegramPlayerConfig.capsuleProfileCard()) {
+        if (usesCapsuleProfileCard()) {
             setMeasuredDimension(width, dp(60));
             titleView.measure(MeasureSpec.makeMeasureSpec(Math.max(0, width - dp(32 + 48 + 30)), MeasureSpec.AT_MOST),
                     MeasureSpec.makeMeasureSpec(dp(24), MeasureSpec.AT_MOST));
@@ -306,11 +326,11 @@ public class ProfileMusicView extends FrameLayout implements NotificationCenter.
 
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
-        if (FinegramPlayerConfig.stockProfileCard()) {
+        if (usesStockProfilePill()) {
             stockView.layout(0, 0, getWidth(), stockView.getMeasuredHeight());
             return;
         }
-        if (FinegramPlayerConfig.capsuleProfileCard()) {
+        if (usesCapsuleProfileCard()) {
             boolean rtl = LocaleController.isRTL;
             float capsuleWidth = dp(48 + 30) + titleView.getMeasuredWidth();
             float capsuleLeft = (getWidth() - capsuleWidth) / 2f;
@@ -349,9 +369,9 @@ public class ProfileMusicView extends FrameLayout implements NotificationCenter.
     }
 
     private void applyColors() {
-        boolean wasStock = cardStyle == FinegramPlayerConfig.CARD_STOCK;
+        boolean wasStock = compactProfileMode || cardStyle == FinegramPlayerConfig.CARD_STOCK;
         cardStyle = FinegramPlayerConfig.INSTANCE.getProfileCardStyle();
-        boolean stock = cardStyle == FinegramPlayerConfig.CARD_STOCK;
+        boolean stock = compactProfileMode || cardStyle == FinegramPlayerConfig.CARD_STOCK;
         stockView.setVisibility(stock && document != null && getVisibility() == VISIBLE ? VISIBLE : GONE);
         stockView.setColor(peerColor);
         boolean capsule = cardStyle == FinegramPlayerConfig.CARD_CAPSULE;
@@ -475,7 +495,7 @@ public class ProfileMusicView extends FrameLayout implements NotificationCenter.
             clearArtwork();
             placeholder = getContext().getResources().getDrawable(R.drawable.music_empty).mutate();
             applyColors();
-            if (!FinegramPlayerConfig.stockProfileCard()) loadCover();
+            if (!usesStockProfilePill()) loadCover();
         }
         updatePlayback();
     }
@@ -497,7 +517,7 @@ public class ProfileMusicView extends FrameLayout implements NotificationCenter.
     }
 
     private void updateArtwork() {
-        if (!attached || FinegramPlayerConfig.stockProfileCard()) return;
+        if (!attached || usesStockProfilePill()) return;
         if (document == null || !cover.hasImageLoaded() && cover.getThumb() == null) {
             if (artworkBlur != null) {
                 clearArtwork();
@@ -522,7 +542,7 @@ public class ProfileMusicView extends FrameLayout implements NotificationCenter.
             MusicPlayerSurface.Artwork result = MusicPlayerSurface.prepareArtwork(source, holder.orientation);
             AndroidUtilities.runOnUIThread(() -> {
                 holder.release();
-                if (!attached || request != artworkRequest || FinegramPlayerConfig.stockProfileCard()) {
+                if (!attached || request != artworkRequest || usesStockProfilePill()) {
                     if (result != null) result.bitmap.recycle();
                     return;
                 }
@@ -645,7 +665,7 @@ public class ProfileMusicView extends FrameLayout implements NotificationCenter.
     }
 
     private boolean canAnimateMotion() {
-        if (FinegramPlayerConfig.stockProfileCard() || !attached || ignoreBlur || currentHeight < getMeasuredHeight() * .5f
+        if (usesStockProfilePill() || !attached || ignoreBlur || currentHeight < getMeasuredHeight() * .5f
                 || !isShown() || !hasWindowFocus() || getWindowVisibility() != VISIBLE || !motionEnabled()) return false;
         float alpha = 1f;
         for (View view = this; view != null; view = view.getParent() instanceof View ? (View) view.getParent() : null) {
@@ -704,7 +724,7 @@ public class ProfileMusicView extends FrameLayout implements NotificationCenter.
     protected void onVisibilityChanged(View changedView, int visibility) {
         super.onVisibilityChanged(changedView, visibility);
         if (stockView != null) {
-            stockView.setVisibility(FinegramPlayerConfig.stockProfileCard() && document != null
+            stockView.setVisibility(usesStockProfilePill() && document != null
                     && getVisibility() == VISIBLE ? VISIBLE : GONE);
         }
         if (!isShown()) stopAnimation();
@@ -713,7 +733,7 @@ public class ProfileMusicView extends FrameLayout implements NotificationCenter.
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
-        if (FinegramPlayerConfig.stockProfileCard()) {
+        if (usesStockProfilePill()) {
             return document != null && currentHeight > 0f && super.dispatchTouchEvent(event);
         }
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
@@ -732,7 +752,7 @@ public class ProfileMusicView extends FrameLayout implements NotificationCenter.
 
     @Override
     protected void dispatchDraw(Canvas canvas) {
-        if (FinegramPlayerConfig.stockProfileCard()) {
+        if (usesStockProfilePill()) {
             if (document != null) super.dispatchDraw(canvas);
             return;
         }
@@ -746,11 +766,11 @@ public class ProfileMusicView extends FrameLayout implements NotificationCenter.
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (FinegramPlayerConfig.capsuleProfileCard()) {
+        if (usesCapsuleProfileCard()) {
             if (currentHeight > 0f && document != null) drawCapsule(canvas);
             return;
         }
-        if (FinegramPlayerConfig.stockProfileCard() || layout == null || currentHeight <= 0f || document == null) return;
+        if (usesStockProfilePill() || layout == null || currentHeight <= 0f || document == null) return;
         boolean motionAllowed = canAnimateMotion();
         boolean roundCover = FinegramPlayerConfig.INSTANCE.getProfileRoundCover();
         int progressStyle = FinegramPlayerConfig.INSTANCE.getProfileProgress();

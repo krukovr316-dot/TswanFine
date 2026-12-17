@@ -1268,8 +1268,11 @@ public class FileRefController extends BaseController {
                 }
             } else if (response instanceof TLRPC.TL_help_appUpdate) {
                 TLRPC.TL_help_appUpdate appUpdate = (TLRPC.TL_help_appUpdate) response;
+                if (SharedConfig.APP_UPDATES_DISABLED) {
+                    SharedConfig.clearPendingAppUpdate();
+                }
                 try {
-                    SharedConfig.pendingAppUpdate = appUpdate;
+                    if (!SharedConfig.APP_UPDATES_DISABLED) SharedConfig.pendingAppUpdate = appUpdate;
                     SharedConfig.saveConfig();
                 } catch (Exception e) {
                     FileLog.e(e);
@@ -1629,8 +1632,11 @@ public class FileRefController extends BaseController {
             }
         } else if (response instanceof TLRPC.TL_help_appUpdate) {
             TLRPC.TL_help_appUpdate appUpdate = (TLRPC.TL_help_appUpdate) response;
+            if (SharedConfig.APP_UPDATES_DISABLED) {
+                SharedConfig.clearPendingAppUpdate();
+            }
             try {
-                SharedConfig.pendingAppUpdate = appUpdate;
+                if (!SharedConfig.APP_UPDATES_DISABLED) SharedConfig.pendingAppUpdate = appUpdate;
                 SharedConfig.saveConfig();
             } catch (Exception e) {
                 FileLog.e(e);

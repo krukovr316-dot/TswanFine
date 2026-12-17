@@ -305,6 +305,7 @@ public class SharedConfig {
     public static boolean sortFilesByName;
     public static boolean shuffleMusic;
     public static boolean playOrderReversed;
+    public static boolean musicTopToBottom = true;
     public static boolean hasCameraCache;
     public static boolean showNotificationsForAllAccounts = true;
     public static boolean debugVideoQualities = false;
@@ -326,6 +327,7 @@ public class SharedConfig {
     public static boolean photoHighQualityDefault;
     public static boolean photoLiveDefault;
 
+    public static final boolean APP_UPDATES_DISABLED = true;
     public static TLRPC.TL_help_appUpdate pendingAppUpdate;
     public static int pendingAppUpdateBuildVersion;
     public static long lastUpdateCheckTime;
@@ -559,7 +561,7 @@ public class SharedConfig {
                 editor.putBoolean("proxyRotationEnabled", proxyRotationEnabled);
                 editor.putInt("proxyRotationTimeout", proxyRotationTimeout);
 
-                if (pendingAppUpdate != null) {
+                if (!APP_UPDATES_DISABLED && pendingAppUpdate != null) {
                     try {
                         SerializedData data = new SerializedData(pendingAppUpdate.getObjectSize());
                         pendingAppUpdate.serializeToStream(data);
@@ -572,6 +574,7 @@ public class SharedConfig {
                     }
                 } else {
                     editor.remove("appUpdate");
+                    editor.remove("appUpdateBuild");
                 }
                 editor.putLong("appUpdateCheckTime", lastUpdateCheckTime);
 
@@ -653,7 +656,9 @@ public class SharedConfig {
                         data.cleanup();
                     }
                 }
-                if (pendingAppUpdate != null) {
+                if (APP_UPDATES_DISABLED) {
+                    clearPendingAppUpdate();
+                } else if (pendingAppUpdate != null) {
                     long updateTime = 0;
                     int updateVersion = 0;
                     String updateVersionString = null;
@@ -684,6 +689,7 @@ public class SharedConfig {
                 }
             } catch (Exception e) {
                 FileLog.e(e);
+                if (APP_UPDATES_DISABLED) clearPendingAppUpdate();
             }
 
             preferences = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
@@ -700,6 +706,7 @@ public class SharedConfig {
             directShare = preferences.getBoolean("direct_share", true);
             shuffleMusic = preferences.getBoolean("shuffleMusic", false);
             playOrderReversed = !shuffleMusic && preferences.getBoolean("playOrderReversed", false);
+            musicTopToBottom = preferences.getBoolean("musicTopToBottom", true);
             inappCamera = preferences.getBoolean("inappCamera", true);
             hasCameraCache = preferences.contains("cameraCache");
             repeatMode = preferences.getInt("repeatMode", 0);
@@ -869,8 +876,39 @@ public class SharedConfig {
         return passportConfigMap;
     }
 
+    public static void clearPendingAppUpdate() {
+        TLRPC.TL_help_appUpdate stale = pendingAppUpdate;
+        pendingAppUpdate = null;
+        pendingAppUpdateBuildVersion = 0;
+        if (ApplicationLoader.applicationContext == null) return;
+        try {
+            ApplicationLoader.applicationContext.getSharedPreferences("userconfing", Context.MODE_PRIVATE)
+                    .edit().remove("appUpdate").remove("appUpdateBuild").apply();
+        } catch (Throwable error) {
+            FileLog.e(error);
+        }
+        if (stale != null && stale.document != null) {
+            try {
+                FileLoader loader = FileLoader.getInstance(UserConfig.selectedAccount);
+                loader.cancelLoadFile(stale.document, true);
+                File payload = loader.getPathToAttach(stale.document, true);
+                if (payload != null) {
+                    payload.delete();
+                    new File(payload.getPath() + ".temp").delete();
+                }
+            } catch (Throwable error) {
+                FileLog.e(error);
+            }
+        }
+        try {
+            com.th3nekit.finegram.core.updater.FGUpdateDownload.disableAndClear();
+        } catch (Throwable error) {
+            FileLog.e(error);
+        }
+    }
+
     public static boolean isAppUpdateAvailable() {
-        if (pendingAppUpdate == null || !ApplicationLoader.isStandaloneBuild()) {
+        if (APP_UPDATES_DISABLED || pendingAppUpdate == null || !ApplicationLoader.isStandaloneBuild()) {
             return false;
         }
 
@@ -890,6 +928,10 @@ public class SharedConfig {
     }
 
     public static boolean setNewAppVersionAvailable(TLRPC.TL_help_appUpdate update) {
+        if (APP_UPDATES_DISABLED) {
+            clearPendingAppUpdate();
+            return false;
+        }
 
         int versionCode = 0;
         try {
@@ -1273,6 +1315,16 @@ public class SharedConfig {
         editor.putBoolean("shuffleMusic", shuffleMusic);
         editor.putBoolean("playOrderReversed", playOrderReversed);
         editor.apply();
+    }
+
+    public static void setMusicTopToBottom(boolean enabled) {
+        musicTopToBottom = enabled;
+        if (enabled) {
+            shuffleMusic = false;
+        }
+        MediaController.getInstance().checkIsNextMediaFileDownloaded();
+        SharedPreferences preferences = MessagesController.getGlobalMainSettings();
+        preferences.edit().putBoolean("musicTopToBottom", musicTopToBottom).putBoolean("shuffleMusic", shuffleMusic).apply();
     }
 
     public static void setRepeatMode(int mode) {

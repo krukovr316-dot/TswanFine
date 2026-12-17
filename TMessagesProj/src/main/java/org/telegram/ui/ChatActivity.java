@@ -13869,7 +13869,8 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private boolean canSaveSelectedMessage(MessageObject messageObject) {
-        return !isPeerNoForwards() && !(messageObject.messageOwner != null && messageObject.messageOwner.noforwards) && !messageObject.isRoundOnce() && !messageObject.isVoiceOnce();
+        final boolean bypass = FinegramPrivacyConfig.INSTANCE.getPseudoForward();
+        return !isPeerNoForwards() && (bypass || !(messageObject.messageOwner != null && messageObject.messageOwner.noforwards)) && !messageObject.isRoundOnce() && !messageObject.isVoiceOnce();
     }
 
     private boolean hasSelectedNoforwardsMessage() {
@@ -46425,7 +46426,9 @@ public class ChatActivity extends BaseFragment implements
         @Override
         public int getPeerGlassColor() {
             if (currentUser == null && currentChat == null) return 0;
-            if (currentUser != null && UserObject.isUserSelf(currentUser)) return 0;
+            if (currentUser != null && UserObject.isUserSelf(currentUser)) {
+                return getMessagesController().getTswanProfileColor(currentUser.id);
+            }
             final int colorId = currentUser != null ? UserObject.getColorId(currentUser) : ChatObject.getColorId(currentChat);
             if (colorId >= 0 && colorId < Theme.keys_avatar_nameInMessage.length) {
                 return getColor(Theme.keys_avatar_nameInMessage[colorId]);

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="AppName">Telegram</string>
-    <string name="AppNameBeta">Telegram Beta</string>
+    <string name="AppName">TswanFine</string>
+    <string name="AppNameBeta">TswanFine</string>
     <string name="LanguageName">Русский</string>
     <string name="English">Английский</string>
     <string name="LanguageNameInEnglish">Russian</string>
@@ -278,4 +278,9 @@
     <string name="FG_RoundMediaError">Не удалось подготовить медиа для отправки кружком.</string>
     <string name="NewsForYou">Для вас</string>
     <string name="Added">Добавленные</string>
+    <string name="PlaybackOrderTopToBottom">Порядок воспроизведения сверху вниз</string>
+    <string name="WaitingForNetwork">Ожидание сети...</string>
+    <string name="Connecting">Соединение...</string>
+    <string name="ConnectingToProxyWithDots">Подключение к прокси...</string>
+    <string name="Updating">Обновление...</string>
 </resources>

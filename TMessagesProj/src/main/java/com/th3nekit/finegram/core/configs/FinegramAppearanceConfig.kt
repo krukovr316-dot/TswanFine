@@ -33,7 +33,7 @@ object FinegramAppearanceConfig {
 
     var sideDrawer by sharedPreferences.boolean("FG_NavigationDrawer", true)
 
-    var bottomTabsWithDrawer by sharedPreferences.boolean("FG_BottomTabsWithDrawer", false)
+    var bottomTabsWithDrawer by sharedPreferences.boolean("FG_BottomTabsWithDrawer_v2", true)
 
     fun bottomTabsVisible(): Boolean = showMainTabs && (!sideDrawer || bottomTabsWithDrawer)
 
@@ -119,9 +119,9 @@ object FinegramAppearanceConfig {
 
     const val MAIN_TABS_ORDER_BEFORE = "SETTINGS,CHATS,!PROFILE,!CONTACTS,!CALLS,SEARCH"
 
-    const val MAIN_TABS_ORDER_DEFAULT = "PROFILE,CHATS,SETTINGS,!CONTACTS,!CALLS,!SEARCH"
+    const val MAIN_TABS_ORDER_DEFAULT = "CHATS,NEWS,SETTINGS,PROFILE,!CONTACTS,!CALLS,!SEARCH"
 
-    var mainTabsOrder by sharedPreferences.string("AP_MainTabsPosition_New", MAIN_TABS_ORDER_DEFAULT)
+    var mainTabsOrder by sharedPreferences.string("AP_MainTabsPosition_Tswan", MAIN_TABS_ORDER_DEFAULT)
     private var showSearchInTabsSetting by sharedPreferences.boolean("AP_ShowSearchInTabs_New", true)
 
     var showSearchInTabs: Boolean
@@ -141,7 +141,11 @@ object FinegramAppearanceConfig {
     var replyBackground by sharedPreferences.boolean("CP_ReplyBackground", SharedConfig.getDevicePerformanceClass() >= SharedConfig.PERFORMANCE_CLASS_AVERAGE)
     var replyCustomColors by sharedPreferences.boolean("CP_ReplyCustomColors", SharedConfig.getDevicePerformanceClass() >= SharedConfig.PERFORMANCE_CLASS_AVERAGE)
     var replyBackgroundEmoji by sharedPreferences.boolean("CP_ReplyBackgroundEmoji", SharedConfig.getDevicePerformanceClass() >= SharedConfig.PERFORMANCE_CLASS_AVERAGE)
-    var profileHidePhoneNumber by sharedPreferences.boolean("CP_ProfileHidePhoneNumber", true)
+    var profileHidePhoneNumber: Boolean
+        get() = false
+        set(_) {
+            sharedPreferences.edit().putBoolean("CP_ProfileHidePhoneNumber", false).apply()
+        }
     var profileChannelPreview by sharedPreferences.boolean("CP_ProfileChannelPreview", true)
 
     const val ID_DC_NONE = 0

@@ -873,7 +873,7 @@ public class MessagesAndProfilesPreferencesEntry extends BaseFragment {
 
                 profilePreviewDivisorRow = rowCount++;
                 headerRow = rowCount++;
-                hidePhoneSwitchRow = rowCount++;
+                hidePhoneSwitchRow = -1;
                 channelPreviewSwitchRow = rowCount++;
                 showDcIdSwitchRow = rowCount++;
                 birthdayPreviewSwitchRow = rowCount++;

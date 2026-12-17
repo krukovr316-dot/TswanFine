@@ -219,7 +219,12 @@ public class AvatarDrawable extends Drawable {
 
     public void setInfo(int currentAccount, TLRPC.User user) {
         if (user != null) {
-            setInfo(user.id, user.first_name, user.last_name, null, user != null && user.color != null ? UserObject.getColorId(user) : null, UserObject.getPeerColorForAvatar(currentAccount, user));
+            MessagesController controller = MessagesController.getInstance(currentAccount);
+            MessagesController.PeerColor localProfileColor = controller.getTswanProfilePeerColor(user.id);
+            MessagesController.PeerColor peerColor = localProfileColor != null
+                    ? localProfileColor : UserObject.getPeerColorForAvatar(currentAccount, user);
+            setInfo(user.id, user.first_name, user.last_name, null,
+                    user.color != null ? UserObject.getColorId(user) : null, peerColor);
             drawDeleted = UserObject.isDeleted(user);
         }
     }

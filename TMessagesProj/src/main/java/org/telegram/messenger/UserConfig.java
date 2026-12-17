@@ -24,12 +24,14 @@ import org.telegram.tgnet.tl.TL_account;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 public class UserConfig extends BaseController {
 
     public static int selectedAccount;
-    public final static int MAX_ACCOUNT_DEFAULT_COUNT = 20;
-    public final static int MAX_ACCOUNT_COUNT = 20;
+    public final static int MAX_ACCOUNT_DEFAULT_COUNT = 50;
+    public final static int MAX_ACCOUNT_COUNT = 50;
 
     private final Object sync = new Object();
     private volatile boolean configLoaded;
@@ -128,7 +130,51 @@ public class UserConfig extends BaseController {
     }
 
     public static int getMaxAccountCount() {
-        return hasPremiumOnAccounts() ? 5 : 3;
+        return MAX_ACCOUNT_COUNT;
+    }
+
+    private static final String ACCOUNT_ORDER_PREFS = "tswan_accounts";
+    private static final String ACCOUNT_ORDER_KEY = "account_order";
+
+    private static SharedPreferences getAccountOrderPrefs() {
+        return ApplicationLoader.applicationContext.getSharedPreferences(ACCOUNT_ORDER_PREFS, Context.MODE_PRIVATE);
+    }
+
+    public static synchronized ArrayList<Integer> getOrderedAccounts(boolean includeCurrent) {
+        final ArrayList<Integer> ordered = new ArrayList<>();
+        for (int a = 0; a < MAX_ACCOUNT_COUNT; a++) {
+            if (!UserConfig.getInstance(a).isClientActivated()) {
+                continue;
+            }
+            if (includeCurrent || a != selectedAccount) {
+                ordered.add(a);
+            }
+        }
+        return ordered;
+    }
+
+    public static synchronized void saveAccountOrder(List<Integer> order) {
+        if (ApplicationLoader.applicationContext == null) return;
+        saveAccountOrderLocked(getOrderedAccounts(true));
+    }
+
+    public static synchronized void ensureAccountInOrder(int account) {
+        if (ApplicationLoader.applicationContext == null || account < 0 || account >= MAX_ACCOUNT_COUNT) return;
+        saveAccountOrderLocked(getOrderedAccounts(true));
+    }
+
+    public static synchronized void removeAccountFromOrder(int account) {
+        if (ApplicationLoader.applicationContext == null || account < 0 || account >= MAX_ACCOUNT_COUNT) return;
+        saveAccountOrderLocked(getOrderedAccounts(true));
+    }
+
+    private static void saveAccountOrderLocked(List<Integer> order) {
+        final StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < order.size(); i++) {
+            if (i > 0) sb.append(',');
+            sb.append(order.get(i));
+        }
+        getAccountOrderPrefs().edit().putString(ACCOUNT_ORDER_KEY, sb.toString()).apply();
     }
 
     public int getNewMessageId() {
@@ -287,6 +333,7 @@ public class UserConfig extends BaseController {
             refreshLocalPeerColors();
             checkPremiumSelf(oldUser, user);
         }
+        ensureAccountInOrder(currentAccount);
     }
 
     private LocalPremiumPeerColors getLocalPeerColors() {
@@ -648,6 +695,7 @@ public class UserConfig extends BaseController {
                 break;
             }
         }
+        removeAccountFromOrder(currentAccount);
         if (!hasActivated) {
             SharedConfig.clearConfig();
         }

@@ -545,6 +545,9 @@ public class ConnectionsManager extends BaseController {
                     }
                     final TLObject finalResponse = resp;
                     final TLRPC.TL_error finalError = error;
+                    if (finalError == null) {
+                        com.th3nekit.finegram.privacy.FGGhost.afterSend(currentAccount, requestedObject);
+                    }
                     FGPluginsDispatcher.onRequestResponse(currentAccount, object, finalResponse, finalError);
                     Utilities.stageQueue.postRunnable(() -> {
                         if (onComplete != null) {
@@ -725,6 +728,29 @@ public class ConnectionsManager extends BaseController {
         }
         native_setIpStrategy(currentAccount, selectedStrategy);
         native_setNetworkAvailable(currentAccount, ApplicationLoader.isNetworkOnline(), ApplicationLoader.getCurrentNetworkType(), FinegramCoreConfig.INSTANCE.getSlowNetworkMode());
+    }
+
+    public void reconnectOnNetworkChange(final boolean transportChanged) {
+        final byte selectedStrategy = getIpStrategy();
+        final boolean online = ApplicationLoader.isNetworkOnline();
+        final int networkType = ApplicationLoader.getCurrentNetworkType();
+        final boolean isSlow = FinegramCoreConfig.INSTANCE.getSlowNetworkMode();
+        native_setIpStrategy(currentAccount, selectedStrategy);
+        if (online && (transportChanged || getConnectionState() != ConnectionStateConnected)) {
+            native_setNetworkAvailable(currentAccount, false, networkType, isSlow);
+        }
+        native_setNetworkAvailable(currentAccount, online, networkType, isSlow);
+        if (online && (!ApplicationLoader.mainInterfacePaused || !appPaused || appResumeCount > 0)) {
+            native_resumeNetwork(currentAccount, false);
+        }
+    }
+
+    public static void onNetworkTransportChanged(final boolean transportChanged) {
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (UserConfig.getInstance(a).isClientActivated() || a == UserConfig.selectedAccount) {
+                getInstance(a).reconnectOnNetworkChange(transportChanged);
+            }
+        }
     }
 
     public void setPushConnectionEnabled(boolean value) {

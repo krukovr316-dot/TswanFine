@@ -103,6 +103,7 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
 
     @Override
     public boolean showUpdateAppPopup(Context context, TLRPC.TL_help_appUpdate update, int account) {
+        if (SharedConfig.APP_UPDATES_DISABLED) return true;
         try {
             (new UpdateAppAlertDialog(context, update, account)).show();
         } catch (Exception e) {
@@ -113,7 +114,7 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
 
     @Override
     public IUpdateLayout takeUpdateLayout(Activity activity, ViewGroup sideMenuContainer) {
-        return new UpdateLayout(activity, sideMenuContainer);
+        return SharedConfig.APP_UPDATES_DISABLED ? null : new UpdateLayout(activity, sideMenuContainer);
     }
 
     @Override
@@ -304,6 +305,7 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
 
     @Override
     public boolean showUpdaterBottomSheet(BaseFragment fragment, boolean available, TLRPC.TL_help_appUpdate update) {
+        if (SharedConfig.APP_UPDATES_DISABLED) return false;
         try {
             fragment.presentFragment(new FGUpdateScreen(available ? update : null));
         } catch (Exception e) {

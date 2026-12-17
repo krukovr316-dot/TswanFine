@@ -215,7 +215,8 @@ public class ProfileWalletCardDialog extends Dialog {
         card.setCardOnClickListener(v -> {
             if (dismissing) return;
             if (isSelf) {
-                WalletActivity.openWalletQRAlert(getContext(), fragment.getCurrentAccount(), fragment.getResourceProvider());
+                afterDismiss = () -> fragment.presentFragment(new WalletActivity());
+                dismiss();
             } else if (!TextUtils.isEmpty(profileCard.address)) {
                 WalletActivity.openWalletQRAlert(getContext(), fragment.getCurrentAccount(), profileCard.address, false, !showSendMoney ? null : () -> {
                     afterDismiss = () -> fragment.presentFragment(new WalletSendEnterAmount(fragment.getCurrentAccount(), profileCard.address));

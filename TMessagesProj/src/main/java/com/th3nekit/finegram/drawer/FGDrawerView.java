@@ -7,6 +7,7 @@ package com.th3nekit.finegram.drawer;
 
 import android.animation.ValueAnimator;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
@@ -15,6 +16,8 @@ import android.graphics.RectF;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.Shader;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
 import android.text.TextUtils;
 import android.util.TypedValue;
@@ -29,7 +32,9 @@ import android.widget.TextView;
 import androidx.core.graphics.ColorUtils;
 
 import com.th3nekit.finegram.core.configs.FinegramAppearanceConfig;
+import com.th3nekit.finegram.core.configs.FinegramPrivacyConfig;
 import com.th3nekit.finegram.plugins.FGPluginsMenu;
+import com.th3nekit.finegram.tswan.TswanAppearanceConfig;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
@@ -53,11 +58,11 @@ import java.util.List;
 
 public class FGDrawerView extends LinearLayout {
 
-    private static final int AVATAR_SIZE_DP = 62;
-    private static final int SIDE_PADDING_DP = 22;
-    private static final int ROW_HEIGHT_DP = 50;
-    private static final int ACCOUNT_ROW_HEIGHT_DP = 50;
-    private static final int ICON_SIZE_DP = 24;
+    private static final int AVATAR_SIZE_DP = 48;
+    private static final int SIDE_PADDING_DP = 16;
+    private static final int ROW_HEIGHT_DP = 40;
+    private static final int ACCOUNT_ROW_HEIGHT_DP = 44;
+    private static final int ICON_SIZE_DP = 22;
     private static final int ACCOUNT_AVATAR_DP = 32;
 
     private static final int TEXT_LEFT_DP = SIDE_PADDING_DP + ICON_SIZE_DP + 18;
@@ -125,12 +130,12 @@ public class FGDrawerView extends LinearLayout {
                 listener.onThemeToggle(v);
             }
         });
-        topRow.addView(themeView, LayoutHelper.createFrame(48, 48,
+        topRow.addView(themeView, LayoutHelper.createFrame(44, 44,
                 (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP));
         header.addView(topRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         FrameLayout nameRow = new FrameLayout(context);
-        nameRow.setMinimumHeight(AndroidUtilities.dp(48));
+        nameRow.setMinimumHeight(AndroidUtilities.dp(40));
         LinearLayout profileText = new LinearLayout(context);
         profileText.setOrientation(VERTICAL);
         nameView = new TextView(context);
@@ -158,9 +163,9 @@ public class FGDrawerView extends LinearLayout {
         chevronView.setImageResource(R.drawable.arrow_more);
         chevronView.setContentDescription(LocaleController.getString(R.string.AccountSwitch));
         chevronView.setOnClickListener(v -> setAccountsExpanded(!accountsExpanded, true));
-        nameRow.addView(chevronView, LayoutHelper.createFrame(48, 48,
+        nameRow.addView(chevronView, LayoutHelper.createFrame(40, 40,
                 (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL));
-        header.addView(nameRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 14, 0, 0));
+        header.addView(nameRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 0));
 
         addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
@@ -250,11 +255,16 @@ public class FGDrawerView extends LinearLayout {
         final List<Integer> items = FGDrawerItems.visible();
         for (int i = 0; i < items.size(); i++) {
             final int item = items.get(i);
-            if (i > 0 && FGDrawerItems.startsGroup(item)) {
-                addDivider();
+            if (FGDrawerItems.startsGroup(item)) {
+                if (i > 0) addDivider();
+                addSectionLabel(sectionTitle(item));
             }
             final RowView view = addRow(FGDrawerItems.iconOf(item),
                     LocaleController.getString(FGDrawerItems.titleOf(item)), null);
+            if (item == FGDrawerItems.ITEM_GHOST) {
+                final boolean ghostOn = FinegramPrivacyConfig.INSTANCE.getGhostMode();
+                view.setBadgeText(LocaleController.getString(ghostOn ? R.string.FG_On : R.string.FG_Off));
+            }
             view.setOnClickListener(v -> {
                 if (listener != null) {
                     listener.onItemClick(item);
@@ -319,27 +329,24 @@ public class FGDrawerView extends LinearLayout {
 
     private void buildAccounts() {
         accountsLayout.removeAllViews();
-        final ArrayList<Integer> accounts = new ArrayList<>();
-        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-            if (a != UserConfig.selectedAccount && UserConfig.getInstance(a).isClientActivated()) {
-                accounts.add(a);
-            }
-        }
-        accounts.sort((a1, a2) -> Long.compare(UserConfig.getInstance(a1).loginTime, UserConfig.getInstance(a2).loginTime));
+        final ArrayList<Integer> accounts = UserConfig.getOrderedAccounts(true);
         for (int acc : accounts) {
             final TLRPC.User user = UserConfig.getInstance(acc).getCurrentUser();
             if (user == null) {
                 continue;
             }
             final RowView view = new RowView(getContext(), resourcesProvider);
-            view.bindAccount(user, MessagesStorage.getInstance(acc).getMainUnreadCount());
+            view.bindAccount(user, MessagesStorage.getInstance(acc).getMainUnreadCount(), acc == UserConfig.selectedAccount);
             view.setOnClickListener(v -> {
                 if (listener != null) {
                     listener.onAccountClick(acc);
                 }
             });
             view.setMinimumHeight(AndroidUtilities.dp(ACCOUNT_ROW_HEIGHT_DP));
-            accountsLayout.addView(view, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT);
+            params.setMargins(AndroidUtilities.dp(8), AndroidUtilities.dp(2), AndroidUtilities.dp(8), AndroidUtilities.dp(2));
+            accountsLayout.addView(view, params);
         }
         if (UserConfig.getActivatedAccountsCount() < UserConfig.MAX_ACCOUNT_COUNT) {
             final RowView add = new RowView(getContext(), resourcesProvider);
@@ -349,7 +356,10 @@ public class FGDrawerView extends LinearLayout {
                     listener.onAddAccount();
                 }
             });
-            accountsLayout.addView(add, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT);
+            params.setMargins(AndroidUtilities.dp(8), AndroidUtilities.dp(2), AndroidUtilities.dp(8), AndroidUtilities.dp(2));
+            accountsLayout.addView(add, params);
         }
         accountsLayout.addView(new DividerView(getContext()), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 13));
     }
@@ -377,8 +387,33 @@ public class FGDrawerView extends LinearLayout {
     private RowView addRow(int icon, CharSequence title, TLRPC.User user) {
         final RowView view = new RowView(getContext(), resourcesProvider);
         view.bind(icon, title, user);
-        itemsLayout.addView(view, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT);
+        params.setMargins(AndroidUtilities.dp(8), AndroidUtilities.dp(2), AndroidUtilities.dp(8), AndroidUtilities.dp(2));
+        itemsLayout.addView(view, params);
         return view;
+    }
+
+    private String sectionTitle(int item) {
+        if (item == FGDrawerItems.ITEM_NEW_GROUP) return "ЧАТЫ";
+        if (item == FGDrawerItems.ITEM_SETTINGS) return "НАСТРОЙКИ И ОФОРМЛЕНИЕ";
+        if (item == FGDrawerItems.ITEM_GHOST) return "ПРИВАТНОСТЬ И ПРИЗРАК";
+        if (item == FGDrawerItems.ITEM_PLUGINS) return "ФИЧИ И ПЛАГИНЫ";
+        if (item == FGDrawerItems.ITEM_QR) return "ИНСТРУМЕНТЫ";
+        return "";
+    }
+
+    private void addSectionLabel(String text) {
+        if (TextUtils.isEmpty(text)) return;
+        TextView label = new TextView(getContext());
+        label.setText(text);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        label.setTypeface(AndroidUtilities.bold());
+        label.setLetterSpacing(0.08f);
+        label.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
+        label.setPadding(AndroidUtilities.dp(SIDE_PADDING_DP + 2), AndroidUtilities.dp(6),
+                AndroidUtilities.dp(SIDE_PADDING_DP), AndroidUtilities.dp(2));
+        itemsLayout.addView(label, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
     }
 
     private void addDivider() {
@@ -424,9 +459,9 @@ public class FGDrawerView extends LinearLayout {
 
         void applyPadding() {
             setPadding(AndroidUtilities.dp(SIDE_PADDING_DP),
-                    AndroidUtilities.statusBarHeight + AndroidUtilities.dp(18),
+                    AndroidUtilities.statusBarHeight + AndroidUtilities.dp(12),
                     AndroidUtilities.dp(SIDE_PADDING_DP),
-                    AndroidUtilities.dp(14));
+                    AndroidUtilities.dp(10));
         }
 
         void updateColors() {
@@ -446,13 +481,13 @@ public class FGDrawerView extends LinearLayout {
             final int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider);
             final int background = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
             surfacePaint.setColor(ColorUtils.blendARGB(background, accent,
-                    Theme.isCurrentThemeDark() ? 0.10f : 0.06f));
+                    Theme.isCurrentThemeDark() ? 0.08f : 0.05f));
             outlinePaint.setColor(ColorUtils.setAlphaComponent(accent,
-                    Theme.isCurrentThemeDark() ? 40 : 26));
+                    Theme.isCurrentThemeDark() ? 32 : 22));
             surfaceBounds.set(AndroidUtilities.dp(8), AndroidUtilities.statusBarHeight + AndroidUtilities.dp(6),
                     w - AndroidUtilities.dp(8), h - AndroidUtilities.dp(4));
             glowPaint.setShader(new LinearGradient(0, surfaceBounds.top, w, surfaceBounds.bottom,
-                    ColorUtils.setAlphaComponent(accent, 28), Color.TRANSPARENT,
+                    ColorUtils.setAlphaComponent(accent, 14), Color.TRANSPARENT,
                     Shader.TileMode.CLAMP));
         }
 
@@ -498,6 +533,7 @@ public class FGDrawerView extends LinearLayout {
         private final TextView title;
         private final TextView badge;
         private final Theme.ResourcesProvider resourcesProvider;
+        private boolean activeAccount;
 
         RowView(Context context, Theme.ResourcesProvider resourcesProvider) {
             super(context);
@@ -564,14 +600,26 @@ public class FGDrawerView extends LinearLayout {
         }
 
         void bind(int iconRes, CharSequence text, TLRPC.User user) {
+            activeAccount = false;
             icon.setVisibility(VISIBLE);
             avatar.setVisibility(GONE);
             icon.setImageResource(iconRes);
             title.setText(text);
             badge.setVisibility(GONE);
+            updateColors();
         }
 
-        void bindAccount(TLRPC.User user, int unread) {
+        void setBadgeText(String text) {
+            if (TextUtils.isEmpty(text)) {
+                badge.setVisibility(GONE);
+            } else {
+                badge.setText(text);
+                badge.setVisibility(VISIBLE);
+            }
+        }
+
+        void bindAccount(TLRPC.User user, int unread, boolean isActive) {
+            activeAccount = isActive;
             icon.setVisibility(GONE);
             avatar.setVisibility(VISIBLE);
             avatar.setForUserOrChat(user, new AvatarDrawable(user));
@@ -582,17 +630,57 @@ public class FGDrawerView extends LinearLayout {
             } else {
                 badge.setVisibility(GONE);
             }
+            updateColors();
         }
 
         void updateColors() {
+            title.setTypeface(AndroidUtilities.bold());
             title.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
+            final int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider);
+            final boolean dark = Theme.isCurrentThemeDark();
             icon.setColorFilter(new PorterDuffColorFilter(
                     Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon, resourcesProvider), PorterDuff.Mode.SRC_IN));
+            badge.setTypeface(AndroidUtilities.bold());
             badge.setTextColor(Theme.getColor(Theme.key_chats_unreadCounterText, resourcesProvider));
             badge.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(11),
                     Theme.getColor(Theme.key_chats_unreadCounter, resourcesProvider)));
-            setBackground(Theme.createSelectorDrawable(
-                    Theme.getColor(Theme.key_listSelector, resourcesProvider), Theme.RIPPLE_MASK_ALL));
+            final boolean showCards = TswanAppearanceConfig.getDrawerCardsEnabled()
+                    && FinegramAppearanceConfig.INSTANCE.getSideDrawerRounded();
+            final int bg = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+            if (showCards) {
+                GradientDrawable surface = new GradientDrawable();
+                surface.setCornerRadius(AndroidUtilities.dp(14));
+                if (activeAccount) {
+                    surface.setColor(ColorUtils.blendARGB(bg, accent, dark ? 0.16f : 0.10f));
+                    surface.setStroke(AndroidUtilities.dp(1.1f), ColorUtils.setAlphaComponent(accent, 148));
+                } else {
+                    final int elevatedBase = dark
+                            ? ColorUtils.blendARGB(bg, Color.WHITE, 0.048f)
+                            : ColorUtils.blendARGB(bg, Color.BLACK, 0.025f);
+                    surface.setColor(ColorUtils.blendARGB(elevatedBase, accent, dark ? 0.055f : 0.04f));
+                    surface.setStroke(AndroidUtilities.dp(0.9f), dark
+                            ? ColorUtils.setAlphaComponent(ColorUtils.blendARGB(Color.WHITE, accent, 0.35f), 36)
+                            : ColorUtils.setAlphaComponent(accent, 44));
+                }
+                GradientDrawable mask = new GradientDrawable();
+                mask.setColor(Color.WHITE);
+                mask.setCornerRadius(AndroidUtilities.dp(14));
+                setBackground(new RippleDrawable(
+                        ColorStateList.valueOf(ColorUtils.setAlphaComponent(accent, activeAccount ? 46 : 30)),
+                        surface, mask));
+            } else if (activeAccount) {
+                GradientDrawable surface = new GradientDrawable();
+                surface.setCornerRadius(AndroidUtilities.dp(14));
+                surface.setColor(ColorUtils.setAlphaComponent(accent, dark ? 32 : 20));
+                GradientDrawable mask = new GradientDrawable();
+                mask.setColor(Color.WHITE);
+                mask.setCornerRadius(AndroidUtilities.dp(14));
+                setBackground(new RippleDrawable(
+                        ColorStateList.valueOf(ColorUtils.setAlphaComponent(accent, 42)), surface, mask));
+            } else {
+                setBackground(Theme.createSelectorDrawable(
+                        Theme.getColor(Theme.key_listSelector, resourcesProvider), Theme.RIPPLE_MASK_ALL));
+            }
         }
     }
 

@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import com.th3nekit.finegram.core.configs.FinegramPrivacyConfig;
 import com.th3nekit.finegram.preferences.BaseCGPreferencesEntry;
 import com.th3nekit.finegram.preferences.helpers.SettingsHelper;
+import com.th3nekit.finegram.privacy.FGGhost;
 import com.th3nekit.finegram.privacy.FGGhostExceptions;
 
 public class GhostPreferencesEntry extends BaseCGPreferencesEntry {
@@ -75,7 +76,7 @@ public class GhostPreferencesEntry extends BaseCGPreferencesEntry {
     protected void onClick(UItem item, View view, int position, float x, float y) {
         if (item.id == mainRow) {
             final boolean on = !FinegramPrivacyConfig.INSTANCE.getGhostMode();
-            FinegramPrivacyConfig.INSTANCE.setGhostMode(on);
+            FGGhost.setEnabled(currentAccount, on);
             if (on && enabledCount() == 0) {
                 FinegramPrivacyConfig.INSTANCE.setGhostHideOnline(true);
                 FinegramPrivacyConfig.INSTANCE.setGhostHideTyping(true);

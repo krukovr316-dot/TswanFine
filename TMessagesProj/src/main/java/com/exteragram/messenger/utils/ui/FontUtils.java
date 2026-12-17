@@ -9,6 +9,7 @@ import android.graphics.Typeface;
 
 import com.th3nekit.finegram.helpers.ui.FGCustomFont;
 import com.th3nekit.finegram.helpers.ui.FontHelper;
+import com.th3nekit.finegram.tswan.TswanFonts;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
@@ -29,6 +30,32 @@ public final class FontUtils {
                 case AndroidUtilities.TYPEFACE_ROBOTO_EXTRA_BOLD:
                 case FontHelper.TYPEFACE_GILROY_EXTRABOLD:
                     return FGCustomFont.typeface(800, false);
+            }
+        } else if (TswanFonts.isCustomUiFontActive()) {
+            try {
+                switch (name) {
+                    case AndroidUtilities.TYPEFACE_ROBOTO_REGULAR:
+                        return TswanFonts.getTypeface(400, false);
+                    case AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM:
+                        return TswanFonts.getTypeface(600, false);
+                    case AndroidUtilities.TYPEFACE_ROBOTO_ITALIC:
+                        return TswanFonts.getTypeface(400, true);
+                    case AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM_ITALIC:
+                        return TswanFonts.getTypeface(600, true);
+                    case "fonts/rcondensedbold.ttf":
+                    case "fonts/num.otf":
+                    case AndroidUtilities.TYPEFACE_MERRIWEATHER_BOLD:
+                        return TswanFonts.getTypeface(700, false);
+                    case AndroidUtilities.TYPEFACE_ROBOTO_EXTRA_BOLD:
+                    case FontHelper.TYPEFACE_GILROY_EXTRABOLD:
+                        return TswanFonts.getTypeface(800, false);
+                    case AndroidUtilities.TYPEFACE_ROBOTO_MONO:
+                        if ("jetbrains_mono".equals(TswanFonts.currentOption().id)) {
+                            return TswanFonts.getTypeface(400, false);
+                        }
+                        break;
+                }
+            } catch (Throwable ignored) {
             }
         }
         switch (name) {

@@ -273,8 +273,12 @@ public class AndroidUtilities {
     public static Typeface bold() {
         if (mediumTypeface == null) {
             final Typeface custom = com.th3nekit.finegram.helpers.ui.FGCustomFont.typeface(500, false);
+            final Typeface tswan = custom == null && com.th3nekit.finegram.tswan.TswanFonts.isCustomUiFontActive()
+                    ? com.th3nekit.finegram.tswan.TswanFonts.getTypeface(600, false) : null;
             if (custom != null) {
                 mediumTypeface = custom;
+            } else if (tswan != null) {
+                mediumTypeface = tswan;
             } else if (SharedConfig.useSystemBoldFont && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 mediumTypeface = Typeface.create(null, 500, false);
             } else {
@@ -2537,11 +2541,11 @@ public class AndroidUtilities {
                         }
                     }
                     typefaceCache.put(assetPath, t);
-                } catch (Exception e) {
+                } catch (Throwable e) {
                     if (BuildVars.LOGS_ENABLED) {
                         FileLog.e("Could not get typeface '" + assetPath + "' because " + e.getMessage());
                     }
-                    return null;
+                    return Typeface.DEFAULT;
                 }
             }
             return typefaceCache.get(assetPath);

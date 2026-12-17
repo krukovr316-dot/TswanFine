@@ -81,7 +81,7 @@ public class AppearancePreferencesEntry extends BaseCGPreferencesEntry {
 
     @Override
     protected CharSequence getTitle() {
-        return getString(R.string.AP_Header_Appearance);
+        return "Иконки, шрифты и панели";
     }
 
     @Override
@@ -303,8 +303,11 @@ public class AppearancePreferencesEntry extends BaseCGPreferencesEntry {
 
             showRestartBulletin();
         } else if (item.id == sideDrawerRoundedRow) {
-            FinegramAppearanceConfig.INSTANCE.setSideDrawerRounded(!FinegramAppearanceConfig.INSTANCE.getSideDrawerRounded());
-            SettingsHelper.updateCheckState(view, FinegramAppearanceConfig.INSTANCE.getSideDrawerRounded());
+            final boolean enabled = !FinegramAppearanceConfig.INSTANCE.getSideDrawerRounded();
+            FinegramAppearanceConfig.INSTANCE.setSideDrawerRounded(enabled);
+            com.th3nekit.finegram.tswan.TswanAppearanceConfig.setDrawerCardsEnabled(enabled);
+            SettingsHelper.updateCheckState(view, enabled);
+            com.th3nekit.finegram.tswan.TswanAppearanceConfig.notifyChanged();
         } else if (item.id == sideDrawerItemsRow) {
             presentFragment(new DrawerItemsPreferencesEntry());
         } else if (item.id == sideDrawerPhoneRow) {

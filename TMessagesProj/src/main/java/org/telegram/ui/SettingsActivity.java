@@ -361,7 +361,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 }
             }
         });
-        listView.allowReorder(accountNumbers != null && accountNumbers.size() > 1);
+        listView.allowReorder(false);
         listView.listenReorder((id, newItems) -> {
             ArrayList<Integer> newOrder = new ArrayList<>();
 
@@ -378,6 +378,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 config.loginTime = i;
                 config.saveConfig(false);
             }
+            UserConfig.saveAccountOrder(newOrder);
 
             accountNumbers.clear();
             accountNumbers.addAll(newOrder);
@@ -488,13 +489,10 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         subtitleView.setSingleLine();
         subtitleView.setEllipsize(TextUtils.TruncateAt.END);
         subtitleView.setOnClickListener(v -> {
-            hidePhoneNumber = false;
-            setInfo();
-
-            AndroidUtilities.runOnUIThread(() -> {
-                hidePhoneNumber = true;
-                setInfo();
-            }, 5000);
+            final TLRPC.User u = getUserConfig().getCurrentUser();
+            if (u != null && !TextUtils.isEmpty(u.phone) && AndroidUtilities.addToClipboard("+" + u.phone)) {
+                BulletinFactory.of(this).createCopyBulletin(LocaleController.getString(R.string.PhoneCopied)).show();
+            }
         });
         topView.addView(subtitleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 168 - 12, 0, 0));
 
@@ -575,12 +573,7 @@ return true;
         avatarView.setForUserOrChat(user, avatarDrawable, true);
         titleView.setText(UserObject.getUserName(user));
         final StringBuilder sb = new StringBuilder();
-        if (hidePhoneNumber) {
-            sb.append(getChatsPasswordHelper().replaceStringToSpoilers(
-                    PhoneFormat.getInstance().format("+ " + user.phone),
-                    true
-            ));
-        } else {
+        if (!TextUtils.isEmpty(user.phone)) {
             sb.append(PhoneFormat.getInstance().format("+" + user.phone));
         }
         final String username = UserObject.getPublicUsername(user);
@@ -621,6 +614,28 @@ return true;
         if (contentView != null) {
             com.th3nekit.finegram.preferences.FGSettingsTheme.refresh(listView, getResourceProvider());
             updateColors();
+        }
+        clearVisibleRowHighlights();
+    }
+
+    @Override
+    public void onTransitionAnimationEnd(boolean isOpen, boolean backward) {
+        super.onTransitionAnimationEnd(isOpen, backward);
+        if (listView != null) {
+            listView.post(this::clearVisibleRowHighlights);
+        }
+    }
+
+    private void clearVisibleRowHighlights() {
+        if (listView == null) return;
+        for (int i = 0; i < listView.getChildCount(); i++) {
+            View row = listView.getChildAt(i);
+            row.setPressed(false);
+            row.setSelected(false);
+            row.setActivated(false);
+            row.clearFocus();
+            if (row.getBackground() != null) row.getBackground().jumpToCurrentState();
+            row.refreshDrawableState();
         }
     }
 
@@ -664,10 +679,22 @@ return true;
             final View firstChild = listView.getChildAt(0);
             visible = firstChild != null && (
                 listView.getChildAdapterPosition(firstChild) > 0 ||
-                firstChild.getY() + firstChild.getHeight() < simpleActionBar.getHeight()
+                firstChild.getY() + dp(125) < simpleActionBar.getHeight() + mSystemInsets.top
             );
         } else {
             visible = false;
+        }
+        if (topView != null && listView != null && listView.getChildCount() > 0) {
+            final float collapse = visible ? 0f : 1f;
+            if (titleView != null && topView.getParent() != null) {
+                float titleScreenY = topView.getY() + dp(126);
+                float barBottom = simpleActionBar.getHeight() + mSystemInsets.top;
+                float a = MathUtils.clamp((titleScreenY - (barBottom - dp(12))) / dp(28), 0f, 1f);
+                titleView.setAlpha(a);
+                if (subtitleView != null) {
+                    subtitleView.setAlpha(a);
+                }
+            }
         }
         if (actionBarVisible == visible && !force) return;
 
@@ -798,19 +825,12 @@ return true;
             }
         }
 
-        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-            if (UserConfig.getInstance(a).isClientActivated()) {
-                if (activeAccounts >= 3 || currentAccount != a) {
-                    accountNumbers.add(a);
-                }
+        final ArrayList<Integer> ordered = UserConfig.getOrderedAccounts(true);
+        for (int a : ordered) {
+            if (activeAccounts >= 3 || currentAccount != a) {
+                accountNumbers.add(a);
             }
         }
-
-        accountNumbers.sort((o1, o2) -> {
-            long l1 = UserConfig.getInstance(o1).loginTime;
-            long l2 = UserConfig.getInstance(o2).loginTime;
-            return Long.compare(l1, l2);
-        });
 
         final Set<String> suggestions = getMessagesController().pendingSuggestions;
         if (suggestions.contains("PREMIUM_GRACE")) {
@@ -2567,7 +2587,7 @@ return true;
     }
     public TelegramSettingsHelper telegramSettingsHelper;
 
-    private boolean hidePhoneNumber = true;
+    private boolean hidePhoneNumber = false;
 
 
     @Override

@@ -50,6 +50,7 @@ import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 @SuppressLint("ViewConstructor")
@@ -267,7 +268,7 @@ public class ProfileActionsView extends View {
     private float getCircleSize() {
         final int n = Math.max(1, activeCount);
         final float fit = (getMeasuredWidth() - dpf2(32)) / n;
-        return Math.max(dpf2(36), Math.min(Math.min(targetHeight, dpf2(54)), fit));
+        return modern ? Math.min(dpf2(56), fit) : Math.max(dpf2(36), Math.min(Math.min(targetHeight, dpf2(54)), fit));
     }
 
     private float getCircleGap() {
@@ -390,7 +391,7 @@ public class ProfileActionsView extends View {
             for (int i = 0; i < c; i++) {
                 drawAction(canvas, actions.get(i), fraction, alphaFraction2);
             }
-            if (modern && com.th3nekit.finegram.core.configs.FinegramAppearanceConfig.INSTANCE.getProfileButtonLabels()) {
+            if (modern) {
                 drawLabels(canvas, fraction, alphaFraction2);
             }
         }
@@ -407,11 +408,28 @@ public class ProfileActionsView extends View {
             final Action action = actions.get(i);
             if (action == null || action.isDeleted || action.text == null) continue;
             final float maxWidth = Math.max(dp(24), action.rect.width() + gap - dp(6));
-            final CharSequence source = action.text.getText();
+            final CharSequence source;
+            switch (action.key) {
+                case KEY_CALL:
+                    source = "звонок";
+                    break;
+                case KEY_NOTIFICATION:
+                    source = "звук";
+                    break;
+                case KEY_SEARCH:
+                    source = "поиск";
+                    break;
+                case KEY_MORE:
+                    source = "ещё";
+                    break;
+                default:
+                    source = action.text.getText();
+                    break;
+            }
             if (action.label == null || action.labelSource != source || action.labelWidth != maxWidth) {
                 action.labelSource = source;
                 action.labelWidth = maxWidth;
-                action.label = new Text(TextUtils.ellipsize(source.toString().replace('\n', ' '), labelPaint, maxWidth, TextUtils.TruncateAt.END), 12);
+                action.label = new Text(TextUtils.ellipsize(source.toString().toLowerCase(Locale.getDefault()).replace('\n', ' '), labelPaint, maxWidth, TextUtils.TruncateAt.END), 12);
             }
             final float cx = action.rect.centerX();
             final float scale = fraction * action.getScale();
@@ -437,7 +455,7 @@ public class ProfileActionsView extends View {
         final float cx = action.rect.centerX();
         final float cy = action.rect.centerY();
 
-        final int drawableSize = dp(action.iosIcon ? 40 : 24);
+        final int drawableSize = dp(modern ? 34 : action.iosIcon ? 40 : 24);
         final float drawableR = drawableSize * 0.5f;
 
         action.text.setMaxWidth(action.rect.width() - dp(2));

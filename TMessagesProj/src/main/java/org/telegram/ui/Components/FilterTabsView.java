@@ -610,6 +610,8 @@ public class FilterTabsView extends FrameLayout {
                 } else {
                     counterPaint.setColor(textPaint.getColor());
                 }
+                final int badgeBgColor = counterPaint.getColor();
+                textCounterPaint.setColor(ColorUtils.calculateLuminance(badgeBgColor) > 0.56 ? 0xFF111827 : Color.WHITE);
 
                 float x;
                 float titleWidth = currentTab.titleWidth;
@@ -1915,11 +1917,11 @@ public class FilterTabsView extends FrameLayout {
             lineColor = ColorUtils.blendARGB(lineColor, Theme.getColor(aTabLineColorKey, resourcesProvider), animationValue);
         }
         if (FinegramAppearanceConfig.INSTANCE.getTabStyleStroke()) {
-            selectorDrawable.setStroke(AndroidUtilities.dp(1), Theme.getColor(activeTextColorKey, resourcesProvider));
-            selectorDrawable.setColor(ColorUtils.setAlphaComponent(lineColor, 50));
+            selectorDrawable.setStroke(AndroidUtilities.dp(1.25f), ColorUtils.setAlphaComponent(lineColor, 232));
+            selectorDrawable.setColor(ColorUtils.setAlphaComponent(lineColor, 178));
         } else {
-            selectorDrawable.setStroke(0, 0);
-            selectorDrawable.setColor(lineColor);
+            selectorDrawable.setStroke(AndroidUtilities.dp(1.0f), ColorUtils.setAlphaComponent(lineColor, 220));
+            selectorDrawable.setColor(ColorUtils.setAlphaComponent(lineColor, 195));
         }
         if (indicatorWidth != 0) {
             canvas.save();
@@ -1931,12 +1933,7 @@ public class FilterTabsView extends FrameLayout {
             final int selectorHeight = verticalIconTabs ? dp(38) : dp(28);
             final int y = listView.getTop() + (listView.getMeasuredHeight() - selectorHeight) / 2;
             selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + selectorHeight);
-            if (glassSelectorDrawable != null) {
-                glassSelectorDrawable.setBounds(selectorDrawable.getBounds());
-                glassSelectorDrawable.setAlpha((int) (255 * listView.getAlpha()));
-                glassSelectorDrawable.draw(canvas);
-            }
-            if (!FinegramAppearanceConfig.INSTANCE.getTabStyleStroke()) selectorDrawable.setAlpha((int) (31 * listView.getAlpha()));
+            selectorDrawable.setAlpha((int) (255 * listView.getAlpha()));
             selectorDrawable.draw(canvas);
             canvas.restore();
         }

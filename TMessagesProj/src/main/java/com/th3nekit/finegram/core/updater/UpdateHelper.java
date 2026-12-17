@@ -326,6 +326,10 @@ public class UpdateHelper extends BaseRemoteHelper {
     }
 
     public void checkNewVersionAvailable(Delegate delegate, boolean updateAlways) {
+        if (org.telegram.messenger.SharedConfig.APP_UPDATES_DISABLED) {
+            if (delegate != null) delegate.onTLResponse(null, null);
+            return;
+        }
         this.updateAlways = updateAlways;
         FGClientUpdates.check((update, error) -> {
             if (update != null) {

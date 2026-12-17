@@ -14,7 +14,11 @@ import com.th3nekit.finegram.preferences.tabs.MainTabsPreferencesEntry
 
 object FinegramPreferencesNavigator {
 
-    fun createFinegramSettings(fragment: BaseFragment) = fragment.presentFragment(FGPreferencesEntry())
+    fun createFinegramSettings(fragment: BaseFragment) =
+        fragment.presentFragment(com.th3nekit.finegram.tswan.TswanFineSettingsHubActivity())
+
+    fun createClassicFinegramSettings(fragment: BaseFragment) =
+        fragment.presentFragment(FGPreferencesEntry())
 
     fun createGeneral(fragment: BaseFragment) = fragment.presentFragment(GeneralPreferencesEntry())
 

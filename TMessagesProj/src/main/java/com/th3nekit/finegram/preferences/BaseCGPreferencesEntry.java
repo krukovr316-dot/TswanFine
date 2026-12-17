@@ -138,7 +138,13 @@ public class BaseCGPreferencesEntry extends UniversalFragment {
         };
         contentView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
 
-        listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, this::onSettingLongClick);
+        listView = new UniversalRecyclerView(this, this::fillItems, (item, view, position, x, y) -> {
+            onClick(item, view, position, x, y);
+            if (view != null) {
+                final boolean clearSelection = item != null && !item.checked && !item.selectable;
+                view.post(() -> clearTransientRowState(view, clearSelection));
+            }
+        }, this::onSettingLongClick);
         attachClassicHint();
         if (listView.getLayoutManager() instanceof LinearLayoutManager) {
             layoutManager = (LinearLayoutManager) listView.getLayoutManager();
@@ -157,7 +163,7 @@ public class BaseCGPreferencesEntry extends UniversalFragment {
         iBlur3Capture = new ViewGroupPartRenderer(listView, contentView, listView::drawChild);
         listView.addEdgeEffectListener(() -> listView.postOnAnimation(this::blur3_InvalidateBlur));
         listView.setSections();
-        listView.setPadding(0, needActionBarPadding() ? ActionBar.getCurrentActionBarHeight() : AndroidUtilities.dp(16), 0, 0);
+        listView.setPadding(0, AndroidUtilities.statusBarHeight + (needActionBarPadding() ? ActionBar.getCurrentActionBarHeight() : AndroidUtilities.dp(16)), 0, 0);
         contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
 
         actionBarBackground = new View(context) {
@@ -180,6 +186,7 @@ public class BaseCGPreferencesEntry extends UniversalFragment {
         };
         contentView.addView(actionBarBackground, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 200, Gravity.TOP));
         actionBarContainer = new FrameLayout(context);
+        actionBarContainer.setPadding(0, AndroidUtilities.statusBarHeight, 0, 0);
         actionBarContainer.addView(actionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL | Gravity.BOTTOM));
         contentView.addView(actionBarContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL | Gravity.TOP));
 
@@ -538,6 +545,37 @@ public class BaseCGPreferencesEntry extends UniversalFragment {
         updateRows(false);
         FGSettingsTheme.refresh(listView, getResourceProvider());
         updateSettingsColors();
+        clearVisibleTransientRowStates();
+    }
+
+    @Override
+    public void onTransitionAnimationEnd(boolean isOpen, boolean backward) {
+        super.onTransitionAnimationEnd(isOpen, backward);
+        if (listView != null) {
+            listView.post(this::clearVisibleTransientRowStates);
+        }
+    }
+
+    private void clearVisibleTransientRowStates() {
+        if (listView == null) return;
+        for (int i = 0; i < listView.getChildCount(); i++) {
+            View row = listView.getChildAt(i);
+            int position = listView.getChildAdapterPosition(row);
+            UItem item = position >= 0 && listView.adapter != null ? listView.adapter.getItem(position) : null;
+            clearTransientRowState(row, item == null || (!item.checked && !item.selectable));
+        }
+    }
+
+    private static void clearTransientRowState(View row, boolean clearSelection) {
+        if (row == null) return;
+        row.setPressed(false);
+        row.clearFocus();
+        if (clearSelection) {
+            row.setSelected(false);
+            row.setActivated(false);
+        }
+        if (row.getBackground() != null) row.getBackground().jumpToCurrentState();
+        row.refreshDrawableState();
     }
 
     @Override
@@ -571,10 +609,11 @@ public class BaseCGPreferencesEntry extends UniversalFragment {
 
     @Override
     public void onInsets(int left, int top, int right, int bottom) {
+        final int safeTop = Math.max(top, AndroidUtilities.statusBarHeight);
         var topPadding = needActionBarPadding() ? ActionBar.getCurrentActionBarHeight() : AndroidUtilities.dp(16);
-        listView.setPadding(0, top + topPadding, 0, bottom);
-        actionBarContainer.setPadding(0, top, 0, 0);
-        super.onInsets(left, top, right, bottom);
+        listView.setPadding(0, safeTop + topPadding, 0, bottom);
+        actionBarContainer.setPadding(0, safeTop, 0, 0);
+        super.onInsets(left, safeTop, right, bottom);
     }
 
     private final @Nullable DownscaleScrollableNoiseSuppressor scrollableViewNoiseSuppressor;

@@ -422,6 +422,15 @@ class TelegramSettingsHelper(
             )
         )
 
+        items.add(
+            SettingsActivity.SettingCell.Factory.of(
+                1396,
+                IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom,
+                R.drawable.msg_viewintopic,
+                getString(R.string.FG_Anonymity)
+            )
+        )
+
         val pluginAnchor = SettingsHelper.asSpaceCG(0)
         pluginAnchor.id = -1
         pluginAnchor.transparent = true
@@ -444,41 +453,18 @@ class TelegramSettingsHelper(
     fun handleOnClick(item: UItem) {
         when (item.id) {
             1390 -> FinegramPreferencesNavigator.createFinegramSettings(fragment)
+            1396 -> fragment.presentFragment(com.th3nekit.finegram.preferences.AnonymityPreferencesEntry())
             1392 -> {
-                var freeAccounts = 0
                 var availableAccount: Int? = null
-                for (a in UserConfig.MAX_ACCOUNT_COUNT - 1 downTo 0) {
+                for (a in 0 until UserConfig.MAX_ACCOUNT_COUNT) {
                     val uc = UserConfig.getInstance(a)
                     if (!uc.isClientActivated) {
-                        freeAccounts++
-                        if (availableAccount == null) availableAccount = a
+                        availableAccount = a
+                        break
                     }
                 }
-
-                if (!UserConfig.hasPremiumOnAccounts()) {
-                    freeAccounts -= (UserConfig.MAX_ACCOUNT_COUNT - UserConfig.MAX_ACCOUNT_DEFAULT_COUNT)
-                }
-
-                if (freeAccounts > 0 && availableAccount != null) {
-                    val activeAccountsCount = UserConfig.getActivatedAccountsCount()
-
-                    if (activeAccountsCount >= 4) {
-                        PopupHelper.showLoginWarning(fragment.context) {
-                            fragment.presentFragment(LoginActivity(availableAccount))
-                        }
-                    } else {
-                        fragment.presentFragment(LoginActivity(availableAccount))
-                    }
-                } else if (!UserConfig.hasPremiumOnAccounts()) {
-                    fragment.showDialog(
-                        LimitReachedBottomSheet(
-                            fragment,
-                            fragment.context,
-                            TYPE_ACCOUNTS,
-                            fragment.currentAccount,
-                            fragment.resourceProvider
-                        )
-                    )
+                if (availableAccount != null) {
+                    fragment.presentFragment(LoginActivity(availableAccount))
                 }
             }
             1393 -> fragment.presentFragment(ChatActivity.of(ChatsHelper2.getCustomChatID()))

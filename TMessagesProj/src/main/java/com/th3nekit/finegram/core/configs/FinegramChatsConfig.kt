@@ -40,9 +40,9 @@ object FinegramChatsConfig: CoroutineScope by CoroutineScope(
 
     var weekdayNearDate by sharedPreferences.boolean("FG_WeekdayNearDate", false)
 
-    var glareEffects by sharedPreferences.boolean("CP_GlareEffects", true) { !FinegramAppearanceConfig.classicAppearance }
+    var glareEffects by sharedPreferences.boolean("CP_GlareEffects", false) { !FinegramAppearanceConfig.classicAppearance }
     var glassPeerTint by sharedPreferences.boolean("FG_GlassPeerTint", false) { !FinegramAppearanceConfig.classicAppearance }
-    var glassSolidStroke by sharedPreferences.boolean("FG_GlassSolidStroke", false)
+    var glassSolidStroke by sharedPreferences.boolean("FG_GlassSolidStroke", true)
     var centerChatTitle by sharedPreferences.boolean("AP_CenterChatTitle_v2", true)
     var centerChatTitle_AdaptiveWidth by sharedPreferences.boolean("AP_CenterChatTitle_AdaptiveWidth_v2", true)
     var unreadBadgeOnBackButton by sharedPreferences.boolean("CP_UnreadBadgeOnBackButton", centerChatTitle)
@@ -55,7 +55,7 @@ object FinegramChatsConfig: CoroutineScope by CoroutineScope(
     var timelineScrubber by sharedPreferences.boolean("FG_TimelineScrubber", true)
     var invisibleInk by sharedPreferences.boolean("FG_InvisibleInk", true)
     var pauseAnimationsOnScroll by sharedPreferences.boolean("FG_PauseAnimationsOnScroll", SharedConfig.getDevicePerformanceClass() <= SharedConfig.PERFORMANCE_CLASS_AVERAGE)
-    var livingGlass by sharedPreferences.boolean("FG_LivingGlass", SharedConfig.getDevicePerformanceClass() >= SharedConfig.PERFORMANCE_CLASS_AVERAGE)
+    var livingGlass by sharedPreferences.boolean("FG_LivingGlass", false)
 
     @JvmStatic
     fun scaleChatHeaderRadius(radius: Int, full: Float): Float =

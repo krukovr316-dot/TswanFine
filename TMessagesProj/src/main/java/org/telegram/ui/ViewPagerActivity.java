@@ -86,13 +86,22 @@ public abstract class ViewPagerActivity extends BaseFragment {
                     fragment = state.fragment;
                 } else {
                     fragment = createBaseFragmentAt(position);
+                    if (fragment == null) {
+                        return;
+                    }
 
                     state = new FragmentState(fragment);
                     fragmentsArr.put(position, state);
                 }
 
+                if (fragment == null) {
+                    return;
+                }
+
                 if (!state.onCreateCalled) {
-                    fragment.onFragmentCreate();
+                    if (!fragment.onFragmentCreate()) {
+                        return;
+                    }
                     state.onCreateCalled = true;
                 }
 
@@ -161,7 +170,7 @@ public abstract class ViewPagerActivity extends BaseFragment {
     protected WindowInsetsCompat onApplyWindowInsets(@NonNull View v, @NonNull WindowInsetsCompat insets) {
         for (int a = 0, N = fragmentsArr.size(); a < N; a++) {
             final FragmentState state = fragmentsArr.valueAt(a);
-            if (state != null) {
+            if (state != null && state.fragment != null) {
                 final View view = state.fragment.getFragmentView();
                 if (view != null) {
                     ViewCompat.dispatchApplyWindowInsets(view, insets);
@@ -189,7 +198,7 @@ public abstract class ViewPagerActivity extends BaseFragment {
         }
         for (int a = 0, N = fragmentsArr.size(); a < N; a++) {
             final FragmentState state = fragmentsArr.valueAt(a);
-            if (state != null) {
+            if (state != null && state.fragment != null) {
                 if (state.isResumed) {
                     state.fragment.onPause();
                     state.isResumed = false;
@@ -210,7 +219,7 @@ public abstract class ViewPagerActivity extends BaseFragment {
                 continue;
             }
 
-            if (state != null) {
+            if (state != null && state.fragment != null) {
                 state.fragment.clearViews();
             }
         }
@@ -337,7 +346,7 @@ public abstract class ViewPagerActivity extends BaseFragment {
         for (int a = 0, N = fragmentsArr.size(); a < N; a++) {
             final FragmentState state = fragmentsArr.valueAt(a);
             final int position = fragmentsArr.keyAt(a);
-            if (state != null && state.fragment.fragmentView != null) {
+            if (state != null && state.fragment != null && state.fragment.fragmentView != null) {
                 state.setVisibility(viewPager.getPositionVisibility(position), isResumed ? visibilityByParent : 0, isFullyVisible, isResumed);
             }
         }
@@ -345,7 +354,7 @@ public abstract class ViewPagerActivity extends BaseFragment {
 
     protected void dropFragmentAtPosition(int position) {
         final FragmentState state = fragmentsArr.get(position);
-        if (state != null) {
+        if (state != null && state.fragment != null) {
             if (state.isFullyVisible) {
                 state.fragment.onBecomeFullyHidden();
             }
@@ -363,7 +372,7 @@ public abstract class ViewPagerActivity extends BaseFragment {
         super.onFragmentDestroy();
         for (int a = 0, N = fragmentsArr.size(); a < N; a++) {
             final FragmentState state = fragmentsArr.valueAt(a);
-            if (state.onCreateCalled) {
+            if (state != null && state.onCreateCalled && state.fragment != null) {
                 state.fragment.onFragmentDestroy();
                 state.fragment.setParentLayout(null);
             }

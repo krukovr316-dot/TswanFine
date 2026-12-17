@@ -171,8 +171,8 @@ public class FGPreferencesEntry extends BaseCGPreferencesEntry {
                         appearanceRow,
                         Theme.isCurrentThemeDay() ? colors.getSecond() : colors.getFirst(), Theme.isCurrentThemeDay() ? colors.getFirst() : colors.getSecond(),
                         R.drawable.settings_palette_filled_solar,
-                        getString(R.string.AP_Header_Appearance),
-                        getString(R.string.FGP_Appearance_Desc),
+                        "Иконки, шрифты и панели",
+                        "Шрифты, вкладки, значки и интерфейс списков",
                         true
                 )
         .slug(DeeplinkHelper.DeepLinksRepo.FG_Appearance));

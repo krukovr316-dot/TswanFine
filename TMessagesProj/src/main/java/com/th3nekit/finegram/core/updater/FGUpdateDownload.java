@@ -15,6 +15,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.SharedConfig;
 import org.telegram.ui.ActionBar.Theme;
 
 import java.io.File;
@@ -82,6 +83,10 @@ public final class FGUpdateDownload {
 
     public static synchronized void initialize() {
         if (ApplicationLoader.applicationContext == null || initialized.get()) return;
+        if (SharedConfig.APP_UPDATES_DISABLED) {
+            disableAndClear();
+            return;
+        }
         FGClientUpdates.getPending();
         FGClientUpdates.Update saved = FGClientUpdates.deserialize(FGClientUpdates.preferences().getString("active", null));
         if (FGClientUpdates.isAvailable(saved)) {
@@ -114,7 +119,7 @@ public final class FGUpdateDownload {
     }
 
     public static void start(FGClientUpdates.Update update) {
-        if (update == null) return;
+        if (SharedConfig.APP_UPDATES_DISABLED || update == null) return;
         initialize();
         FGClientUpdates.Update snapshot = FGClientUpdates.deserialize(FGClientUpdates.serialize(update));
         if (snapshot == null) return;
@@ -136,6 +141,7 @@ public final class FGUpdateDownload {
     }
 
     public static void pause() {
+        if (SharedConfig.APP_UPDATES_DISABLED) return;
         initialize();
         long id = request.incrementAndGet();
         interrupt();
@@ -160,6 +166,7 @@ public final class FGUpdateDownload {
     }
 
     static synchronized long requestResume(FGClientUpdates.Update update) {
+        if (SharedConfig.APP_UPDATES_DISABLED) return -1;
         initialize();
         long id = request.incrementAndGet();
         requested = update;
@@ -168,6 +175,7 @@ public final class FGUpdateDownload {
     }
 
     static void begin(FGClientUpdates.Update update, long id) {
+        if (SharedConfig.APP_UPDATES_DISABLED) return;
         initialize();
         worker.execute(() -> run(update, id));
     }
@@ -442,7 +450,38 @@ public final class FGUpdateDownload {
         });
     }
 
+    public static synchronized void disableAndClear() {
+        if (ApplicationLoader.applicationContext == null) return;
+        initialized.set(true);
+        request.incrementAndGet();
+        interrupt();
+        FGClientUpdates.Update pending = FGClientUpdates.getPending();
+        FGClientUpdates.Update active = FGClientUpdates.deserialize(
+                FGClientUpdates.preferences().getString("active", null));
+        if (pending != null) deletePayload(pending);
+        if (active != null && !isSame(pending, active)) deletePayload(active);
+        requested = null;
+        verified = null;
+        state = new State(null, Phase.IDLE, 0, 0, null, null);
+        FGClientUpdates.setPending(null);
+        FGClientUpdates.preferences().edit().remove("pending").remove("active")
+                .remove("phase").remove("total").remove("downloaded").apply();
+        File directory = FGClientUpdates.directory();
+        File[] payloads = directory == null ? null : directory.listFiles(file -> file.isFile()
+                && file.getName().matches("fg-update-[a-f0-9]{64}\\.apk(?:\\.part)?(?:\\.http)?(?:\\.bak|\\.tmp)?"));
+        if (payloads != null) for (File file : payloads) file.delete();
+        try {
+            ApplicationLoader.applicationContext.stopService(
+                    new Intent(ApplicationLoader.applicationContext, FGUpdateService.class));
+            android.app.NotificationManager manager = (android.app.NotificationManager)
+                    ApplicationLoader.applicationContext.getSystemService(android.content.Context.NOTIFICATION_SERVICE);
+            if (manager != null) manager.cancel(0x464755);
+        } catch (RuntimeException ignored) {
+        }
+    }
+
     private static void deletePayload(FGClientUpdates.Update update) {
+        if (update == null) return;
         verified = null;
         FGClientUpdates.fileFor(update).delete();
         File part = partFor(update);

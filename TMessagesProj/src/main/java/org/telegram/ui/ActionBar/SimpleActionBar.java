@@ -139,7 +139,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             }
             onItemClick(-1);
         });
-        addView(backButton, LayoutHelper.createFrame(46, 46, Gravity.TOP | Gravity.LEFT));
+        addView(backButton, LayoutHelper.createFrame(38, 38, Gravity.TOP | Gravity.LEFT));
     }
 
 
@@ -155,7 +155,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             return;
         }
         final BlurredBackgroundColorProvider buttonsColors = buttonsGlassColorProvider != null ? buttonsGlassColorProvider : glassColorProvider;
-        glassBack = factory.create(this).setColorProvider(buttonsColors).setRadius(dp(23)).setPadding(dp(6));
+        glassBack = factory.create(this).setColorProvider(buttonsColors).setRadius(dp(19)).setPadding(dp(4));
         glassMenu = factory.create(this).setColorProvider(buttonsColors).setRadius(dp(23)).setPadding(dp(6));
         glassDone = factory.create(this).setColorProvider(buttonsColors).setRadius(dp(23)).setPadding(dp(6));
         glassSearchClose = factory.create(this).setColorProvider(buttonsColors).setRadius(dp(23)).setPadding(dp(6));
@@ -341,9 +341,10 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         final int p = dp(6);
 
         if (glassBack != null && backButton.getVisibility() == VISIBLE && backButton.getAlpha() > 0) {
+            final int bp = dp(4);
             final float cx = backButton.getX() + backButton.getWidth() / 2f, cy = backButton.getY() + backButton.getHeight() / 2f;
             final float hw = backButton.getWidth() / 2f * backButton.getScaleX(), hh = backButton.getHeight() / 2f * backButton.getScaleY();
-            glassBack.setBounds((int) (cx - hw) - p, (int) (cy - hh) - p, (int) (cx + hw) + p, (int) (cy + hh) + p);
+            glassBack.setBounds((int) (cx - hw) - bp, (int) (cy - hh) - bp, (int) (cx + hw) + bp, (int) (cy + hh) + bp);
             glassBack.setAlpha((int) (255 * backButton.getAlpha()));
             glassBack.draw(canvas);
         }
@@ -514,7 +515,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     }
 
     private float getSearchPillLeft() {
-        return hasBackButton() ? dp(6 + 46 + 6) : dp(6);
+        return hasBackButton() ? dp(8 + 38 + 6) : dp(6);
     }
 
 
@@ -597,12 +598,12 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         final int height = rowTop + rowHeight + extraHeight;
         final boolean hasBack = hasBackButton();
 
-        final int buttonTop = rowTop + (rowHeight - dp(46)) / 2;
-        setMargins(backButton, dp(6), buttonTop, 0);
+        final int buttonTop = rowTop + (rowHeight - dp(38)) / 2;
+        setMargins(backButton, dp(8), buttonTop, 0);
 
         final float menuWidth = menu != null && menu.getVisibility() != GONE ? menu.getTargetPillWidth() : 0;
         final float doneSpace = getDoneButtonSpace(true);
-        int titleSide = Math.max(hasBack ? dp(64) : dp(18), menuWidth > 0 || doneSpace > 0 ? (int) (menuWidth + doneSpace) + dp(6 + 12) : 0);
+        int titleSide = Math.max(hasBack ? dp(56) : dp(18), menuWidth > 0 || doneSpace > 0 ? (int) (menuWidth + doneSpace) + dp(6 + 12) : 0);
         titleSide = Math.max(titleSide, titleMinSideInset);
         titleLayout.setSideInset(titleSide);
         setMargins(titleLayout, 0, rowTop, 0);
@@ -1667,7 +1668,8 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             d.setAlpha((int) (255 * alpha));
             canvas.save();
             canvas.rotate(rotation, cx, cy);
-            final float scale = lerp(0.6f, 1f, alpha);
+            final float iconFactor = d == closeDrawable ? 1f : 0.80f;
+            final float scale = lerp(0.6f, 1f, alpha) * iconFactor;
             canvas.scale(scale, scale, cx, cy);
             canvas.translate(cx - w / 2f, cy - h / 2f);
             d.draw(canvas);
@@ -1703,7 +1705,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
 
         private int finegramTitleLeft(int width, int childWidth) {
             if (com.th3nekit.finegram.core.configs.FinegramAppearanceConfig.INSTANCE.getCenterTitle()) return (width - childWidth) / 2;
-            int inset = dp(hasBackButton() ? 64 : 18);
+            int inset = dp(hasBackButton() ? 56 : 18);
             return LocaleController.isRTL ? width - inset - childWidth : inset;
         }
 

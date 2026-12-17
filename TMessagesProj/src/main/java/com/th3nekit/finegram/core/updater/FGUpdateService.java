@@ -23,10 +23,10 @@ import org.telegram.messenger.R;
 import org.telegram.ui.LaunchActivity;
 
 public final class FGUpdateService extends Service implements FGUpdateDownload.Listener {
-    static final String ACTION_START = "com.th3nekit.finegram.UPDATE_START";
-    private static final String ACTION_PAUSE = "com.th3nekit.finegram.UPDATE_PAUSE";
-    private static final String ACTION_RESUME = "com.th3nekit.finegram.UPDATE_RESUME";
-    private static final String ACTION_DISMISS = "com.th3nekit.finegram.UPDATE_DISMISS";
+    static final String ACTION_START = "com.tswan.fine.UPDATE_START";
+    private static final String ACTION_PAUSE = "com.tswan.fine.UPDATE_PAUSE";
+    private static final String ACTION_RESUME = "com.tswan.fine.UPDATE_RESUME";
+    private static final String ACTION_DISMISS = "com.tswan.fine.UPDATE_DISMISS";
     static final String EXTRA_UPDATE = "update";
     static final String EXTRA_REQUEST = "request";
     private static final String CHANNEL = "finegram_updates";
@@ -50,6 +50,12 @@ public final class FGUpdateService extends Service implements FGUpdateDownload.L
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (org.telegram.messenger.SharedConfig.APP_UPDATES_DISABLED) {
+            stopping = true;
+            stopForeground(true);
+            stopSelf(startId);
+            return START_NOT_STICKY;
+        }
         if (intent == null) {
             stopSelf(startId);
             return START_NOT_STICKY;
@@ -184,7 +190,7 @@ public final class FGUpdateService extends Service implements FGUpdateDownload.L
     private Notification notification(FGUpdateDownload.State state, FGUpdateDownload.Phase phase) {
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
-        Intent open = new Intent(this, LaunchActivity.class).setAction("com.th3nekit.finegram.OPEN_UPDATER")
+        Intent open = new Intent(this, LaunchActivity.class).setAction("com.tswan.fine.OPEN_UPDATER")
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent content = PendingIntent.getActivity(this, NOTIFICATION, open,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);

@@ -35,9 +35,9 @@ object FGTitles {
         val name = try {
             LocaleController.getString(R.string.FG_AppName).takeIf {
                 it.isNotBlank() && !it.startsWith("LOC_ERR")
-            } ?: "Finegram"
+            } ?: "TswanFine"
         } catch (e: Throwable) {
-            "Finegram"
+            "TswanFine"
         }
         cachedAppName = name
         return name
