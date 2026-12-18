@@ -4,9 +4,8 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.Path;
 import android.graphics.Rect;
-import android.graphics.RectF;
+import com.th3nekit.finegram.tswan.TswanChatSkin;
 import android.os.Build;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -142,7 +141,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         }
     }
 
-    private final Path underKeyboardPath = new Path();
+    private final TswanChatSkin.Composer tswanComposer = new TswanChatSkin.Composer();
 
     private int currentBlurredHeight;
     private void checkBlurredHeight(boolean force) {
@@ -152,11 +151,6 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         if (currentBlurredHeight != blurredHeight || force) {
             currentBlurredHeight = blurredHeight;
 
-            final int r = dp(INPUT_KEYBOARD_RADIUS);
-            tmpRectF.set(0, getMeasuredHeight() - imeBottomInset, getMeasuredWidth(), getMeasuredHeight());
-            underKeyboardPath.rewind();
-            underKeyboardPath.addRoundRect(tmpRectF, new float[] {r, r, r, r, 0, 0, 0, 0}, Path.Direction.CW);
-            underKeyboardPath.close();
             invalidate();
         }
     }
@@ -228,6 +222,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     }
 
     public void setInputBubbleOffsets(float left, float right) {
+        if (inputBubbleOffsetLeft == left && inputBubbleOffsetRight == right) return;
         inputBubbleOffsetLeft = left;
         inputBubbleOffsetRight = right;
         invalidate();
@@ -256,7 +251,6 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
 
     private final Rect tmpRect = new Rect();
-    private final RectF tmpRectF = new RectF();
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
@@ -279,8 +273,11 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         tmpRect.offset(0, blurTop + (int) bubbleInputTranlationY);
 
         blurredBackgroundDrawable.setBounds(tmpRect);
-        if (drawInputBackground)
+        if (drawInputBackground) {
             blurredBackgroundDrawable.draw(canvas);
+            tswanComposer.draw(canvas, blurredBackgroundDrawable.getPaddedBounds(),
+                    dp(INPUT_BUBBLE_RADIUS), blurredBackgroundDrawable.getAlpha());
+        }
         if (dictationDrawer != null && drawInputBackground) {
             dictationDrawer.draw(canvas, blurredBackgroundDrawable.getPaddedBounds());
         }
@@ -347,6 +344,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
     private float bubbleInputTranlationY;
     public void setInputBubbleTranslationY(float translationY) {
+        if (bubbleInputTranlationY == translationY) return;
         this.bubbleInputTranlationY = translationY;
         invalidate();
     }
@@ -432,6 +430,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     private boolean leftBubbleSet, rightBubbleSet;
 
     public void setLeftBubbleBounds(int left, int right) {
+        if (leftBubbleSet && leftBubbleLeft == left && leftBubbleRight == right) return;
         leftBubbleLeft = left;
         leftBubbleRight = right;
         leftBubbleSet = true;
@@ -439,6 +438,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     }
 
     public void setRightBubbleBounds(int left, int right) {
+        if (rightBubbleSet && rightBubbleLeft == left && rightBubbleRight == right) return;
         rightBubbleLeft = left;
         rightBubbleRight = right;
         rightBubbleSet = true;

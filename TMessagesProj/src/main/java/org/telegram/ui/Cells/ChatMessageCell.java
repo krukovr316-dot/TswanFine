@@ -270,6 +270,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import com.th3nekit.finegram.chats.filters.MessagesFilterHelper;
 import com.th3nekit.finegram.core.configs.FinegramAppearanceConfig;
+import com.th3nekit.finegram.tswan.TswanChatSkin;
 import com.th3nekit.finegram.core.configs.FinegramMessagesConfig;
 import com.th3nekit.finegram.core.configs.FinegramDebugConfig;
 import com.th3nekit.finegram.core.helpers.FGResourcesHelper;
@@ -1142,11 +1143,17 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private ChatMessageLinkPreview linkPreview;
     private Paint gradientLoadingPaint;
     private CaptionContainerView.PeriodDrawable oncePeriod;
-    private Paint onceClearPaint;
+    // Shared immutable compositing paints. The per-cell brushes below own their own changing shaders.
+    private static final Paint onceClearPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final Paint onceRadialCutPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    static {
+        onceClearPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
+        onceRadialCutPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+    }
     private RLottieDrawable onceFire;
-    private Paint onceRadialPaint;
-    private Paint onceRadialCutPaint;
-    private Paint onceRadialStrokePaint;
+    private final Paint onceRadialPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint onceRadialStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    { onceRadialStrokePaint.setStyle(Paint.Style.STROKE); }
     private int onceRadialPaintColor;
 
     private StickerSetLinkIcon stickerSetIcons;
@@ -1360,7 +1367,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private ArrayList<LoadingDrawableLocation> progressLoadingLinkDrawables;
     private CharacterStyle progressLoadingLink;
 
-    private Path rectPath = new Path();
+    private final Path rectPath = new Path();
     private static float[] radii = new float[8];
 
     private boolean useSeekBarWaveform;
@@ -1623,12 +1630,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private boolean summarizeButtonPressed;
     private int pressedSideButton;
     private boolean inQuickShareMode;
-    private Path sideButtonPath1, sideButtonPath2;
-    private float[] sideButtonPathCorners1, sideButtonPathCorners2;
     private static final int SIDE_BUTTON_SPONSORED_CLOSE = 4;
     private static final int SIDE_BUTTON_SPONSORED_MORE = 5;
     private static final int SIDE_BUTTON_EDIT = 7;
     private Drawable editSideDrawable;
+    private int editSideTint;
     float sideStartX, sideStartY;
     private float summarizeButtonX, summarizeButtonY;
 
@@ -1638,6 +1644,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private StaticLayout adminLayout;
     private RectF adminLayoutRect = new RectF();
     private ButtonBounce adminLayoutBounce;
+    private final RectF boostArea = new RectF();
     private RectF boostCounterBounds;
     private BoostCounterSpan boostCounterSpan;
     int nameWidth;
@@ -1683,8 +1690,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     SpannableStringBuilder currentTimeString;
     boolean drawTime = true;
     boolean forceNotDrawTime;
-    private Paint drillHolePaint;
-    Path drillHolePath;
+    private final Paint drillHolePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Path drillHolePath = new Path();
 
     private Path mediaSpoilerPath = new Path();
     private float[] mediaSpoilerRadii = new float[8];
@@ -1697,8 +1704,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private SpoilerEffect2 mediaSpoilerEffect2;
     private Integer mediaSpoilerEffect2Index;
 
-    private Path photoImageClipPath;
-    private float[] photoImageClipPathRadii;
+    private final Path photoImageClipPath = new Path();
+    private final RectF videoClipBounds = new RectF();
+    private final float[] photoImageClipPathRadii = new float[8];
 
     private float unlockAlpha = 1f;
     private float unlockX;
@@ -1746,7 +1754,6 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     public float replyBounceX, replyBounceY;
     public Drawable replySelector;
     public LoadingDrawable replyLoadingDrawable;
-    private Path replyRoundRectPath;
     public float[] replyBackgroundRadii;
     public RectF replySelectorRect = new RectF();
     public RectF summarySelectorRect = new RectF();
@@ -12923,9 +12930,6 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         } else if (drawPhotoImage) {
             float pipFloat = roundVideoPlayPipFloat.get();
             if (pipFloat > 0) {
-                if (drillHolePaint == null) {
-                    drillHolePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                }
                 drillHolePaint.setColor(getThemedColor(currentMessageObject.isOutOwner() ? Theme.key_chat_outLoader : Theme.key_chat_inLoader));
                 drillHolePaint.setAlpha((int) (drillHolePaint.getAlpha() * getVideoTranscriptionProgress()));
                 canvas.drawCircle(photoImage.getCenterX(), photoImage.getCenterY(), photoImage.getImageWidth() / 2f, drillHolePaint);
@@ -12978,11 +12982,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 }
                 if (isRoundVideo && currentMessageObject.isVoiceTranscriptionOpen() && pipFloat > 0) {
                     canvas.save();
-                    if (drillHolePath == null) {
-                        drillHolePath = new Path();
-                    } else {
-                        drillHolePath.rewind();
-                    }
+                    drillHolePath.rewind();
                     drillHolePath.addCircle(photoImage.getCenterX(), photoImage.getCenterY(), photoImage.getImageWidth() / 2f * (1f - pipFloat), Path.Direction.CW);
                     canvas.clipPath(drillHolePath);
                 }
@@ -13276,16 +13276,7 @@ if (documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC) {
 
             Theme.chat_replyLinePaint.setColor(getThemedColor(currentMessageObject.isOutOwner() ? Theme.key_chat_outPreviewLine : Theme.key_chat_inPreviewLine));
             AndroidUtilities.rectTmp.set(linkX, linkPreviewY - dp(3), linkX + dp(6), linkPreviewY + linkPreviewHeight);
-            if (replyRoundRectPath == null) {
-                replyRoundRectPath = new Path();
-            } else {
-                replyRoundRectPath.rewind();
-            }
-            canvas.save();
-            canvas.clipRect(AndroidUtilities.rectTmp.left, AndroidUtilities.rectTmp.top, AndroidUtilities.rectTmp.left + dp(3), AndroidUtilities.rectTmp.bottom);
-            replyRoundRectPath.addRoundRect(AndroidUtilities.rectTmp, dp(4), dp(4), Path.Direction.CW);
-            canvas.drawPath(replyRoundRectPath, Theme.chat_replyLinePaint);
-            canvas.restore();
+            TswanChatSkin.accent(canvas, AndroidUtilities.rectTmp, Theme.chat_replyLinePaint);
 
             if (siteNameLayout != null) {
                 Theme.chat_replyNamePaint.setColor(getThemedColor(currentMessageObject.isOutOwner() ? Theme.key_chat_outSiteNameText : Theme.key_chat_inSiteNameText));
@@ -13673,10 +13664,6 @@ if (documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC) {
             radialProgress.setBackgroundDrawable(isDrawSelectionBackground() ? currentBackgroundSelectedDrawable : currentBackgroundDrawable);
             radialProgress.iconScale = scale;
             drawRadialProgress.run();
-            if (onceClearPaint == null) {
-                onceClearPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                onceClearPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
-            }
             if (scale < 1f) {
                 canvas.save();
                 final float s = (1f - scale) * .7f;
@@ -13694,17 +13681,6 @@ if (documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC) {
                         (int) radialProgress.progressRect.right,
                         (int) radialProgress.progressRect.bottom
                 );
-                if (onceRadialPaint == null) {
-                    onceRadialPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                }
-                if (onceRadialCutPaint == null) {
-                    onceRadialCutPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                    onceRadialCutPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
-                }
-                if (onceRadialStrokePaint == null) {
-                    onceRadialStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                    onceRadialStrokePaint.setStyle(Paint.Style.STROKE);
-                }
                 int iconColor = radialProgress.iconColorKey >= 0 ? getThemedColor(radialProgress.iconColorKey) : radialProgress.iconColor;
                 onceRadialPaint.setColor(iconColor);
                 onceRadialStrokePaint.setColor(iconColor);
@@ -14150,7 +14126,8 @@ if (documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC) {
                         canvas.scale(s, s, AndroidUtilities.rectTmp.centerX(), AndroidUtilities.rectTmp.centerY());
                     }
 
-                    quoteLine.drawBackground(canvas, AndroidUtilities.rectTmp, 5, 5, 5, alpha);
+                    final float quoteRadius = TswanChatSkin.replyCorner();
+                    quoteLine.drawBackground(canvas, AndroidUtilities.rectTmp, quoteRadius, quoteRadius, quoteRadius, alpha);
                     quoteLine.drawLine(canvas, AndroidUtilities.rectTmp, alpha);
 
                     if (quoteDrawable == null) {
@@ -16280,7 +16257,8 @@ if (documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC) {
                     } else {
                         nameWidth = (int) Math.max(nameWidth, dp(32.33f) + adminLayout.getLineWidth(0) + (isAdmin ? dp(12) : 0) + dp(8));
                     }
-                    boostCounterBounds = new RectF();
+                    boostArea.setEmpty();
+                    boostCounterBounds = boostArea;
                 } else {
                     adminLayout = null;
                     adminLayoutIsAdmin = false;
@@ -17423,7 +17401,7 @@ if (documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC) {
         }
     }
 
-    private Paint selectionOverlayPaint;
+    private final Paint selectionOverlayPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     public void setupTextColors() {
         if (currentMessageObject.isOutOwner()) {
@@ -17791,9 +17769,6 @@ if (documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC) {
             }
 
             if ((drawBackground || transitionParams.animateDrawBackground) && shouldDrawSelectionOverlay() && currentMessagesGroup == null && hasSelectionOverlay()) {
-                if (selectionOverlayPaint == null) {
-                    selectionOverlayPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                }
                 selectionOverlayPaint.setColor(getSelectionOverlayColor());
                 int wasAlpha = selectionOverlayPaint.getAlpha();
                 selectionOverlayPaint.setAlpha((int) (wasAlpha * getHighlightAlpha() * getAlpha()));
@@ -19207,36 +19182,19 @@ if (documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC) {
 
             applyServiceShaderMatrix();
             if (drawSideButton == SIDE_BUTTON_SPONSORED_CLOSE && drawSideButton2 == SIDE_BUTTON_SPONSORED_MORE && sideButtonPressed) {
-                if (sideButtonPath1 == null) {
-                    sideButtonPath1 = new Path();
-                } else {
-                    sideButtonPath1.rewind();
-                }
-                if (sideButtonPath2 == null) {
-                    sideButtonPath2 = new Path();
-                } else {
-                    sideButtonPath2.rewind();
-                }
-                if (sideButtonPathCorners1 == null) {
-                    sideButtonPathCorners1 = new float[8];
-                    sideButtonPathCorners1[0] = sideButtonPathCorners1[1] = sideButtonPathCorners1[2] = sideButtonPathCorners1[3] = dp(16);
-                }
-                if (sideButtonPathCorners2 == null) {
-                    sideButtonPathCorners2 = new float[8];
-                    sideButtonPathCorners2[4] = sideButtonPathCorners2[5] = sideButtonPathCorners2[6] = sideButtonPathCorners2[7] = dp(16);
-                }
-                AndroidUtilities.rectTmp.set(sideStartX, sideStartY, sideStartX + dp(32), sideStartY + dp(32));
-                sideButtonPath1.addRoundRect(AndroidUtilities.rectTmp, sideButtonPathCorners1, Path.Direction.CW);
-
-                AndroidUtilities.rectTmp.set(sideStartX, sideStartY + dp(32), sideStartX + dp(32), sideStartY + dp(64));
-                sideButtonPath2.addRoundRect(AndroidUtilities.rectTmp, sideButtonPathCorners2, Path.Direction.CW);
-                if (pressedSideButton == SIDE_BUTTON_SPONSORED_CLOSE) {
-                    canvas.drawPath(sideButtonPath1, getThemedPaint(Theme.key_paint_chatActionBackgroundSelected));
-                    canvas.drawPath(sideButtonPath2, getThemedPaint(Theme.key_paint_chatActionBackground));
-                } else {
-                    canvas.drawPath(sideButtonPath1, getThemedPaint(Theme.key_paint_chatActionBackground));
-                    canvas.drawPath(sideButtonPath2, getThemedPaint(Theme.key_paint_chatActionBackgroundSelected));
-                }
+                // One capsule, two rectangular clips. Avoid rebuilding two paths on every press.
+                boolean topActive = pressedSideButton == SIDE_BUTTON_SPONSORED_CLOSE;
+                int split = Math.round(rect.centerY());
+                canvas.save();
+                canvas.clipRect(rect.left, rect.top, rect.right, split);
+                canvas.drawRoundRect(rect, dp(16), dp(16), getThemedPaint(topActive
+                        ? Theme.key_paint_chatActionBackgroundSelected : Theme.key_paint_chatActionBackground));
+                canvas.restore();
+                canvas.save();
+                canvas.clipRect(rect.left, split, rect.right, rect.bottom);
+                canvas.drawRoundRect(rect, dp(16), dp(16), getThemedPaint(topActive
+                        ? Theme.key_paint_chatActionBackground : Theme.key_paint_chatActionBackgroundSelected));
+                canvas.restore();
             } else {
                 canvas.drawRoundRect(rect, dp(16), dp(16), getThemedPaint(sideButtonPressed ? Theme.key_paint_chatActionBackgroundSelected : Theme.key_paint_chatActionBackground));
             }
@@ -19249,10 +19207,13 @@ if (documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC) {
                 setDrawableBounds(goIconDrawable, sideStartX + dp(16) - goIconDrawable.getIntrinsicWidth() / 2f, sideStartY + dp(16) - goIconDrawable.getIntrinsicHeight() / 2f);
                 goIconDrawable.draw(canvas);
             } else if (drawSideButton == SIDE_BUTTON_EDIT) {
-                if (editSideDrawable == null) {
-                    editSideDrawable = getContext().getResources().getDrawable(R.drawable.msg_edit).mutate();
+                int tint = getThemedColor(Theme.key_chat_serviceIcon);
+                if (editSideDrawable == null || editSideTint != tint) {
+                    if (editSideDrawable == null) {
+                        editSideDrawable = getContext().getResources().getDrawable(R.drawable.msg_edit).mutate();
+                    }
+                    editSideDrawable.setColorFilter(new PorterDuffColorFilter(editSideTint = tint, PorterDuff.Mode.SRC_IN));
                 }
-                editSideDrawable.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_chat_serviceIcon), PorterDuff.Mode.SRC_IN));
                 final int ew = dp(20);
                 editSideDrawable.setBounds((int) (sideStartX + dp(16)) - ew / 2, (int) (sideStartY + dp(16)) - ew / 2, (int) (sideStartX + dp(16)) + ew / 2, (int) (sideStartY + dp(16)) + ew / 2);
                 editSideDrawable.draw(canvas);
@@ -20290,7 +20251,7 @@ if (documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC) {
                     restoreToCount = canvas.saveLayerAlpha(AndroidUtilities.rectTmp, (int) (0xFF * _alpha), Canvas.ALL_SAVE_FLAG);
                 }
 
-                float leftRad, rightRad, bottomRad = Math.min(4f, SharedConfig.bubbleRadius);
+                float leftRad, rightRad, bottomRad = TswanChatSkin.replyCorner();
                 if (currentMessageObject.shouldDrawWithoutBackground()) {
                     rightRad = bottomRad = needDrawReplyBackground ? 6 : 4;
                     replySelectorRect.set(
@@ -20306,9 +20267,9 @@ if (documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC) {
                     if (drawTopic || drawNameLayout || (drawForwardedName && forwardedNameLayout[0] != null)) {
                         rightRad = bottomRad;
                     } else if (!currentMessageObject.isOutOwner() || !drawPinnedTop) {
-                        rightRad = SharedConfig.bubbleRadius * .6f;
+                        rightRad = Math.max(bottomRad, TswanChatSkin.radius() * .55f);
                     } else {
-                        rightRad = SharedConfig.bubbleRadius / 3f;
+                        rightRad = bottomRad;
                     }
                     float right;
                     if (currentMessagesGroup == null || currentPosition == null || (currentPosition.flags & MessageObject.POSITION_FLAG_LEFT) != 0 && (currentPosition.flags & MessageObject.POSITION_FLAG_RIGHT) != 0) {
@@ -20378,11 +20339,6 @@ if (documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC) {
                 }
                 replySelector.draw(canvas);
 
-                if (replyRoundRectPath == null) {
-                    replyRoundRectPath = new Path();
-                } else {
-                    replyRoundRectPath.rewind();
-                }
                 replyLine.drawLine(canvas, replySelectorRect);
                 replyLine.drawLoadingBackground(canvas, replySelectorRect, leftRad, rightRad, bottomRad, alpha);
 
@@ -21278,7 +21234,7 @@ if (documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC) {
     private LinkPath spokenWordPath;
     private final Path spokenPrevPath = new Path();
     private final RectF spokenBounds = new RectF();
-    private Paint spokenWordPaint;
+    private final Paint spokenWordPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private int spokenWordIndex = -1;
     private MessageObject.TextLayoutBlocks spokenWordLayout;
     private boolean spokenPrevShown, spokenMoving;
@@ -21336,7 +21292,6 @@ if (documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC) {
                 if (spokenWordPath == null) {
                     spokenWordPath = new LinkPath(true);
                     spokenWordPath.setUseCornerPathImplementation(true);
-                    spokenWordPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
                 }
                 spokenWordPath.reset();
                 final int start = words[index], end = words[index + 1];
@@ -21354,7 +21309,7 @@ if (documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC) {
                 if (!sameWord && !move) spokenWordShownAt = now;
             }
         }
-        if (spokenWordPaint == null) return;
+        if (spokenWordPath == null) return;
         final int color = getThemedColor(isCompactMode() ? Theme.key_chat_compact_spokenWord : mo != null && mo.isOutOwner() ? Theme.key_chat_outSpokenWord : Theme.key_chat_messageLinkIn);
         boolean animating = false;
         if (spokenPrevShown) {
@@ -23372,7 +23327,6 @@ if (documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC) {
         return y + btn.height + dp(13);
     }
 
-    private Paint clipPaint;
     protected float radialProgressAlpha = 1f;
     protected void drawRadialProgress(Canvas canvas) {
         final boolean withPeriod = currentMessageObject.isRoundOnce();
@@ -23407,11 +23361,7 @@ if (documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC) {
             final float cy = pr.centerY() + dp(18);
             final float r = dp(10), cr = r + dp(1.33f);
 
-            if (clipPaint == null) {
-                clipPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                clipPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
-            }
-            canvas.drawCircle(cx, cy, cr, clipPaint);
+            canvas.drawCircle(cx, cy, cr, onceClearPaint);
 
             AndroidUtilities.rectTmp.set(cx - r, cy - r, cx + r, cy + r);
             drawPhotoBlurRect(canvas, AndroidUtilities.rectTmp);
@@ -24270,16 +24220,13 @@ if (documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC) {
         return needDrawAvatarIgnoringCompact();
     }
 
-    private Paint compactScrimPaint;
+    private final Paint compactScrimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private static final int COMPACT_SCRIM_PADDING = 8;
 
     public void drawCompactScrimBackground(Canvas canvas, float alpha) {
         if (!isCompactLayout() || currentMessageObject == null || alpha <= 0) {
             return;
-        }
-        if (compactScrimPaint == null) {
-            compactScrimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         }
         float right = getCompactLeft();
         if (currentMessageObject.textLayoutBlocks != null && !currentMessageObject.textLayoutBlocks.isEmpty()) {
@@ -24560,17 +24507,19 @@ if (documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC) {
             if (r[0] <= 0 && r[1] <= 0 && r[2] <= 0 && r[3] <= 0) {
                 canvas.clipRect(photoImage.getImageX(), photoImage.getImageY(), photoImage.getImageX2(), photoImage.getImageY2());
             } else {
-                if (photoImageClipPath == null) {
-                    photoImageClipPath = new Path();
-                    photoImageClipPathRadii = new float[8];
+                final float x1 = photoImage.getImageX(), y1 = photoImage.getImageY();
+                final float x2 = photoImage.getImageX2(), y2 = photoImage.getImageY2();
+                if (videoClipBounds.left != x1 || videoClipBounds.top != y1 || videoClipBounds.right != x2
+                        || videoClipBounds.bottom != y2 || photoImageClipPathRadii[0] != r[0]
+                        || photoImageClipPathRadii[2] != r[1] || photoImageClipPathRadii[4] != r[2]
+                        || photoImageClipPathRadii[6] != r[3]) {
+                    videoClipBounds.set(x1, y1, x2, y2);
+                    for (int i = 0; i < 4; i++) {
+                        photoImageClipPathRadii[i * 2] = photoImageClipPathRadii[i * 2 + 1] = Math.max(0, r[i]);
+                    }
+                    photoImageClipPath.rewind();
+                    photoImageClipPath.addRoundRect(videoClipBounds, photoImageClipPathRadii, Path.Direction.CW);
                 }
-                photoImageClipPathRadii[0] = photoImageClipPathRadii[1] = Math.max(0, r[0]);
-                photoImageClipPathRadii[2] = photoImageClipPathRadii[3] = Math.max(0, r[1]);
-                photoImageClipPathRadii[4] = photoImageClipPathRadii[5] = Math.max(0, r[2]);
-                photoImageClipPathRadii[6] = photoImageClipPathRadii[7] = Math.max(0, r[3]);
-                photoImageClipPath.rewind();
-                AndroidUtilities.rectTmp.set(photoImage.getImageX(), photoImage.getImageY(), photoImage.getImageX2(), photoImage.getImageY2());
-                photoImageClipPath.addRoundRect(AndroidUtilities.rectTmp, photoImageClipPathRadii, Path.Direction.CW);
                 canvas.clipPath(photoImageClipPath);
             }
 

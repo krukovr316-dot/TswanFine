@@ -5,6 +5,8 @@
 
 package com.th3nekit.finegram.drawer;
 
+import com.th3nekit.finegram.tswan.TswanUiIcons;
+
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.res.ColorStateList;
@@ -456,6 +458,7 @@ public class FGDrawerView extends LinearLayout {
         private final Paint surfacePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint outlinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF surfaceBounds = new RectF();
+        private final Paint light = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
         private final Paint treeFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint treeOutlinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint treeLightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -499,8 +502,12 @@ public class FGDrawerView extends LinearLayout {
             surfaceBounds.set(AndroidUtilities.dp(8), AndroidUtilities.statusBarHeight + AndroidUtilities.dp(6),
                     w - AndroidUtilities.dp(8), h - AndroidUtilities.dp(4));
             glowPaint.setShader(new LinearGradient(0, surfaceBounds.top, w, surfaceBounds.bottom,
-                    ColorUtils.setAlphaComponent(accent, 14), Color.TRANSPARENT,
-                    Shader.TileMode.CLAMP));
+                    new int[]{ColorUtils.setAlphaComponent(accent, 38), ColorUtils.setAlphaComponent(accent, 5), 0x0effffff},
+                    new float[]{0f, .54f, 1f}, Shader.TileMode.CLAMP));
+            float offset = AndroidUtilities.dp(54);
+            float x = org.telegram.messenger.LocaleController.isRTL ? surfaceBounds.right - offset : surfaceBounds.left + offset;
+            light.setShader(new android.graphics.RadialGradient(x, surfaceBounds.centerY(), AndroidUtilities.dp(84),
+                    ColorUtils.setAlphaComponent(accent, 67), ColorUtils.setAlphaComponent(accent, 0), Shader.TileMode.CLAMP));
         }
 
         @Override
@@ -515,6 +522,9 @@ public class FGDrawerView extends LinearLayout {
                 final float radius = AndroidUtilities.dp(24);
                 canvas.drawRoundRect(surfaceBounds, radius, radius, surfacePaint);
                 canvas.drawRoundRect(surfaceBounds, radius, radius, glowPaint);
+                if (!com.th3nekit.finegram.tswan.TswanPerformance.lite()) {
+                    canvas.drawRoundRect(surfaceBounds, radius, radius, light);
+                }
                 canvas.drawRoundRect(surfaceBounds, radius, radius, outlinePaint);
             }
             if (com.th3nekit.finegram.tswan.TswanAppearanceConfig.getChristmasTreeEnabled()
@@ -526,8 +536,9 @@ public class FGDrawerView extends LinearLayout {
                 com.th3nekit.finegram.tswan.TswanEffectsOverlay.drawNeonChristmasTree(
                         canvas, cx, bottomY, AndroidUtilities.dp(40), android.os.SystemClock.uptimeMillis(),
                         treeFillPaint, treeOutlinePaint, treeLightPaint, treePath);
-                if (isAttachedToWindow() && animationsEnabled() && getWindowVisibility() == VISIBLE && FGDrawerView.this.getVisibility() == VISIBLE) {
-                    postInvalidateOnAnimation();
+                if (animationsEnabled() && FGDrawerView.this.getVisibility() == VISIBLE) {
+                    com.th3nekit.finegram.tswan.TswanPerformance.nextFrame(this,
+                            com.th3nekit.finegram.tswan.TswanPerformance.frameMillis());
                 }
             }
         }
@@ -629,7 +640,7 @@ public class FGDrawerView extends LinearLayout {
             activeAccount = false;
             icon.setVisibility(VISIBLE);
             avatar.setVisibility(GONE);
-            icon.setImageResource(iconRes);
+            TswanUiIcons.bind(icon, iconRes);
             title.setText(text);
             badge.setVisibility(GONE);
             updateColors();

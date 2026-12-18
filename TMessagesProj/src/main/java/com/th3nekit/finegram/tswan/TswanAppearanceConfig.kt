@@ -297,7 +297,7 @@ object TswanAppearanceConfig {
         else -> fallbackAccent
     }
 
-    private val listeners = CopyOnWriteArrayList<Runnable>()
+    private val listeners = CopyOnWriteArrayList<java.lang.ref.WeakReference<Runnable>>()
     private val globalThemeBaseColors = HashMap<Int, Int>()
     private var capturedTheme: Theme.ThemeInfo? = null
     private var capturedAccentId = Int.MIN_VALUE
@@ -365,19 +365,24 @@ object TswanAppearanceConfig {
 
     @JvmStatic
     fun addListener(r: Runnable) {
-        listeners.addIfAbsent(r)
+        if (listeners.none { it.get() === r }) listeners.add(java.lang.ref.WeakReference(r))
     }
 
     @JvmStatic
     fun removeListener(r: Runnable) {
-        listeners.remove(r)
+        for (ref in listeners) if (ref.get() == null || ref.get() === r) listeners.remove(ref)
     }
 
     @JvmStatic
     fun notifyProfileAppearanceChanged() {
         cachedPalette = null
         AndroidUtilities.runOnUIThread {
-            for (r in listeners) {
+            for (ref in listeners) {
+                val r = ref.get()
+                if (r == null) {
+                    listeners.remove(ref)
+                    continue
+                }
                 try {
                     r.run()
                 } catch (_: Throwable) {
@@ -391,7 +396,12 @@ object TswanAppearanceConfig {
         cachedPalette = null
         AndroidUtilities.runOnUIThread {
             org.telegram.ui.LaunchActivity.instance?.refreshTswanEffects()
-            for (r in listeners) {
+            for (ref in listeners) {
+                val r = ref.get()
+                if (r == null) {
+                    listeners.remove(ref)
+                    continue
+                }
                 try {
                     r.run()
                 } catch (_: Throwable) {

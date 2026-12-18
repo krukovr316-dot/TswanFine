@@ -294,6 +294,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     @Override
     public void onResume() {
         super.onResume();
+        if (tabsView != null) tabsView.setTswanPaused(false);
         blur3_updateColors();
         checkContactsTabBadge();
         checkUnreadCount(true);
@@ -334,7 +335,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     @Override
     public void onPause() {
-        if (tabsView != null) tabsView.cancelTabGesture();
+        if (tabsView != null) {
+            tabsView.setTswanPaused(true);
+            tabsView.cancelTabGesture();
+        }
         super.onPause();
         if (accountSwitchHint != null) {
             accountSwitchHint.hide();

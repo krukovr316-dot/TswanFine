@@ -15,11 +15,9 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
-import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
-import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.text.Layout;
@@ -65,13 +63,9 @@ public class AvatarDrawable extends Drawable {
     private StringBuilder stringBuilder = new StringBuilder(5);
     private int roundRadius = -1;
 
-    private int gradientTop, gradientBottom;
-    private int gradientColor1, gradientColor2;
-    private LinearGradient gradient;
+    private final com.th3nekit.finegram.tswan.TswanRenderCache.AvatarBrush avatarBrush =
+            new com.th3nekit.finegram.tswan.TswanRenderCache.AvatarBrush();
 
-    private int gradientTop2, gradientBottom2;
-    private int gradientColor21, gradientColor22;
-    private LinearGradient gradient2;
     private boolean drawAvatarBackground = true;
     private boolean rotate45Background = false;
 
@@ -611,6 +605,14 @@ public class AvatarDrawable extends Drawable {
     }
 
     @Override
+    protected void onBoundsChange(Rect bounds) {
+        super.onBoundsChange(bounds);
+        if (hasGradient && !hasAdvancedGradient && bounds.height() > 0) {
+            avatarBrush.get(getColor(), getColor2(), bounds.height());
+        }
+    }
+
+    @Override
     public void draw(Canvas canvas) {
         Rect bounds = getBounds();
         if (bounds == null) {
@@ -636,13 +638,9 @@ public class AvatarDrawable extends Drawable {
             advancedGradient.setBounds(bounds.left, bounds.top, bounds.left + size, bounds.top + size);
             backgroundPaint = advancedGradient.paint;
         } else if (hasGradient) {
-            int color = ColorUtils.setAlphaComponent(getColor(), alpha);
-            int color2 = ColorUtils.setAlphaComponent(getColor2(), alpha);
-            if (gradient == null || gradientBottom != bounds.height() || gradientColor1 != color || gradientColor2 != color2) {
-                gradient = new LinearGradient(0, 0, 0, gradientBottom = bounds.height(), gradientColor1 = color, gradientColor2 = color2, Shader.TileMode.CLAMP);
-            }
-            backgroundPaint.setShader(gradient);
-            backgroundPaint.setAlpha(alpha);
+            backgroundPaint.setShader(avatarBrush.get(getColor(), getColor2(), bounds.height()));
+            // The previous implementation multiplied the two alphas in the shader and paint.
+            backgroundPaint.setAlpha((alpha * alpha + 127) / 255);
         } else {
             backgroundPaint.setShader(null);
             backgroundPaint.setColor(ColorUtils.setAlphaComponent(getColor(), alpha));

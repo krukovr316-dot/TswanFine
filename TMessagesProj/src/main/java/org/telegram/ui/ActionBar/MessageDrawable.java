@@ -24,7 +24,7 @@ import androidx.core.graphics.ColorUtils;
 import org.telegram.messenger.AndroidUtilities;
 
 import com.th3nekit.finegram.core.configs.FinegramMessagesConfig;
-import org.telegram.messenger.SharedConfig;
+import com.th3nekit.finegram.tswan.TswanChatSkin;
 import org.telegram.ui.Components.MotionBackgroundDrawable;
 import org.telegram.ui.Components.blur3.utils.NinePatchBuilder;
 
@@ -48,12 +48,8 @@ public class MessageDrawable extends Drawable {
     private int currentType;
     public boolean isSelected;
     private Path path;
-    private Paint borderPaint;
-    private Paint glassSheenPaint;
-    private LinearGradient glassSheenShader;
-    private int lastGlassSheenHeight = -1;
-    private boolean lastGlassIsOut;
-    private boolean lastGlassDark;
+    private final TswanChatSkin.Bubble tswanBubble;
+    private LinearGradient tswanGradient;
 
     public Path getPath() {
         return path;
@@ -127,6 +123,7 @@ public class MessageDrawable extends Drawable {
         super();
         this.resourcesProvider = resourcesProvider;
         isOut = out;
+        tswanBubble = new TswanChatSkin.Bubble(out);
         currentType = type;
         isSelected = selected;
         path = new Path();
@@ -295,6 +292,12 @@ public class MessageDrawable extends Drawable {
                 }
                 motionBackground[num].setColors(color, gradientColor1, gradientColor2, gradientColor3);
                 gradientShader = motionBackground[num].getBitmapShader();
+            } else if (currentType != TYPE_PREVIEW && !themePreview
+                    && TswanChatSkin.localGradient(color, gradientColor1, gradientColor2, gradientColor3)) {
+                if (tswanGradient == null || currentColor != color || currentGradientColor3 != gradientColor3) {
+                    tswanGradient = TswanChatSkin.outgoing(color, gradientColor3);
+                }
+                gradientShader = tswanGradient;
             } else {
                 if (gradientColor2 != 0) {
                     if (gradientColor3 != 0) {
@@ -365,7 +368,7 @@ public class MessageDrawable extends Drawable {
         } else if (overrideRounding > 0) {
             newRad = 0;
         } else {
-            newRad = dp(SharedConfig.bubbleRadius);
+            newRad = dp(TswanChatSkin.radius());
         }
         int idx;
         if (isTopNear && isBottomNear) {
@@ -489,7 +492,7 @@ public class MessageDrawable extends Drawable {
         if (gradientShader == null && !isSelected && crossfadeFromDrawable == null) {
             return null;
         }
-        int newRad = dp(SharedConfig.bubbleRadius);
+        int newRad = dp(TswanChatSkin.radius());
         int idx;
         if (isTopNear && isBottomNear) {
             idx = 3;
@@ -599,13 +602,11 @@ public class MessageDrawable extends Drawable {
             return;
         }
         Rect bounds = getBounds();
-        final int borderColor = (paintToUse == null && isOut && overrideColor == null)
-                ? com.th3nekit.finegram.tswan.TswanAppearanceConfig.getOutBubbleBorderColor() : 0;
-        final boolean drawGlass = paintToUse == null && overrideColor == null
-                && currentType != TYPE_PREVIEW
+        final boolean decorate = paintToUse == null && overrideColor == null
+                && currentType != TYPE_PREVIEW && !themePreview && !isCompact()
                 && bounds.width() > dp(16) && bounds.height() > dp(12)
-                && com.th3nekit.finegram.tswan.TswanAppearanceConfig.getChatGlassBubblesEnabled();
-        if (paintToUse == null && borderColor == 0 && !drawGlass && paint.getStyle() == Paint.Style.FILL && gradientShader == null && overrideRoundRadius == 0 && overrideRounding <= 0) {
+                && tswanBubble.prepare();
+        if (paintToUse == null && !decorate && paint.getStyle() == Paint.Style.FILL && gradientShader == null && overrideRoundRadius == 0 && overrideRounding <= 0) {
             Drawable background = getBackgroundDrawable();
             if (background != null) {
                 background.setBounds(bounds);
@@ -621,23 +622,27 @@ public class MessageDrawable extends Drawable {
             rad = overrideRoundRadius;
             nearRad = overrideRoundRadius;
         } else if (overrideRounding > 0) {
-            rad = AndroidUtilities.lerp(dp(SharedConfig.bubbleRadius), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
-            nearRad = AndroidUtilities.lerp(dp(Math.min(6, SharedConfig.bubbleRadius)), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
+            rad = AndroidUtilities.lerp(dp(TswanChatSkin.radius()), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
+            nearRad = AndroidUtilities.lerp(dp(Math.min(6, TswanChatSkin.radius())), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
         } else if (currentType == TYPE_PREVIEW) {
             rad = dp(6);
             nearRad = dp(6);
         } else {
-            rad = dp(SharedConfig.bubbleRadius);
-            nearRad = dp(Math.min(6, SharedConfig.bubbleRadius));
+            rad = dp(TswanChatSkin.radius());
+            nearRad = dp(Math.min(6, TswanChatSkin.radius()));
         }
         int smallRad = dp(6);
 
         Paint p = paintToUse == null ? paint : paintToUse;
 
         if (paintToUse == null && gradientShader != null) {
-            matrix.reset();
-            applyMatrixScale();
-            matrix.postTranslate(0, -topY);
+            if (gradientShader == tswanGradient) {
+                TswanChatSkin.fit(matrix, bounds);
+            } else {
+                matrix.reset();
+                applyMatrixScale();
+                matrix.postTranslate(0, -topY);
+            }
             gradientShader.setLocalMatrix(matrix);
         }
 
@@ -654,7 +659,8 @@ public class MessageDrawable extends Drawable {
         boolean invalidatePath;
         if (pathDrawCacheParams != null) {
             path = pathDrawCacheParams.path;
-            invalidatePath = pathDrawCacheParams.invalidatePath(bounds, drawFullBottom, drawFullTop);
+            invalidatePath = pathDrawCacheParams.invalidatePath(bounds, drawFullBottom, drawFullTop)
+                    | pathDrawCacheParams.changeShape(rad, nearRad, isTopNear, isBottomNear, botButtonsBottom, isOut, currentType);
         } else {
             path = this.path;
             invalidatePath = true;
@@ -663,75 +669,20 @@ public class MessageDrawable extends Drawable {
             generatePath(path, bounds, padding, rad, smallRad, nearRad, top, drawFullBottom, drawFullTop, paintToUse != null);
         }
 
+        final int baseAlpha = p.getAlpha();
+        if (decorate && tswanBubble.translucent() && !isSelected) {
+            p.setAlpha(baseAlpha * 239 / 255);
+        }
         canvas.drawPath(path, p);
+        if (p.getAlpha() != baseAlpha) p.setAlpha(baseAlpha);
         if (gradientShader != null && isSelected && paintToUse == null) {
             int color = getColor(Theme.key_chat_outBubbleGradientSelectedOverlay);
             selectedPaint.setColor(ColorUtils.setAlphaComponent(color, (int) (Color.alpha(color) * alpha / 255f)));
             canvas.drawPath(path, selectedPaint);
         }
-        if (borderColor != 0 && paintToUse == null) {
-            if (borderPaint == null) {
-                borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                borderPaint.setStyle(Paint.Style.STROKE);
-                borderPaint.setStrokeJoin(Paint.Join.ROUND);
-                borderPaint.setStrokeCap(Paint.Cap.ROUND);
-            }
-            borderPaint.setStrokeWidth(AndroidUtilities.dpf2(com.th3nekit.finegram.tswan.TswanAppearanceConfig.getOutBubbleBorderWidthDp()));
-            final int c = isSelected ? ColorUtils.blendARGB(borderColor, Color.WHITE, 0.24f) : borderColor;
-            borderPaint.setColor(ColorUtils.setAlphaComponent(c, (int) (Color.alpha(c) * (alpha / 255f))));
-            canvas.drawPath(path, borderPaint);
-        }
-        if (drawGlass && path != null) {
-            drawGlassBubbleOverlay(canvas, bounds, borderColor == 0);
-        }
-    }
-
-    private void drawGlassBubbleOverlay(Canvas canvas, Rect bounds, boolean drawHairlineRim) {
-        final boolean dark = Theme.isCurrentThemeDark();
-        final int bh = Math.max(1, bounds.height());
-        if (glassSheenPaint == null) {
-            glassSheenPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
-        }
-        if (glassSheenShader == null || lastGlassSheenHeight != bh || lastGlassIsOut != isOut || lastGlassDark != dark) {
-            lastGlassSheenHeight = bh;
-            lastGlassIsOut = isOut;
-            lastGlassDark = dark;
-            if (isOut) {
-                glassSheenShader = new LinearGradient(0, 0, 0, bh * 0.52f,
-                        new int[]{0x22FFFFFF, 0x08FFFFFF, 0x00FFFFFF},
-                        new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP);
-            } else if (dark) {
-                glassSheenShader = new LinearGradient(0, 0, 0, bh * 0.60f,
-                        new int[]{0x14FFFFFF, 0x05FFFFFF, 0x00FFFFFF},
-                        new float[]{0f, 0.50f, 1f}, Shader.TileMode.CLAMP);
-            } else {
-                glassSheenShader = new LinearGradient(0, 0, 0, bh * 0.50f,
-                        new int[]{0x18FFFFFF, 0x06FFFFFF, 0x00FFFFFF},
-                        new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP);
-            }
-        }
-        matrix.reset();
-        matrix.setTranslate(bounds.left, bounds.top);
-        glassSheenShader.setLocalMatrix(matrix);
-        glassSheenPaint.setStyle(Paint.Style.FILL);
-        glassSheenPaint.setShader(glassSheenShader);
-        glassSheenPaint.setAlpha(alpha);
-        canvas.drawPath(path, glassSheenPaint);
-        glassSheenPaint.setShader(null);
-
-        if (drawHairlineRim) {
-            if (borderPaint == null) {
-                borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                borderPaint.setStyle(Paint.Style.STROKE);
-                borderPaint.setStrokeJoin(Paint.Join.ROUND);
-                borderPaint.setStrokeCap(Paint.Cap.ROUND);
-            }
-            borderPaint.setStrokeWidth(AndroidUtilities.dpf2(0.85f));
-            final int rimColor = isOut
-                    ? (dark ? 0x2CFFFFFF : 0x38FFFFFF)
-                    : (dark ? 0x1EFFFFFF : 0x16000000);
-            borderPaint.setColor(ColorUtils.setAlphaComponent(rimColor, (int) (Color.alpha(rimColor) * (alpha / 255f))));
-            canvas.drawPath(path, borderPaint);
+        if (decorate) {
+            tswanBubble.finish(canvas, path, bounds, Math.min(alpha, baseAlpha),
+                    getColor(Theme.key_chat_messagePanelSend), Theme.isCurrentThemeDark(), isSelected);
         }
     }
 
@@ -748,14 +699,14 @@ public class MessageDrawable extends Drawable {
             rad = overrideRoundRadius;
             nearRad = overrideRoundRadius;
         } else if (overrideRounding > 0) {
-            rad = AndroidUtilities.lerp(dp(SharedConfig.bubbleRadius), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
-            nearRad = AndroidUtilities.lerp(dp(Math.min(6, SharedConfig.bubbleRadius)), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
+            rad = AndroidUtilities.lerp(dp(TswanChatSkin.radius()), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
+            nearRad = AndroidUtilities.lerp(dp(Math.min(6, TswanChatSkin.radius())), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
         } else if (currentType == TYPE_PREVIEW) {
             rad = dp(6);
             nearRad = dp(6);
         } else {
-            rad = dp(SharedConfig.bubbleRadius);
-            nearRad = dp(Math.min(6, SharedConfig.bubbleRadius));
+            rad = dp(TswanChatSkin.radius());
+            nearRad = dp(Math.min(6, TswanChatSkin.radius()));
         }
         int smallRad = dp(6);
         int top = Math.max(bounds.top, 0);
@@ -771,7 +722,8 @@ public class MessageDrawable extends Drawable {
         boolean invalidatePath;
         if (pathDrawCacheParams != null) {
             path = pathDrawCacheParams.path;
-            invalidatePath = pathDrawCacheParams.invalidatePath(bounds, drawFullBottom, drawFullTop);
+            invalidatePath = pathDrawCacheParams.invalidatePath(bounds, drawFullBottom, drawFullTop)
+                    | pathDrawCacheParams.changeShape(rad, nearRad, isTopNear, isBottomNear, botButtonsBottom, isOut, currentType);
         } else {
             path = this.path;
             invalidatePath = true;
@@ -941,7 +893,7 @@ public class MessageDrawable extends Drawable {
         }
         if (gradientShader == null) {
             Drawable background = getBackgroundDrawable();
-            if (background.getAlpha() != alpha) {
+            if (background != null && background.getAlpha() != alpha) {
                 background.setAlpha(alpha);
             }
         }
@@ -987,6 +939,19 @@ public class MessageDrawable extends Drawable {
         Rect lastRect = new Rect();
         boolean lastDrawFullTop;
         boolean lastDrawFullBottom;
+
+        private int lastRadius, lastNearRadius, lastFlags;
+
+        private boolean changeShape(int radius, int nearRadius, boolean nearTop, boolean nearBottom,
+                                    boolean botButtons, boolean out, int type) {
+            int flags = (nearTop ? 1 : 0) | (nearBottom ? 2 : 0) | (botButtons ? 4 : 0)
+                    | (out ? 8 : 0) | (type << 4);
+            if (lastRadius == radius && lastNearRadius == nearRadius && lastFlags == flags) return false;
+            lastRadius = radius;
+            lastNearRadius = nearRadius;
+            lastFlags = flags;
+            return true;
+        }
 
         public boolean invalidatePath(Rect bounds, boolean drawFullBottom, boolean drawFullTop) {
             boolean invalidate = lastRect.isEmpty() || lastRect.top != bounds.top || lastRect.bottom != bounds.bottom || lastRect.right != bounds.right || lastRect.left != bounds.left || lastDrawFullTop != drawFullTop || lastDrawFullBottom != drawFullBottom || !drawFullTop || !drawFullBottom;

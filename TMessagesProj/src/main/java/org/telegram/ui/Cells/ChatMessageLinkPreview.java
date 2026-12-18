@@ -339,11 +339,7 @@ class ChatMessageLinkPreview {
                     }
                     if (gradientDrawable != null) {
                         canvas.save();
-                        if (cell.drillHolePath != null) {
-                            cell.drillHolePath.rewind();
-                        } else {
-                            cell.drillHolePath = new Path();
-                        }
+                        cell.drillHolePath.rewind();
                         cell.drillHolePath.addRoundRect(AndroidUtilities.rectTmp, dp(4), dp(4), Path.Direction.CW);
                         canvas.clipPath(cell.drillHolePath);
                         gradientDrawable.setBounds(AndroidUtilities.rectTmp2);
