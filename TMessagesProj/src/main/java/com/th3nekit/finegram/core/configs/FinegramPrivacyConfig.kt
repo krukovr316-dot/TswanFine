@@ -38,6 +38,8 @@ object FinegramPrivacyConfig: CoroutineScope by CoroutineScope(
 
     var ghostHideStoryViews by sharedPreferences.boolean("FG_GhostHideStoryViews", true)
 
+    var stealthStoryView by sharedPreferences.boolean("FG_StealthStoryView", false)
+
     var ghostOfflineAfterSend by sharedPreferences.boolean("FG_GhostOfflineAfterSend", false)
 
     var saveDeleted by sharedPreferences.boolean("FG_SaveDeleted", false)

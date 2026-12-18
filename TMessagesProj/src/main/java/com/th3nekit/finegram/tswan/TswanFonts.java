@@ -61,11 +61,19 @@ public final class TswanFonts {
             new FontOption("montserrat", "Montserrat", "Премиальный выразительный гротеск", "fonts/tswan_montserrat.ttf", 100, 900),
             new FontOption("onest", "Onest", "Аккуратный кириллический стиль", "fonts/tswan_onest.ttf", 100, 900),
             new FontOption("rubik", "Rubik", "Удобный мягкий гуманист", "fonts/tswan_rubik.ttf", 300, 900),
-            new FontOption("jetbrains_mono", "JetBrains Mono", "Эстетичный минимализм и техно", "fonts/tswan_jetbrains_mono.ttf", 100, 800)
+            new FontOption("jetbrains_mono", "JetBrains Mono", "Эстетичный минимализм и техно", "fonts/tswan_jetbrains_mono.ttf", 100, 800),
+            new FontOption("golos_text", "Golos Text", "Современный нео-гротеск с эталонной кириллицей", "fonts/tswan_golos_text.ttf", 400, 900),
+            new FontOption("tektur", "Tektur", "Футуристичный кибер-техно с чёткой геометрией", "fonts/tswan_tektur.ttf", 400, 900),
+            new FontOption("exo2", "Exo 2", "Скоростной техно-футуризм и плавные углы", "fonts/tswan_exo2.ttf", 100, 900),
+            new FontOption("wix_display", "Wix Madefor Display", "Выразительный жирный заголовочный стиль", "fonts/tswan_wix_display.ttf", 400, 800),
+            new FontOption("geologica", "Geologica", "Мягкий iOS-стиль с округлым характером", "fonts/tswan_geologica.ttf", 100, 900),
+            new FontOption("playfair_display", "Playfair Display", "Контрастная журнальная антиква с кириллицей", "fonts/tswan_playfair_display.ttf", 400, 900)
     ));
 
     private static final Object LOCK = new Object();
     private static final ConcurrentHashMap<String, Typeface> CACHE = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<String, Boolean> CYRILLIC_VERIFIED = new ConcurrentHashMap<>();
+    private static final Paint VERIFY_PAINT = new Paint();
 
     private static boolean origCaptured = false;
     private static Typeface origDefault;
@@ -177,7 +185,7 @@ public final class TswanFonts {
             } else if (italic && !built.isItalic()) {
                 built = Typeface.create(built, Typeface.ITALIC);
             }
-            if (built != null && drawsCyrillic(built)) {
+            if (built != null && hasCyrillicSupport(opt.id, built)) {
                 CACHE.put(key, built);
                 return built;
             }
@@ -200,8 +208,27 @@ public final class TswanFonts {
                 return;
             }
             captureOriginals();
-            installSystemDefaults(opt);
+            installSystemDefaults(opt, false);
             AndroidUtilities.clearTypefaceCache();
+            org.telegram.messenger.Utilities.globalQueue.postRunnable(() -> {
+                try {
+                    if (!opt.equals(currentOption()) || FGCustomFont.isActive()) {
+                        return;
+                    }
+                    getOptionTypeface(opt.id, 800, false);
+                    getOptionTypeface(opt.id, 400, true);
+                    getOptionTypeface(opt.id, 700, true);
+                    AndroidUtilities.runOnUIThread(() -> {
+                        try {
+                            if (opt.equals(currentOption()) && !FGCustomFont.isActive()) {
+                                installSystemDefaults(opt, true);
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                    });
+                } catch (Throwable ignored) {
+                }
+            }, 1200);
         } catch (Throwable e) {
             FileLog.e(e);
         }
@@ -218,7 +245,7 @@ public final class TswanFonts {
                 return;
             }
             captureOriginals();
-            installSystemDefaults(customActive ? opt : null);
+            installSystemDefaults(customActive ? opt : null, true);
             AndroidUtilities.clearTypefaceCache();
             try {
                 Theme.refreshTswanFonts();
@@ -251,12 +278,20 @@ public final class TswanFonts {
         return 400;
     }
 
-    private static boolean drawsCyrillic(Typeface tf) {
+    private static boolean hasCyrillicSupport(String fontId, Typeface tf) {
         if (tf == null) return false;
-        Paint p = new Paint();
-        p.setTypeface(tf);
-        p.setTextSize(32f);
-        return p.measureText("Аа") > 0f;
+        Boolean cached = CYRILLIC_VERIFIED.get(fontId);
+        if (cached != null) {
+            return cached;
+        }
+        boolean ok;
+        synchronized (VERIFY_PAINT) {
+            VERIFY_PAINT.setTypeface(tf);
+            VERIFY_PAINT.setTextSize(32f);
+            ok = VERIFY_PAINT.measureText("Аа") > 0f;
+        }
+        CYRILLIC_VERIFIED.put(fontId, ok);
+        return ok;
     }
 
     private static void ensureHiddenApi() {
@@ -304,7 +339,7 @@ public final class TswanFonts {
         }
     }
 
-    private static void installSystemDefaults(FontOption opt) {
+    private static void installSystemDefaults(FontOption opt, boolean buildExtraVariants) {
         synchronized (LOCK) {
             ensureHiddenApi();
             final Typeface regular;
@@ -323,12 +358,12 @@ public final class TswanFonts {
                 Typeface r = getOptionTypeface(opt.id, 400, false);
                 Typeface m = getOptionTypeface(opt.id, 600, false);
                 Typeface b = getOptionTypeface(opt.id, 700, false);
-                Typeface it = getOptionTypeface(opt.id, 400, true);
-                Typeface bit = getOptionTypeface(opt.id, 700, true);
                 if (r == null) return;
                 regular = r;
                 medium = m != null ? m : r;
                 bold = b != null ? b : medium;
+                Typeface it = buildExtraVariants ? getOptionTypeface(opt.id, 400, true) : null;
+                Typeface bit = buildExtraVariants ? getOptionTypeface(opt.id, 700, true) : null;
                 italic = it != null ? it : Typeface.create(regular, Typeface.ITALIC);
                 boldItalic = bit != null ? bit : Typeface.create(bold, Typeface.BOLD_ITALIC);
             }
@@ -348,7 +383,15 @@ public final class TswanFonts {
                                 if (orig != null) updated.put(key, orig);
                             } else {
                                 String k = key.toLowerCase(Locale.US);
-                                Typeface replacement = getOptionTypeface(opt.id, weightOfFamily(k), k.contains("italic"));
+                                final int w = weightOfFamily(k);
+                                final boolean isIt = k.contains("italic");
+                                Typeface replacement;
+                                if (!buildExtraVariants) {
+                                    replacement = w >= 700 ? (isIt ? boldItalic : bold)
+                                            : (w >= 600 ? medium : (isIt ? italic : regular));
+                                } else {
+                                    replacement = getOptionTypeface(opt.id, w, isIt);
+                                }
                                 if (replacement != null) {
                                     updated.put(key, replacement);
                                 }

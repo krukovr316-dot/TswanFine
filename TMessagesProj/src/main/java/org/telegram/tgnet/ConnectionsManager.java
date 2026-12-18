@@ -464,8 +464,12 @@ public class ConnectionsManager extends BaseController {
                 == com.th3nekit.finegram.privacy.FGGhost.DROP) {
 
             final TLObject ghostAnswer = com.th3nekit.finegram.privacy.FGGhost.fakeAnswer(requestedObject);
-            if (ghostAnswer != null && onComplete != null) {
-                Utilities.stageQueue.postRunnable(() -> onComplete.run(ghostAnswer, null));
+            if (ghostAnswer != null) {
+                if (onComplete != null) {
+                    Utilities.stageQueue.postRunnable(() -> onComplete.run(ghostAnswer, null));
+                } else if (onCompleteTimestamp != null) {
+                    Utilities.stageQueue.postRunnable(() -> onCompleteTimestamp.run(ghostAnswer, null, 0));
+                }
             }
             return;
         }
@@ -478,6 +482,7 @@ public class ConnectionsManager extends BaseController {
         final TLObject object = pluginsVerdict.replacement instanceof TLObject
                 ? (TLObject) pluginsVerdict.replacement
                 : requestedObject;
+        com.th3nekit.finegram.privacy.FGGhost.amend(object);
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d("send request " + object + " with token = " + requestToken);
         }

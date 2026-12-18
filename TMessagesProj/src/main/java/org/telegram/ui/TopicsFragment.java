@@ -603,7 +603,10 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
                     canvas.drawLine(0, 0, 0, getHeight(), Theme.dividerPaint);
                 }
                 if (parentDialogsActivity == null) {
-                    AndroidUtilities.drawNavigationBarProtection(canvas, this, getThemedColor(Theme.key_windowBackgroundWhite), navigationBarHeight);
+                    final int navBg = com.th3nekit.finegram.tswan.TswanAppearanceConfig.getChatCardsEnabled()
+                            ? com.th3nekit.finegram.tswan.TswanAppearanceConfig.resolvePalette(getResourceProvider()).getChatListBg()
+                            : getThemedColor(Theme.key_windowBackgroundWhite);
+                    AndroidUtilities.drawNavigationBarProtection(canvas, this, navBg, navigationBarHeight);
                 }
             }
 
@@ -1300,6 +1303,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
 
         contentView.addView(recyclerListView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         ((ViewGroup.MarginLayoutParams) recyclerListView.getLayoutParams()).topMargin = -AndroidUtilities.dp(100);
+        updateTswanTopicsListSurface();
         floatingButton = new FragmentFloatingButton(getContext(), resourceProvider);
         contentView.addView(floatingButton, FragmentFloatingButton.createDefaultLayoutParams());
         floatingButton.setOnClickListener(v -> presentFragment(TopicCreateFragment.create(chatId, 0)));
@@ -1536,6 +1540,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
     }
 
     private void updateColors() {
+        updateTswanTopicsListSurface();
         if (bottomOverlayProgress == null) {
             return;
         }
@@ -1546,8 +1551,45 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
         if (!inPreviewMode) {
             actionBar.setBackgroundColor(getThemedColor(Theme.key_actionBarDefault));
         }
-        searchContainer.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        searchContainer.setBackgroundColor(com.th3nekit.finegram.tswan.TswanAppearanceConfig.getChatCardsEnabled()
+                ? com.th3nekit.finegram.tswan.TswanAppearanceConfig.resolvePalette(getResourceProvider()).getChatListBg()
+                : getThemedColor(Theme.key_windowBackgroundWhite));
     }
+
+    private void updateTswanTopicsListSurface() {
+        final int bgColor = com.th3nekit.finegram.tswan.TswanAppearanceConfig.getChatCardsEnabled()
+                ? com.th3nekit.finegram.tswan.TswanAppearanceConfig.resolvePalette(getResourceProvider()).getChatListBg()
+                : getThemedColor(Theme.key_windowBackgroundWhite);
+        if (contentView != null) {
+            contentView.setBackgroundColor(bgColor);
+        }
+        if (recyclerListView != null) {
+            recyclerListView.setBackgroundColor(bgColor);
+        }
+        if (searchContainer != null) {
+            searchContainer.setBackgroundColor(bgColor);
+            if (searchContainer.recyclerView != null) {
+                searchContainer.recyclerView.setBackgroundColor(bgColor);
+            }
+        }
+    }
+
+    private final Runnable tswanAppearanceListener = () -> {
+        if (fragmentView == null) {
+            return;
+        }
+        updateTswanTopicsListSurface();
+        if (recyclerListView != null && adapter != null) {
+            adapter.notifyDataSetChanged();
+            recyclerListView.invalidateViews();
+            recyclerListView.invalidate();
+        }
+        if (searchContainer != null && searchContainer.recyclerView != null && searchContainer.searchAdapter != null) {
+            searchContainer.searchAdapter.notifyDataSetChanged();
+            searchContainer.recyclerView.invalidateViews();
+            searchContainer.recyclerView.invalidate();
+        }
+    };
 
     private void openProfile(boolean byAvatar) {
         if (byAvatar) {
@@ -2707,6 +2749,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
 
         updateTopicsList(false, false);
         SelectAnimatedEmojiDialog.preload(currentAccount);
+        com.th3nekit.finegram.tswan.TswanAppearanceConfig.addListener(tswanAppearanceListener);
 
         TLRPC.Chat chatLocal = getMessagesController().getChat(chatId);
         if (ChatObject.isChannel(chatLocal)) {
@@ -2725,6 +2768,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
 
     @Override
     public void onFragmentDestroy() {
+        com.th3nekit.finegram.tswan.TswanAppearanceConfig.removeListener(tswanAppearanceListener);
         notificationsLocker.unlock();
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.storiesUpdated);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.chatWasBoostedByUser);
@@ -2980,7 +3024,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
                                 oneline = Theme.dialogs_namePaint[0].measureText(title) <= nameWidth;
                                 precalcEllipsized.put(title, oneline);
                             }
-                            int childHeight = AndroidUtilities.dp(64 + (!oneline ? 20 : 0));
+                            int childHeight = AndroidUtilities.dp((com.th3nekit.finegram.tswan.TswanAppearanceConfig.getChatCardsEnabled() ? 80 : 64) + (!oneline ? 20 : 0));
                             if (getArray().get(i).topic.id == 1) {
                                 generalHeight = childHeight;
                             }
@@ -3092,7 +3136,8 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
         public TopicDialogCell(DialogsActivity fragment, Context context, boolean needCheck, boolean forceThreeLines) {
             super(fragment, context, needCheck, forceThreeLines);
             drawAvatar = false;
-            messagePaddingStart = isInPreviewMode() ? 11 : 12;
+            isTswanTopicCell = true;
+            messagePaddingStart = isInPreviewMode() ? 14 : 38;
             chekBoxPaddingTop = 24;
             heightDefault = 64;
             heightThreeLines = 76;
@@ -3109,32 +3154,30 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
         @Override
         protected void onDraw(Canvas canvas) {
             if (getMessagesController().isMonoForum(-chatId)) {
+                isTswanTopicCell = false;
                 super.onDraw(canvas);
                 return;
             }
+            isTswanTopicCell = true;
+            final boolean topicCardMode = com.th3nekit.finegram.tswan.TswanAppearanceConfig.getChatCardsEnabled();
 
-            xOffset = inPreviewMode && checkBox != null ? checkBox.getProgress() * AndroidUtilities.dp(30) : 0;
+            xOffset = inPreviewMode && checkBox != null ? checkBox.getProgress() * AndroidUtilities.dp(topicCardMode ? 32 : 30) : 0;
             canvas.save();
-            canvas.translate(xOffset, translateY = -AndroidUtilities.dp(4));
-            canvas.drawColor(com.th3nekit.finegram.tswan.TswanAppearanceConfig.getChatCardsEnabled()
-                    ? com.th3nekit.finegram.tswan.TswanAppearanceConfig.resolvePalette(getResourceProvider()).getChatListBg()
-                    : getThemedColor(Theme.key_windowBackgroundWhite));
-            super.onDraw(canvas);
-            canvas.restore();
-            canvas.save();
-            canvas.translate(super.translationX, 0);
-            if (drawDivider && !com.th3nekit.finegram.tswan.TswanAppearanceConfig.getChatCardsEnabled()) {
-                int left = fullSeparator ? 0 : AndroidUtilities.dp(messagePaddingStart);
-                if (LocaleController.isRTL) {
-                    canvas.drawLine(0 - super.translationX, getMeasuredHeight() - 1, getMeasuredWidth() - left, getMeasuredHeight() - 1, Theme.dividerPaint);
-                } else {
-                    canvas.drawLine(left - super.translationX, getMeasuredHeight() - 1, getMeasuredWidth(), getMeasuredHeight() - 1, Theme.dividerPaint);
-                }
+            translateY = topicCardMode ? 0 : -AndroidUtilities.dp(4);
+            canvas.translate(xOffset, translateY);
+            if (!topicCardMode || isMoving() || this == generalTopicViewMoving) {
+                canvas.drawColor(topicCardMode
+                        ? com.th3nekit.finegram.tswan.TswanAppearanceConfig.resolvePalette(getResourceProvider()).getChatListBg()
+                        : getThemedColor(Theme.key_windowBackgroundWhite));
             }
+            super.onDraw(canvas);
             if ((!isGeneral || archivedChatsDrawable == null || archivedChatsDrawable.outProgress != 0.0f) && (animatedEmojiDrawable != null || forumIcon != null)) {
+                final boolean threeLines = useForceThreeLines || SharedConfig.useThreeLinesLayout;
                 int padding = AndroidUtilities.dp(18);
-                int paddingTop = AndroidUtilities.dp(10);
-                int size = AndroidUtilities.dp(14);
+                int paddingTop = topicCardMode
+                        ? AndroidUtilities.dp(threeLines ? 15 : 19)
+                        : AndroidUtilities.dp(14);
+                int size = AndroidUtilities.dp(topicCardMode ? 16 : 14);
                 if (animatedEmojiDrawable != null) {
                     if (LocaleController.isRTL) {
                         animatedEmojiDrawable.setBounds(getWidth() - padding - size, paddingTop, getWidth() - padding, paddingTop + size);
@@ -3149,6 +3192,17 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
                         forumIcon.setBounds(padding, paddingTop, padding + size, paddingTop + size);
                     }
                     forumIcon.draw(canvas);
+                }
+            }
+            canvas.restore();
+            canvas.save();
+            canvas.translate(super.translationX, 0);
+            if (drawDivider && !topicCardMode) {
+                int left = fullSeparator ? 0 : AndroidUtilities.dp(messagePaddingStart);
+                if (LocaleController.isRTL) {
+                    canvas.drawLine(0 - super.translationX, getMeasuredHeight() - 1, getMeasuredWidth() - left, getMeasuredHeight() - 1, Theme.dividerPaint);
+                } else {
+                    canvas.drawLine(left - super.translationX, getMeasuredHeight() - 1, getMeasuredWidth(), getMeasuredHeight() - 1, Theme.dividerPaint);
                 }
             }
             canvas.restore();
@@ -3899,7 +3953,16 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
     @Override
     public void onResume() {
         super.onResume();
-        com.th3nekit.finegram.tswan.TswanAppearanceConfig.setTopicsSidebarCompactMode(true);
+        final boolean sidebarCompact = inPreviewMode && (parentDialogsActivity == null
+                || parentDialogsActivity.rightSlidingDialogContainer == null
+                || (parentDialogsActivity.rightSlidingDialogContainer.isOpenned
+                && parentDialogsActivity.rightSlidingDialogContainer.getFragment() == this));
+        final boolean changed = com.th3nekit.finegram.tswan.TswanAppearanceConfig.getTopicsSidebarCompactMode() != sidebarCompact;
+        com.th3nekit.finegram.tswan.TswanAppearanceConfig.setTopicsSidebarCompactMode(sidebarCompact);
+        if (changed && parentDialogsActivity != null) {
+            parentDialogsActivity.refreshTswanDialogCells();
+        }
+        updateTswanTopicsListSurface();
         getMessagesController().getTopicsController().onTopicFragmentResume(chatId);
         animatedUpdateEnabled = false;
         AndroidUtilities.updateVisibleRows(recyclerListView);
@@ -3918,7 +3981,17 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
     @Override
     public void onPause() {
         super.onPause();
-        com.th3nekit.finegram.tswan.TswanAppearanceConfig.setTopicsSidebarCompactMode(false);
+        final boolean isCurrentPreviewOwner = parentDialogsActivity == null
+                || parentDialogsActivity.rightSlidingDialogContainer == null
+                || !parentDialogsActivity.rightSlidingDialogContainer.isOpenned
+                || parentDialogsActivity.rightSlidingDialogContainer.getFragment() == this
+                || parentDialogsActivity.rightSlidingDialogContainer.getFragment() == null;
+        if (isCurrentPreviewOwner && com.th3nekit.finegram.tswan.TswanAppearanceConfig.getTopicsSidebarCompactMode()) {
+            com.th3nekit.finegram.tswan.TswanAppearanceConfig.setTopicsSidebarCompactMode(false);
+            if (parentDialogsActivity != null) {
+                parentDialogsActivity.refreshTswanDialogCells();
+            }
+        }
         getMessagesController().getTopicsController().onTopicFragmentPause(chatId);
         Bulletin.removeDelegate(this);
     }

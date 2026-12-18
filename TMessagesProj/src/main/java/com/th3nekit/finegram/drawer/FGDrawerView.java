@@ -87,6 +87,7 @@ public class FGDrawerView extends LinearLayout {
     }
 
     private final Theme.ResourcesProvider resourcesProvider;
+    private RowView ghostRow;
 
     private final HeaderView header;
     private final BackupImageView avatarView;
@@ -216,6 +217,10 @@ public class FGDrawerView extends LinearLayout {
         themeView.setContentDescription(LocaleController.getString(Theme.isCurrentThemeDark()
                 ? R.string.SwitchThemeToDay : R.string.SwitchThemeToNight));
         header.updateColors();
+        if (ghostRow != null) {
+            final boolean ghostOn = FinegramPrivacyConfig.INSTANCE.getGhostMode();
+            ghostRow.setBadgeText(LocaleController.getString(ghostOn ? R.string.FG_On : R.string.FG_Off));
+        }
         for (LinearLayout layout : new LinearLayout[]{itemsLayout, accountsLayout}) {
             for (int i = 0; i < layout.getChildCount(); i++) {
                 final View child = layout.getChildAt(i);
@@ -251,6 +256,7 @@ public class FGDrawerView extends LinearLayout {
         setAccountsExpanded(accountsExpanded, false);
 
         itemsLayout.removeAllViews();
+        ghostRow = null;
         int row = 0;
         final List<Integer> items = FGDrawerItems.visible();
         for (int i = 0; i < items.size(); i++) {
@@ -262,6 +268,7 @@ public class FGDrawerView extends LinearLayout {
             final RowView view = addRow(FGDrawerItems.iconOf(item),
                     LocaleController.getString(FGDrawerItems.titleOf(item)), null);
             if (item == FGDrawerItems.ITEM_GHOST) {
+                ghostRow = view;
                 final boolean ghostOn = FinegramPrivacyConfig.INSTANCE.getGhostMode();
                 view.setBadgeText(LocaleController.getString(ghostOn ? R.string.FG_On : R.string.FG_Off));
             }
@@ -533,6 +540,7 @@ public class FGDrawerView extends LinearLayout {
         private final TextView title;
         private final TextView badge;
         private final Theme.ResourcesProvider resourcesProvider;
+    private RowView ghostRow;
         private boolean activeAccount;
 
         RowView(Context context, Theme.ResourcesProvider resourcesProvider) {

@@ -1445,7 +1445,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         private boolean colorFadeLighten;
 
         private void drawColorFade(Canvas canvas, int y1, float progressToGradient) {
-            if (!FinegramAppearanceConfig.INSTANCE.getProfileColorFade() || openAnimationInProgress && playProfileAnimation == 2) {
+            if (!FinegramAppearanceConfig.INSTANCE.getProfileColorFade() || openAnimationInProgress && playProfileAnimation == 2
+                    || (hasTswanProfileColor() && !Theme.isCurrentThemeDark())) {
                 return;
             }
             final float expanded = Utilities.clamp(extraHeight / Math.max(1f, getHeaderOnlyExtraHeight()), 1f, 0f);
@@ -2463,6 +2464,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         getNotificationCenter().addWeakObserver(this, NotificationCenter.profileMusicUpdated);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.updatedChatRanks);
         NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.emojiLoaded);
+        com.th3nekit.finegram.tswan.TswanAppearanceConfig.addListener(tswanProfileListener);
         if (isOwnBalanceProfile()) {
             StarsController.getTonInstance(currentAccount).getBalance();
         }
@@ -2640,6 +2642,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onFragmentDestroy() {
+        com.th3nekit.finegram.tswan.TswanAppearanceConfig.removeListener(tswanProfileListener);
         profileViewsReady = false;
         cancelProfileOpenTransition();
         setBulletinContainer(null);
@@ -10769,6 +10772,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             imageUpdater.onResume();
             setParentActivityTitle(LocaleController.getString(R.string.Settings));
         }
+        if (hasTswanProfileColor() || profileLookVivid) {
+            refreshTswanProfileAppearance();
+        }
 
         updateProfileData(true);
         fixLayout();
@@ -11559,14 +11565,48 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final Matrix profileLookMatrix = new Matrix();
     private final Paint profileLookPaint = new Paint();
     private int profileLookCenter, profileLookEdge;
+    private boolean profileLookVivid;
+    private final Runnable tswanProfileListener = this::refreshTswanProfileAppearance;
+
+    private void refreshTswanProfileAppearance() {
+        if (userId == 0 || fragmentView == null) {
+            return;
+        }
+        final MessagesController.PeerColor localProfileColor = getMessagesController().getTswanProfilePeerColor(userId);
+        if (localProfileColor != null) {
+            peerColor = localProfileColor;
+        } else if (UserConfig.getInstance(currentAccount).getClientUserId() == userId) {
+            final TLRPC.User user = getMessagesController().getUser(userId);
+            if (user != null) {
+                final TLRPC.EmojiStatus emojiStatus = getMessagesController().isSuspiciousPeer(user.id) ? null : user.emoji_status;
+                peerColor = MessagesController.PeerColor.fromCollectible(emojiStatus);
+                if (peerColor == null) {
+                    final int colorId = UserObject.getProfileColorId(user);
+                    final MessagesController.PeerColors peerColors = getMessagesController().profilePeerColors;
+                    peerColor = peerColors == null ? null : peerColors.getColor(colorId);
+                }
+            }
+        }
+        profileLook = null;
+        profileLookCenter = 0;
+        profileLookEdge = 0;
+        updatedPeerColor();
+        if (topView != null) {
+            topView.updateBackgroundPaint();
+            topView.invalidate();
+        }
+        fragmentView.invalidate();
+    }
 
     private void checkProfileLook() {
         if (profileModern && topView != null && topView.hasColorById) {
             final int center = topView.color2 | 0xFF000000, edge = topView.color1 | 0xFF000000;
-            if (profileLook == null || profileLookCenter != center || profileLookEdge != edge) {
+            final boolean vivid = hasTswanProfileColor();
+            if (profileLook == null || profileLookCenter != center || profileLookEdge != edge || profileLookVivid != vivid) {
                 profileLookCenter = center;
                 profileLookEdge = edge;
-                profileLook = new com.th3nekit.finegram.profile.FGProfileLook(center, edge);
+                profileLookVivid = vivid;
+                profileLook = new com.th3nekit.finegram.profile.FGProfileLook(center, edge, vivid);
                 AndroidUtilities.runOnUIThread(this::updateModernRowColors);
                 profileLookGradient = new LinearGradient(0, 0, 0, dp(437), new int[]{profileLook.top, profileLook.mid, profileLook.bottom}, new float[]{0f, 306f / 437f, 1f}, Shader.TileMode.CLAMP);
             }
@@ -13526,6 +13566,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (topView != null) {
             topView.setBackgroundColorId(peerColor, true);
         }
+        checkAccentColors();
         if (onlineTextView != null) {
             int statusColor;
             if (onlineTextView.getTag() instanceof Integer) {
@@ -13623,7 +13664,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int applyPeerColor(int color, boolean actionBar, Boolean online) {
         if (hasTswanProfileColor()) {
             if (actionBar) {
-                return online != null && !online ? 0xFFBBC2CE : Color.WHITE;
+                return online != null && !online ? 0xE6FFFFFF : Color.WHITE;
             }
             return color;
         }
@@ -17152,7 +17193,7 @@ else if (hasBirthday) {
             int color2 = getThemedColor(Theme.key_profile_actionPressedBackground);
             int iconColor = getThemedColor(Theme.key_profile_actionIcon);
             if (peerColor != null && Theme.hasHue(color1) && (FinegramAppearanceConfig.INSTANCE.getProfileBackgroundColor() || hasTswanProfileColor())) {
-                color1 = Theme.adaptHSV(peerColor.getBgColor1(false), +.05f, -.04f);
+                color1 = hasTswanProfileColor() ? peerColor.getColor1(false) : Theme.adaptHSV(peerColor.getBgColor1(false), +.05f, -.04f);
                 color2 = applyPeerColor2(color2);
                 iconColor = Color.WHITE;
             }

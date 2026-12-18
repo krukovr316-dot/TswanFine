@@ -162,7 +162,11 @@ class BooleanPreference @JvmOverloads constructor(
     }
 
     override fun setValue(thisRef: Any, property: KProperty<*>, value: Boolean) {
-        preferences.edit { putBoolean(key, value) }
+        if (key.startsWith("FG_Ghost") || key == "FG_StealthStoryView") {
+            preferences.edit().putBoolean(key, value).commit()
+        } else {
+            preferences.edit { putBoolean(key, value) }
+        }
         cached = if (value) 1 else 0
     }
 

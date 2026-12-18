@@ -53,6 +53,13 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private Runnable onSwipeUpListener;
     private final Paint tswanBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint tswanBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint tswanGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint tswanSpecularPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private android.graphics.LinearGradient tswanBorderShader;
+    private android.graphics.LinearGradient tswanSpecularShader;
+    private float tswanShaderWidth;
+    private int tswanShaderAccent, tswanShaderStroke, tswanSpecularColor;
+    private final android.graphics.RectF tswanSpecularRect = new android.graphics.RectF();
     private final Paint tswanGarlandWirePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint tswanGarlandGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint tswanGarlandBulbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -64,6 +71,10 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         this.resourcesProvider = resourcesProvider;
         tswanBorderPaint.setStyle(Paint.Style.STROKE);
         tswanBorderPaint.setStrokeWidth(AndroidUtilities.dpf2(1.1f));
+        tswanGlowPaint.setStyle(Paint.Style.STROKE);
+        tswanGlowPaint.setStrokeWidth(AndroidUtilities.dpf2(3.4f));
+        tswanSpecularPaint.setStyle(Paint.Style.STROKE);
+        tswanSpecularPaint.setStrokeWidth(AndroidUtilities.dpf2(1.05f));
         tswanGarlandWirePaint.setStyle(Paint.Style.STROKE);
         tswanGarlandWirePaint.setStrokeCap(Paint.Cap.ROUND);
         tswanGarlandWirePaint.setStrokeWidth(AndroidUtilities.dpf2(1.2f));
@@ -351,6 +362,12 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                 com.th3nekit.finegram.tswan.TswanAppearanceConfig.resolvePalette(resourcesProvider);
         tswanPillRect.set(dp(6), dp(5), getWidth() - dp(6), getHeight() - dp(5));
         final float pillRadius = tswanPillRect.height() / 2f;
+        final boolean neonGlow = com.th3nekit.finegram.tswan.TswanAppearanceConfig.getNeonGlowEnabled();
+        final boolean glassSpecular = com.th3nekit.finegram.tswan.TswanAppearanceConfig.getGlassSpecularEnabled();
+        if (neonGlow) {
+            tswanGlowPaint.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(tswanPalette.getAccent(), 38));
+            canvas.drawRoundRect(tswanPillRect, pillRadius, pillRadius, tswanGlowPaint);
+        }
         tswanBgPaint.setColor(tswanPalette.getBottomPillBg());
         canvas.drawRoundRect(tswanPillRect, pillRadius, pillRadius, tswanBgPaint);
 
@@ -368,8 +385,52 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
         super.dispatchDraw(canvas);
 
-        tswanBorderPaint.setColor(tswanPalette.getBottomPillStroke());
+        if (glassSpecular && tswanPillRect.width() > 0f) {
+            final int specColor = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                    androidx.core.graphics.ColorUtils.blendARGB(android.graphics.Color.WHITE, tswanPalette.getAccent(), 0.20f),
+                    Theme.isCurrentThemeDark() ? 68 : 140
+            );
+            if (tswanSpecularShader == null || Math.abs(tswanShaderWidth - tswanPillRect.width()) > 0.5f || tswanSpecularColor != specColor) {
+                tswanSpecularColor = specColor;
+                tswanSpecularShader = new android.graphics.LinearGradient(
+                        tswanPillRect.left, 0f, tswanPillRect.right, 0f,
+                        new int[]{android.graphics.Color.TRANSPARENT, specColor, android.graphics.Color.TRANSPARENT},
+                        new float[]{0.08f, 0.50f, 0.92f},
+                        android.graphics.Shader.TileMode.CLAMP
+                );
+            }
+            tswanSpecularPaint.setShader(tswanSpecularShader);
+            final float inset = AndroidUtilities.dpf2(1.1f);
+            tswanSpecularRect.set(tswanPillRect.left + inset, tswanPillRect.top + inset, tswanPillRect.right - inset, tswanPillRect.bottom - inset);
+            canvas.drawRoundRect(tswanSpecularRect, Math.max(2f, pillRadius - inset), Math.max(2f, pillRadius - inset), tswanSpecularPaint);
+        }
+
+        if (neonGlow && tswanPillRect.width() > 0f) {
+            final int acc = tswanPalette.getAccent();
+            final int stroke = tswanPalette.getBottomPillStroke();
+            if (tswanBorderShader == null || Math.abs(tswanShaderWidth - tswanPillRect.width()) > 0.5f
+                    || tswanShaderAccent != acc || tswanShaderStroke != stroke) {
+                tswanShaderWidth = tswanPillRect.width();
+                tswanShaderAccent = acc;
+                tswanShaderStroke = stroke;
+                tswanBorderShader = new android.graphics.LinearGradient(
+                        tswanPillRect.left, tswanPillRect.top, tswanPillRect.right, tswanPillRect.bottom,
+                        new int[]{
+                                androidx.core.graphics.ColorUtils.setAlphaComponent(acc, 180),
+                                stroke,
+                                androidx.core.graphics.ColorUtils.setAlphaComponent(acc, 145)
+                        },
+                        new float[]{0f, 0.5f, 1f},
+                        android.graphics.Shader.TileMode.CLAMP
+                );
+            }
+            tswanBorderPaint.setShader(tswanBorderShader);
+        } else {
+            tswanBorderPaint.setShader(null);
+            tswanBorderPaint.setColor(tswanPalette.getBottomPillStroke());
+        }
         canvas.drawRoundRect(tswanPillRect, pillRadius, pillRadius, tswanBorderPaint);
+        tswanBorderPaint.setShader(null);
 
         if (com.th3nekit.finegram.tswan.TswanAppearanceConfig.getGarlandEnabled()) {
             com.th3nekit.finegram.tswan.TswanEffectsOverlay.drawGarlandStrip(

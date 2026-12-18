@@ -54,24 +54,63 @@ public abstract class RightSlidingDialogContainer extends FrameLayout {
         super(context);
     }
 
+    private void cancelOpenAnimator(boolean unlockLocker) {
+        if (openAnimator != null) {
+            ValueAnimator anim = openAnimator;
+            openAnimator = null;
+            anim.removeAllListeners();
+            anim.cancel();
+            if (unlockLocker) {
+                notificationsLocker.unlock();
+            }
+        }
+    }
+
+    protected void onTopicsSidebarStateChanged(boolean compact) {
+
+    }
+
+    private void syncTopicsSidebarState(boolean active) {
+        boolean changed = com.th3nekit.finegram.tswan.TswanAppearanceConfig.getTopicsSidebarCompactMode() != active;
+        com.th3nekit.finegram.tswan.TswanAppearanceConfig.setTopicsSidebarCompactMode(active);
+        if (changed) {
+            onTopicsSidebarStateChanged(active);
+        }
+    }
+
     public void presentFragment(INavigationLayout navigationLayout, BaseFragment fragment) {
         if (isPaused || fragment == null) {
             return;
         }
         this.navigationLayout = navigationLayout;
+        if (!isOpenned && currentFragment != null) {
+            cancelOpenAnimator(true);
+            openedProgress = 0;
+            currentFragment.onPause();
+            currentFragment.onFragmentDestroy();
+            removeAllViews();
+            currentFragment = null;
+            currentFragmentView = null;
+            currentFragmentFullscreenView = null;
+            currentActionBarView = null;
+            syncTopicsSidebarState(false);
+        }
         if (fragment.onFragmentCreate()) {
             fragment.setInPreviewMode(true);
             fragment.setParentLayout(navigationLayout);
             View view = fragment.performCreateView(getContext());
 
+            BaseFragment oldFragment = currentFragment;
+            currentFragment = fragment;
+            if (fragment instanceof TopicsFragment) {
+                syncTopicsSidebarState(true);
+            }
             fragment.onResume();
             addView(currentFragmentView = view);
-            BaseFragment oldFragment = currentFragment;
             if (fragment instanceof BaseFragmentWithFullscreen) {
                 currentFragmentFullscreenView = ((BaseFragmentWithFullscreen) fragment).getFullscreenView();
                 addView(currentFragmentFullscreenView);
             }
-            currentFragment = fragment;
 
             fragmentDialogId = 0;
             if (currentFragment instanceof TopicsFragment) {
@@ -84,9 +123,12 @@ public abstract class RightSlidingDialogContainer extends FrameLayout {
 
 
             if (oldFragment != null) {
+                isOpenned = true;
                 animateReplace(oldFragment);
             } else if (!isOpenned) {
+                cancelOpenAnimator(true);
                 isOpenned = true;
+                syncTopicsSidebarState(fragment instanceof TopicsFragment);
                 if (!SharedConfig.animationsEnabled()) {
                     openAnimationStarted(true);
                     fragment.onTransitionAnimationStart(true, false);
@@ -109,7 +151,7 @@ public abstract class RightSlidingDialogContainer extends FrameLayout {
                 openAnimator.addListener(new AnimatorListenerAdapter() {
                     @Override
                     public void onAnimationEnd(Animator animation) {
-                        if (openAnimator == null) {
+                        if (openAnimator != animation) {
                             return;
                         }
                         openAnimator = null;
@@ -118,6 +160,14 @@ public abstract class RightSlidingDialogContainer extends FrameLayout {
                         openedProgress = 1f;
                         updateOpenAnimationProgress();
                         openAnimationFinished(false);
+                    }
+
+                    @Override
+                    public void onAnimationCancel(Animator animation) {
+                        if (openAnimator == animation) {
+                            openAnimator = null;
+                            notificationsLocker.unlock();
+                        }
                     }
                 });
                 openAnimator.setDuration(250);
@@ -190,10 +240,10 @@ public abstract class RightSlidingDialogContainer extends FrameLayout {
         if (oldFragment == null && currentFragment == null) {
             return;
         }
-        int width;
-        if (oldFragment != null) {
+        int width = 0;
+        if (oldFragment != null && oldFragment.getFragmentView() != null) {
             width = oldFragment.getFragmentView().getMeasuredWidth();
-        } else {
+        } else if (currentFragment != null && currentFragment.getFragmentView() != null) {
             width = currentFragment.getFragmentView().getMeasuredWidth();
         }
         if (oldFragment != null) {
@@ -262,14 +312,32 @@ public abstract class RightSlidingDialogContainer extends FrameLayout {
 
     public void finishPreview() {
         if (!isOpenned) {
+            syncTopicsSidebarState(false);
             return;
         }
+        syncTopicsSidebarState(false);
         openAnimationStarted(false);
         finishPreviewInernal();
     }
 
     public void finishPreviewInernal() {
         isOpenned = false;
+        syncTopicsSidebarState(false);
+        if (replaceAnimation != null) {
+            SpringAnimation anim = replaceAnimation;
+            replaceAnimation = null;
+            anim.cancel();
+            replaceAnimationInProgress = false;
+            if (replacingFragment != null) {
+                replacingFragment.onPause();
+                replacingFragment.onFragmentDestroy();
+                removeView(replacingFragment.getFragmentView());
+                removeView(replacingFragment.getActionBar());
+                replacingFragment = null;
+            }
+            notificationsLocker.unlock();
+        }
+        cancelOpenAnimator(true);
         if (!SharedConfig.animationsEnabled()) {
             openedProgress = 0;
             updateOpenAnimationProgress();
@@ -278,6 +346,9 @@ public abstract class RightSlidingDialogContainer extends FrameLayout {
                 currentFragment.onFragmentDestroy();
                 removeAllViews();
                 currentFragment = null;
+                currentFragmentView = null;
+                currentFragmentFullscreenView = null;
+                currentActionBarView = null;
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needCheckSystemBarColors);
             }
 
@@ -294,7 +365,7 @@ public abstract class RightSlidingDialogContainer extends FrameLayout {
         openAnimator.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(Animator animation) {
-                if (openAnimator == null) {
+                if (openAnimator != animation) {
                     return;
                 }
                 openAnimator = null;
@@ -306,11 +377,22 @@ public abstract class RightSlidingDialogContainer extends FrameLayout {
                     currentFragment.onFragmentDestroy();
                     removeAllViews();
                     currentFragment = null;
+                    currentFragmentView = null;
+                    currentFragmentFullscreenView = null;
+                    currentActionBarView = null;
                     NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needCheckSystemBarColors);
                 }
-
+                syncTopicsSidebarState(false);
                 openAnimationFinished(false);
+            }
 
+            @Override
+            public void onAnimationCancel(Animator animation) {
+                if (openAnimator == animation) {
+                    openAnimator = null;
+                    notificationsLocker.unlock();
+                    syncTopicsSidebarState(false);
+                }
             }
         });
         openAnimator.setDuration(250);
@@ -383,6 +465,7 @@ public abstract class RightSlidingDialogContainer extends FrameLayout {
                     if (!backAnimation) {
                         finishPreviewInernal();
                     } else {
+                        cancelOpenAnimator(true);
                         openAnimator = ValueAnimator.ofFloat(openedProgress, 1f);
                         openAnimator.addUpdateListener(animation -> {
                             openedProgress = (float) animation.getAnimatedValue();
@@ -391,11 +474,21 @@ public abstract class RightSlidingDialogContainer extends FrameLayout {
                         openAnimator.addListener(new AnimatorListenerAdapter() {
                             @Override
                             public void onAnimationEnd(Animator animation) {
-                                if (openAnimator == null) {
+                                if (openAnimator != animation) {
                                     return;
                                 }
                                 openAnimator = null;
+                                if (isOpenned && currentFragment instanceof TopicsFragment) {
+                                    syncTopicsSidebarState(true);
+                                }
                                 openAnimationFinished(true);
+                            }
+
+                            @Override
+                            public void onAnimationCancel(Animator animation) {
+                                if (openAnimator == animation) {
+                                    openAnimator = null;
+                                }
                             }
                         });
                         openAnimator.setDuration(250);
@@ -427,6 +520,8 @@ public abstract class RightSlidingDialogContainer extends FrameLayout {
         maybeStartTracking = false;
         startedTracking = true;
         startedTrackingX = (int) ev.getX();
+        cancelOpenAnimator(true);
+        syncTopicsSidebarState(false);
         openAnimationStarted(false);
     }
 
@@ -465,6 +560,7 @@ public abstract class RightSlidingDialogContainer extends FrameLayout {
 
     public void onPause() {
         isPaused = true;
+        syncTopicsSidebarState(false);
         if (currentFragment != null) {
             currentFragment.onPause();
         }
@@ -475,6 +571,14 @@ public abstract class RightSlidingDialogContainer extends FrameLayout {
         if (currentFragment != null) {
             currentFragment.onResume();
         }
+        syncTopicsSidebarState(isOpenned && currentFragment instanceof TopicsFragment);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        cancelOpenAnimator(true);
+        syncTopicsSidebarState(false);
     }
 
     public BaseFragment getFragment() {

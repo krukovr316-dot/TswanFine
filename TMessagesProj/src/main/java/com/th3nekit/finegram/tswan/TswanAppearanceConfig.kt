@@ -28,12 +28,15 @@ object TswanAppearanceConfig {
     @JvmStatic var topicsSidebarCompactMode = false
     @JvmStatic var pinnedHighlightEnabled by prefs.boolean("TSWAN_PinnedHighlight", true)
     @JvmStatic var pinnedIntensity by prefs.int("TSWAN_PinnedIntensity", 55)
+    @JvmStatic var profileBrightness by prefs.int("TSWAN_ProfileBrightness", 100)
     @JvmStatic var accentId by prefs.string("TSWAN_AccentId", "red")
     @JvmStatic var surfaceStyleId by prefs.string("TSWAN_SurfaceStyleId", "dark")
     @JvmStatic var bubbleStyleId by prefs.string("TSWAN_BubbleStyleId", "accent")
     @JvmStatic var uiFontId by prefs.string("TSWAN_UiFontId", "default")
     @JvmStatic var fallingSnowEnabled by prefs.boolean("TSWAN_FallingSnow", false)
     @JvmStatic var garlandEnabled by prefs.boolean("TSWAN_Garland", false)
+    @JvmStatic var neonGlowEnabled by prefs.boolean("TSWAN_NeonGlowEnabled", true)
+    @JvmStatic var glassSpecularEnabled by prefs.boolean("TSWAN_GlassSpecularEnabled", true)
     @JvmStatic var chatWallpaperPresetId by prefs.string("TSWAN_ChatWallpaperPresetId", "")
 
     data class AccentOption(
@@ -105,9 +108,10 @@ object TswanAppearanceConfig {
         AccentOption("red", "Красный", 0xFFEF233C.toInt(), 0xFF2B0D12.toInt(), 0xFFFFEEF0.toInt()),
         AccentOption("scarlet_neon", "Алый неон", 0xFFFF1E42.toInt(), 0xFF2E0B14.toInt(), 0xFFFFEDF1.toInt()),
         AccentOption("crimson", "Рубин", 0xFFDC143C.toInt(), 0xFF290C14.toInt(), 0xFFFEECEF.toInt()),
+        AccentOption("neon_pink", "Неоновый розовый", 0xFFFF007F.toInt(), 0xFF2E091E.toInt(), 0xFFFFECF6.toInt()),
         AccentOption("raspberry", "Малина", 0xFFE91E63.toInt(), 0xFF29111E.toInt(), 0xFFFFEEF4.toInt()),
         AccentOption("coral", "Коралл", 0xFFFF5A5F.toInt(), 0xFF2D1214.toInt(), 0xFFFFF0F0.toInt()),
-        AccentOption("orange_vivid", "Яркий оранжевый", 0xFFFF6B00.toInt(), 0xFF2E1708.toInt(), 0xFFFFF2E8.toInt()),
+        AccentOption("orange_vivid", "Яркий оранжевый", 0xFFFF6D00.toInt(), 0xFF2E1708.toInt(), 0xFFFFF2E8.toInt()),
         AccentOption("sunset", "Закат", 0xFFF97316.toInt(), 0xFF2B1A10.toInt(), 0xFFFFF4EC.toInt()),
         AccentOption("golden_sunset", "Золотой янтарь", 0xFFF59E0B.toInt(), 0xFF29200D.toInt(), 0xFFFFF8E8.toInt()),
         AccentOption("lime", "Лайм", 0xFF84CC16.toInt(), 0xFF1D280E.toInt(), 0xFFF4FCEB.toInt()),
@@ -176,22 +180,24 @@ object TswanAppearanceConfig {
 
     @JvmField
     val PROFILE_COLORS: List<ProfileColorOption> = listOf(
-        ProfileColorOption("vivid_red", "Сочный красный", 0xFFE11D48.toInt(), 0xFF9F1239.toInt()),
-        ProfileColorOption("scarlet_flame", "Огненно-алый", 0xFFFF2438.toInt(), 0xFFB91C1C.toInt()),
-        ProfileColorOption("bright_orange", "Яркий оранжевый", 0xFFFF6B00.toInt(), 0xFFD9480F.toInt()),
-        ProfileColorOption("electric_blue", "Электрик-синий", 0xFF2563EB.toInt(), 0xFF1D4ED8.toInt()),
-        ProfileColorOption("cobalt_cyan", "Яркий голубой", 0xFF0284C7.toInt(), 0xFF0369A1.toInt()),
-        ProfileColorOption("rich_violet", "Сочный фиолет", 0xFF7C3AED.toInt(), 0xFF5B21B6.toInt()),
-        ProfileColorOption("emerald", "Изумрудный", 0xFF059669.toInt(), 0xFF047857.toInt()),
-        ProfileColorOption("crimson_ruby", "Малиновый / рубин", 0xFFDB2777.toInt(), 0xFF9D174D.toInt()),
-        ProfileColorOption("gold_amber", "Яркое золото", 0xFFD97706.toInt(), 0xFF92400E.toInt()),
-        ProfileColorOption("turquoise", "Бирюзовый", 0xFF0D9488.toInt(), 0xFF0F766E.toInt()),
-        ProfileColorOption("deep_graphite", "Глубокий графит", 0xFF1E222B.toInt(), 0xFF0E1015.toInt()),
-        ProfileColorOption("obsidian_black", "Чистый обсидиан", 0xFF121318.toInt(), 0xFF050608.toInt()),
-        ProfileColorOption("cyber_neon", "Кибер-градиент", 0xFFE11D48.toInt(), 0xFF7C3AED.toInt()),
-        ProfileColorOption("ocean_aura", "Океанская волна", 0xFF0284C7.toInt(), 0xFF059669.toInt()),
-        ProfileColorOption("sunset_glow", "Закатный градиент", 0xFFFF512F.toInt(), 0xFFDD2476.toInt()),
-        ProfileColorOption("ultraviolet", "Ультрафиолет", 0xFF6366F1.toInt(), 0xFFA855F7.toInt())
+        ProfileColorOption("vivid_red", "Сочный красный", 0xFFFF1744.toInt(), 0xFFD5002B.toInt()),
+        ProfileColorOption("bright_orange", "Яркий оранжевый", 0xFFFF6D00.toInt(), 0xFFFF3D00.toInt()),
+        ProfileColorOption("juicy_orange", "Сочный мандарин", 0xFFFF8F00.toInt(), 0xFFFF5100.toInt()),
+        ProfileColorOption("scarlet_flame", "Огненно-алый", 0xFFFF2A3B.toInt(), 0xFFC50E29.toInt()),
+        ProfileColorOption("neon_pink", "Неоновый розовый", 0xFFFF007F.toInt(), 0xFFD5006D.toInt()),
+        ProfileColorOption("electric_blue", "Электрик-синий", 0xFF2962FF.toInt(), 0xFF0091EA.toInt()),
+        ProfileColorOption("emerald", "Изумрудный", 0xFF00E676.toInt(), 0xFF00A850.toInt()),
+        ProfileColorOption("cobalt_cyan", "Яркий голубой", 0xFF00B8FF.toInt(), 0xFF0077E6.toInt()),
+        ProfileColorOption("rich_violet", "Сочный фиолет", 0xFF8B5CF6.toInt(), 0xFF6D28D9.toInt()),
+        ProfileColorOption("crimson_ruby", "Малиновый рубин", 0xFFE11D74.toInt(), 0xFFAA0F55.toInt()),
+        ProfileColorOption("gold_amber", "Яркое золото", 0xFFFFAB00.toInt(), 0xFFFF6F00.toInt()),
+        ProfileColorOption("turquoise", "Неоновый бирюзовый", 0xFF00E5C3.toInt(), 0xFF009688.toInt()),
+        ProfileColorOption("deep_graphite", "Глубокий графит", 0xFF262B38.toInt(), 0xFF11141C.toInt()),
+        ProfileColorOption("obsidian_black", "Чистый обсидиан", 0xFF16181F.toInt(), 0xFF07080C.toInt()),
+        ProfileColorOption("cyber_neon", "Кибер-градиент", 0xFFFF1744.toInt(), 0xFF7C3AED.toInt()),
+        ProfileColorOption("ocean_aura", "Океанская волна", 0xFF00B0FF.toInt(), 0xFF00E676.toInt()),
+        ProfileColorOption("sunset_glow", "Огненный закат", 0xFFFF6D00.toInt(), 0xFFFF007F.toInt()),
+        ProfileColorOption("ultraviolet", "Ультрафиолет", 0xFF651FFF.toInt(), 0xFFD500F9.toInt())
     )
 
     private const val PROFILE_COLOR_KEY = "TSWAN_ProfileColorId"
@@ -357,6 +363,19 @@ object TswanAppearanceConfig {
     @JvmStatic
     fun removeListener(r: Runnable) {
         listeners.remove(r)
+    }
+
+    @JvmStatic
+    fun notifyProfileAppearanceChanged() {
+        cachedPalette = null
+        AndroidUtilities.runOnUIThread {
+            for (r in listeners) {
+                try {
+                    r.run()
+                } catch (_: Throwable) {
+                }
+            }
+        }
     }
 
     @JvmStatic

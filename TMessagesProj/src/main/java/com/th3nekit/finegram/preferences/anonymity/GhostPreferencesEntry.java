@@ -30,6 +30,7 @@ public class GhostPreferencesEntry extends BaseCGPreferencesEntry {
     private final int onlineRow = 2, typingRow = 3, readingRow = 4;
     private final int storiesRow = 5, offlineAfterSendRow = 6;
     private final int exceptionsRow = 7;
+    private final int stealthStoriesStandaloneRow = 8;
 
     public static int enabledCount() {
         int on = 0;
@@ -66,6 +67,11 @@ public class GhostPreferencesEntry extends BaseCGPreferencesEntry {
         items.add(UItem.asCheck(offlineAfterSendRow, getString(R.string.FG_Ghost_OfflineAfterSend))
                 .setChecked(FinegramPrivacyConfig.INSTANCE.getGhostOfflineAfterSend()).setEnabled(on));
         items.add(UItem.asShadow(null));
+        items.add(SettingsHelper.asSwitchCG(stealthStoriesStandaloneRow,
+                "Скрыть просмотр историй (без Premium)",
+                "Блокирует отправку readStories и incrementStoryViews независимо от Призрака")
+                .setChecked(FinegramPrivacyConfig.INSTANCE.getStealthStoryView()));
+        items.add(UItem.asShadow(null));
 
         items.add(UItem.asButton(exceptionsRow, R.drawable.msg_contacts,
                 getString(R.string.FG_Ghost_Exceptions), exceptionsValue()));
@@ -98,6 +104,9 @@ public class GhostPreferencesEntry extends BaseCGPreferencesEntry {
         } else if (item.id == offlineAfterSendRow) {
             FinegramPrivacyConfig.INSTANCE.setGhostOfflineAfterSend(!FinegramPrivacyConfig.INSTANCE.getGhostOfflineAfterSend());
             updateRows(false);
+        } else if (item.id == stealthStoriesStandaloneRow) {
+            FinegramPrivacyConfig.INSTANCE.setStealthStoryView(!FinegramPrivacyConfig.INSTANCE.getStealthStoryView());
+            SettingsHelper.updateCheckState(view, FinegramPrivacyConfig.INSTANCE.getStealthStoryView());
         } else if (item.id == exceptionsRow) {
             PrivacyUsersActivity users = new PrivacyUsersActivity(
                     PrivacyUsersActivity.TYPE_PRIVACY, FGGhostExceptions.snapshot(), false, true);

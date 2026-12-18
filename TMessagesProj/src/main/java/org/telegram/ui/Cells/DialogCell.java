@@ -213,6 +213,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private Paint timerPaint;
     private Paint timerPaint2;
     public boolean isMonoForumTopicDialog;
+    protected boolean isTswanTopicCell;
+    private boolean lastBuiltTswanCardMode;
+    private boolean lastBuiltTswanTopicCardMode;
     public boolean isSavedDialog;
     public boolean isSavedDialogCell;
     public DialogCellTags tags;
@@ -618,9 +621,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private final RectF tswanHighlightRect = new RectF();
     private LinearGradient tswanCardFillShader;
     private LinearGradient tswanCardStrokeShader;
-    private float tswanShaderW, tswanShaderH;
+    private LinearGradient tswanCardSpecularShader;
+    private float tswanShaderW, tswanShaderH, tswanSpecularW;
     private int tswanShaderTopColor, tswanShaderBottomColor;
     private int tswanShaderStrokeTop, tswanShaderStrokeBottom;
+    private int tswanSpecularCenterColor;
 
     private void drawTswanLiquidGlassCard(Canvas canvas, RectF cardRect, float radius, int baseBg, int baseStroke, int accentColor, boolean pinnedCard) {
         final float w = cardRect.width();
@@ -631,6 +636,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         final float pinRatio = pinnedCard
                 ? Math.max(0f, Math.min(1f, com.th3nekit.finegram.tswan.TswanAppearanceConfig.getPinnedIntensity() / 100f))
                 : 0.55f;
+        final boolean neonGlow = com.th3nekit.finegram.tswan.TswanAppearanceConfig.getNeonGlowEnabled();
+        final boolean glassSpecular = com.th3nekit.finegram.tswan.TswanAppearanceConfig.getGlassSpecularEnabled();
         final int fillTop;
         final int fillBottom;
         if (dark) {
@@ -654,20 +661,73 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     new float[]{0f, 0.52f, 1f},
                     Shader.TileMode.CLAMP
             );
+            tswanCardStrokeShader = null;
         }
 
         canvas.save();
         canvas.translate(cardRect.left, cardRect.top);
         tswanHighlightRect.set(0f, 0f, w, h);
 
+        if (neonGlow) {
+            tswanCardBorderPaint.setShader(null);
+            tswanCardBorderPaint.setStrokeWidth(AndroidUtilities.dpf2(pinnedCard ? 3.2f : 2.5f));
+            tswanCardBorderPaint.setColor(ColorUtils.setAlphaComponent(accentColor,
+                    pinnedCard ? (dark ? 54 : 42) : (dark ? 28 : 20)));
+            canvas.drawRoundRect(tswanHighlightRect, radius, radius, tswanCardBorderPaint);
+        }
+
         tswanCardPaint.setShader(tswanCardFillShader);
         canvas.drawRoundRect(tswanHighlightRect, radius, radius, tswanCardPaint);
         tswanCardPaint.setShader(null);
 
-        tswanCardBorderPaint.setShader(null);
-        tswanCardBorderPaint.setStrokeWidth(AndroidUtilities.dpf2(pinnedCard ? (1.10f + pinRatio * 0.50f) : 1.0f));
-        tswanCardBorderPaint.setColor(baseStroke);
+        if (glassSpecular) {
+            final int specCenter = ColorUtils.setAlphaComponent(
+                    ColorUtils.blendARGB(Color.WHITE, accentColor, 0.24f),
+                    dark ? (pinnedCard ? 74 : 52) : 135
+            );
+            if (tswanCardSpecularShader == null || Math.abs(tswanSpecularW - w) > 0.5f || tswanSpecularCenterColor != specCenter) {
+                tswanSpecularW = w;
+                tswanSpecularCenterColor = specCenter;
+                tswanCardSpecularShader = new LinearGradient(
+                        0f, 0f, w, 0f,
+                        new int[]{Color.TRANSPARENT, specCenter, Color.TRANSPARENT},
+                        new float[]{0.06f, 0.34f, 0.94f},
+                        Shader.TileMode.CLAMP
+                );
+                tswanCardHighlightPaint.setStyle(Paint.Style.STROKE);
+            }
+            tswanCardHighlightPaint.setStrokeWidth(AndroidUtilities.dpf2(1.05f));
+            tswanCardHighlightPaint.setShader(tswanCardSpecularShader);
+            final float inset = AndroidUtilities.dpf2(1.1f);
+            tswanHighlightRect.set(inset, inset, w - inset, h - inset);
+            canvas.drawRoundRect(tswanHighlightRect, Math.max(2f, radius - inset), Math.max(2f, radius - inset), tswanCardHighlightPaint);
+            tswanHighlightRect.set(0f, 0f, w, h);
+        }
+
+        tswanCardBorderPaint.setStrokeWidth(AndroidUtilities.dpf2(pinnedCard ? (1.15f + pinRatio * 0.50f) : 1.0f));
+        if (neonGlow) {
+            final int strokeStart = ColorUtils.setAlphaComponent(
+                    ColorUtils.blendARGB(accentColor, Color.WHITE, dark ? 0.14f : 0.0f),
+                    pinnedCard ? 210 : (dark ? 128 : 108)
+            );
+            final int strokeEnd = ColorUtils.setAlphaComponent(baseStroke, pinnedCard ? 168 : 112);
+            if (tswanCardStrokeShader == null || tswanShaderStrokeTop != strokeStart || tswanShaderStrokeBottom != strokeEnd) {
+                tswanShaderStrokeTop = strokeStart;
+                tswanShaderStrokeBottom = strokeEnd;
+                tswanCardStrokeShader = new LinearGradient(
+                        0f, 0f, w, h,
+                        new int[]{strokeStart, baseStroke, strokeEnd},
+                        new float[]{0f, 0.45f, 1f},
+                        Shader.TileMode.CLAMP
+                );
+            }
+            tswanCardBorderPaint.setShader(tswanCardStrokeShader);
+        } else {
+            tswanCardBorderPaint.setShader(null);
+            tswanCardBorderPaint.setColor(baseStroke);
+        }
         canvas.drawRoundRect(tswanHighlightRect, radius, radius, tswanCardBorderPaint);
+        tswanCardBorderPaint.setShader(null);
         canvas.restore();
     }
 
@@ -689,12 +749,24 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private boolean isTswanTopicCardMode() {
         return isTopicRow()
                 && !isMonoForumTopicDialog
-                && com.th3nekit.finegram.tswan.TswanAppearanceConfig.getChatCardsEnabled()
-                && !inPreviewMode;
+                && com.th3nekit.finegram.tswan.TswanAppearanceConfig.getChatCardsEnabled();
     }
 
     private boolean isTswanReadableCardMode() {
         return isTswanCardMode() || isTswanTopicCardMode();
+    }
+
+    public void refreshTswanCardMode() {
+        updateLayout = true;
+        if (getMeasuredWidth() > 0) {
+            try {
+                buildLayout();
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        }
+        requestLayout();
+        invalidate();
     }
 
     private boolean isCompactSideColumn() {
@@ -710,7 +782,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     }
 
     private boolean isTopicRow() {
-        return isTopic || forumTopic != null;
+        return isTopic || forumTopic != null || isTswanTopicCell;
     }
 
     private boolean drawCheck1;
@@ -1115,7 +1187,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
     public int getIdentityNameTop() {
         int top = dp((useForceThreeLines || SharedConfig.useThreeLinesLayout ? 10 : 14)
-                + (isIosChatList() ? 5 : isTswanCardMode() ? 4 : 0));
+                + (isIosChatList() ? 5 : (isTswanCardMode() || isTswanTopicCardMode()) ? 4 : 0));
         if ((!(useForceThreeLines || SharedConfig.useThreeLinesLayout) || isForumCell()) && hasTags()) {
             top -= dp(isForumCell() ? 8 : 9);
         }
@@ -1174,7 +1246,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         float top = dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? threeLines : twoLines);
         if (isIosChatList()) {
             top += dp(5);
-        } else if (isTswanCardMode()) {
+        } else if (isTswanCardMode() || isTswanTopicCardMode()) {
             top += dp(4);
         }
         if ((!(useForceThreeLines || SharedConfig.useThreeLinesLayout) || isForumCell()) && hasTags()) {
@@ -1322,8 +1394,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 MeasureSpec.makeMeasureSpec(dp(24), MeasureSpec.EXACTLY)
             );
         }
+        if (lastBuiltTswanCardMode != isTswanCardMode() || lastBuiltTswanTopicCardMode != isTswanTopicCardMode()) {
+            updateLayout = true;
+        }
         if (isTopic) {
-            setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), dp((useForceThreeLines || SharedConfig.useThreeLinesLayout ? heightThreeLines : heightDefault) + (hasTags() && (!(useForceThreeLines || SharedConfig.useThreeLinesLayout) || isForumCell()) ? (isForumCell() ? addForumHeightForTags : addHeightForTags) : 0)) + (useSeparator && !isTswanReadableCardMode() ? 1 : 0));
+            setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), computeHeight());
             checkTwoLinesForName();
         }
 
@@ -1355,9 +1430,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
     private int getCollapsedHeight() {
         final boolean cardMode = isTswanCardMode();
+        final boolean topicCardMode = isTswanTopicCardMode();
+        final boolean anyCardMode = cardMode || topicCardMode;
         int height = dp((useForceThreeLines || SharedConfig.useThreeLinesLayout ? heightThreeLines : heightDefault)
-                + (isIosChatList() ? 14 : cardMode ? 10 : 0));
-        if (cardMode) {
+                + (isIosChatList() ? 14 : anyCardMode ? 10 : 0));
+        if (anyCardMode) {
             height += dp(6);
         } else if (useSeparator) {
             height += 1;
@@ -1395,7 +1472,10 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             int paddingStart = dp(messagePaddingStart - (useForceThreeLines || SharedConfig.useThreeLinesLayout ? 29 : 27));
             int x, y;
             if (inPreviewMode) {
-                x = dp(8);
+                x = dp(isTswanTopicCardMode() ? 14 : 8);
+                y = (getMeasuredHeight() - checkBox.getMeasuredHeight()) >> 1;
+            } else if (isTswanTopicCardMode()) {
+                x = LocaleController.isRTL ? (right - left) - dp(38) : dp(14);
                 y = (getMeasuredHeight() - checkBox.getMeasuredHeight()) >> 1;
             } else {
                 x = LocaleController.isRTL ? (right - left) - paddingStart : paddingStart;
@@ -1577,9 +1657,27 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         if (isTransitionSupport) {
             return;
         }
+        final boolean cardMode = isTswanCardMode();
+        final boolean topicCardMode = isTswanTopicCardMode();
+        final boolean anyCardMode = cardMode || topicCardMode;
+        lastBuiltTswanCardMode = cardMode;
+        lastBuiltTswanTopicCardMode = topicCardMode;
         if (isTopicRow() && !isMonoForumTopicDialog) {
-            // Keep the topic label close to its icon and leave more width before time and counters.
-            messagePaddingStart = 36;
+            avatarStart = 0;
+            if (showTopicIconInName) {
+                messagePaddingStart = topicCardMode ? 14 : 11;
+            } else {
+                messagePaddingStart = topicCardMode ? 38 : 36;
+            }
+        } else if (cardMode) {
+            avatarStart = 23;
+            messagePaddingStart = isIosChatList() ? 88 : 84;
+        } else if (parentFragment != null && FinegramAppearanceConfig.INSTANCE.getIosChatList()) {
+            avatarStart = 13;
+            messagePaddingStart = 78;
+        } else {
+            avatarStart = 11;
+            messagePaddingStart = 72;
         }
         if (isDialogCell) {
             boolean needUpdate = updateHelper.update();
@@ -1681,6 +1779,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             drawTime = false;
         }
 
+        final int rtlCardLeft = anyCardMode ? dp(7) : 0;
         if (customDialog != null) {
             if (customDialog.type == 2) {
                 drawNameLock = true;
@@ -1691,7 +1790,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         nameLeft = dp(messagePaddingStart + 10) + Theme.dialogs_lockDrawable.getIntrinsicWidth();
                     } else {
                         nameLockLeft = getMeasuredWidth() - dp(messagePaddingStart + 6) - Theme.dialogs_lockDrawable.getIntrinsicWidth();
-                        nameLeft = dp(22);
+                        nameLeft = dp(22) + rtlCardLeft;
                     }
                 } else {
                     nameLockTop = dp(16.5f);
@@ -1700,7 +1799,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         nameLeft = dp(messagePaddingStart + 8) + Theme.dialogs_lockDrawable.getIntrinsicWidth();
                     } else {
                         nameLockLeft = getMeasuredWidth() - dp(messagePaddingStart + 4) - Theme.dialogs_lockDrawable.getIntrinsicWidth();
-                        nameLeft = dp(18);
+                        nameLeft = dp(18) + rtlCardLeft;
                     }
                 }
             } else {
@@ -1709,13 +1808,13 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     if (!LocaleController.isRTL) {
                         nameLeft = dp(messagePaddingStart + 6);
                     } else {
-                        nameLeft = dp(22);
+                        nameLeft = dp(22) + rtlCardLeft;
                     }
                 } else {
                     if (!LocaleController.isRTL) {
                         nameLeft = dp(messagePaddingStart + 4);
                     } else {
-                        nameLeft = dp(18);
+                        nameLeft = dp(18) + rtlCardLeft;
                     }
                 }
             }
@@ -1781,13 +1880,13 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 if (!LocaleController.isRTL) {
                     nameLeft = dp(messagePaddingStart + 6);
                 } else {
-                    nameLeft = dp(22);
+                    nameLeft = dp(22) + rtlCardLeft;
                 }
             } else {
                 if (!LocaleController.isRTL) {
                     nameLeft = dp(messagePaddingStart + 4);
                 } else {
-                    nameLeft = dp(18);
+                    nameLeft = dp(18) + rtlCardLeft;
                 }
             }
 
@@ -1801,7 +1900,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                             nameLeft = dp(messagePaddingStart + 10) + Theme.dialogs_lockDrawable.getIntrinsicWidth();
                         } else {
                             nameLockLeft = getMeasuredWidth() - dp(messagePaddingStart + 6) - Theme.dialogs_lockDrawable.getIntrinsicWidth();
-                            nameLeft = dp(22);
+                            nameLeft = dp(22) + rtlCardLeft;
                         }
                     } else {
                         nameLockTop = dp(16.5f);
@@ -1810,7 +1909,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                             nameLeft = dp(messagePaddingStart + 8) + Theme.dialogs_lockDrawable.getIntrinsicWidth();
                         } else {
                             nameLockLeft = getMeasuredWidth() - dp(messagePaddingStart + 4) - Theme.dialogs_lockDrawable.getIntrinsicWidth();
-                            nameLeft = dp(18);
+                            nameLeft = dp(18) + rtlCardLeft;
                         }
                     }
                 }
@@ -2623,23 +2722,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             }
         }
 
-        final boolean cardMode = isTswanCardMode();
-        if (isTopicRow() && !isMonoForumTopicDialog) {
-            avatarStart = 0;
-            // Topic icon and label form one compact group inside the card.
-            messagePaddingStart = 36;
-        } else if (cardMode) {
-            avatarStart = 23;
-            messagePaddingStart = isIosChatList() ? 88 : 84;
-        } else if (parentFragment != null && FinegramAppearanceConfig.INSTANCE.getIosChatList()) {
-            avatarStart = 13;
-            messagePaddingStart = 78;
-        } else {
-            avatarStart = 11;
-            messagePaddingStart = 72;
-        }
-        final int cardRightPad = cardMode ? dp(7) : 0;
-        final float badgeMarginRight = BADGE_MARGIN + (cardMode ? 7f : 0f);
+        final int cardRightPad = anyCardMode ? dp(7) : 0;
+        final float badgeMarginRight = BADGE_MARGIN + (anyCardMode ? 7f : 0f);
         int timeWidth;
         if (drawTime) {
             final TextPaint tp = getTimeTextPaint();
@@ -2819,7 +2903,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             messageWidth = getMeasuredWidth() - dp(messagePaddingStart + 21) - cardRightPad;
 
             if (LocaleController.isRTL) {
-                buttonLeft = typingLeft = messageLeft = messageNameLeft = dp(16);
+                buttonLeft = typingLeft = messageLeft = messageNameLeft = dp(16) + cardRightPad;
                 avatarLeft = getMeasuredWidth() - dp(56 + avatarStart);
                 thumbLeft = avatarLeft - dp(13 + 18);
             } else {
@@ -2843,7 +2927,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             messageWidth = getMeasuredWidth() - dp(messagePaddingStart + 20 - (LocaleController.isRTL ? 0 : 12)) - cardRightPad;
 
             if (LocaleController.isRTL) {
-                buttonLeft = typingLeft = messageLeft = messageNameLeft = dp(22);
+                buttonLeft = typingLeft = messageLeft = messageNameLeft = dp(22) + cardRightPad;
                 avatarLeft = getMeasuredWidth() - dp(avatarSize + avatarStart);
                 thumbLeft = avatarLeft - dp(11 + (thumbsCount * (thumbSize + 2) - 2));
             } else {
@@ -2997,9 +3081,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 y = isTopic ? dp(33) : dp(36);
             }
             if (!LocaleController.isRTL) {
-                openButtonRect.set(getMeasuredWidth() - buttonWidth - dp(13), y, getMeasuredWidth() - dp(13), y + dp(28));
+                openButtonRect.set(getMeasuredWidth() - buttonWidth - dp(13) - cardRightPad, y, getMeasuredWidth() - dp(13) - cardRightPad, y + dp(28));
             } else {
-                openButtonRect.set(dp(13), y, dp(13) + buttonWidth, y + dp(28));
+                openButtonRect.set(dp(13) + cardRightPad, y, dp(13) + cardRightPad + buttonWidth, y + dp(28));
                 messageLeft += buttonWidth + p;
                 typingLeft += buttonWidth + p;
                 buttonLeft += buttonWidth + p;
@@ -3033,8 +3117,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             if (openBot) {
                 badgesWidth += (int) openButtonRect.width() + dp(4);
             }
-            gramTransferLeft = LocaleController.isRTL ? dp(BADGE_MARGIN) + badgesWidth
-                : getMeasuredWidth() - dp(BADGE_MARGIN + 28) - badgesWidth;
+            gramTransferLeft = LocaleController.isRTL ? dp(badgeMarginRight) + badgesWidth
+                : getMeasuredWidth() - dp(badgeMarginRight + 28) - badgesWidth;
             messageWidth -= dp(32);
             if (LocaleController.isRTL) {
                 messageLeft += dp(32);
@@ -3366,7 +3450,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 statusDrawableLeft = (int) (typingLeft + x2 + dp(3));
             }
         }
-        if (isIosChatList() || isTswanCardMode()) {
+        if (isIosChatList() || anyCardMode) {
             final int offset = dp(isIosChatList() ? 5 : 4);
             nameLockTop += offset;
             timeTop += offset;
@@ -4455,15 +4539,12 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             gtx += translationX;
         }
 
-        if (tswanTopicCardMode) {
-            tswanCardRect.set(dp(8), dp(3.5f) - translateY + collapseOffset,
-                    getMeasuredWidth() - dp(8), getMeasuredHeight() - dp(3.5f) - translateY + collapseOffset);
-            drawTswanLiquidGlassCard(canvas, tswanCardRect, dp(15),
-                    tswanPalette.getChatCardBg(), tswanPalette.getChatCardStroke(), tswanPalette.getAccent(), false);
-        } else if (tswanCardMode) {
+        if (tswanTopicCardMode || tswanCardMode) {
             final boolean pinnedCard = (getIsPinned() || drawPinBackground)
                     && com.th3nekit.finegram.tswan.TswanAppearanceConfig.getPinnedHighlightEnabled();
-            final float cardBottom = Math.max(dp(12), AndroidUtilities.lerp(getMeasuredHeight(), getCollapsedHeight(), rightFragmentOpenedProgress) - dp(3.5f));
+            final float cardBottom = tswanTopicCardMode
+                    ? Math.max(dp(12), getMeasuredHeight() - dp(3.5f))
+                    : Math.max(dp(12), AndroidUtilities.lerp(getMeasuredHeight(), getCollapsedHeight(), rightFragmentOpenedProgress) - dp(3.5f));
             tswanCardRect.set(dp(8), dp(3.5f) - translateY + collapseOffset, getMeasuredWidth() - dp(8), cardBottom - translateY + collapseOffset);
             final float cardRadius = dp(17);
 
@@ -4483,9 +4564,14 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         }
         float cornersRadius = dp(8) * cornerProgress;
         if (isSelected) {
-            rect.set(0, 0, getMeasuredWidth(), AndroidUtilities.lerp(getMeasuredHeight(), getCollapsedHeight(), rightFragmentOpenedProgress));
-            rect.offset(0, -translateY + collapseOffset);
-            canvas.drawRoundRect(rect, cornersRadius, cornersRadius, Theme.dialogs_tabletSeletedPaint);
+            if (tswanReadableCardMode) {
+                rect.set(tswanCardRect);
+                canvas.drawRoundRect(rect, dp(17), dp(17), Theme.dialogs_tabletSeletedPaint);
+            } else {
+                rect.set(0, 0, getMeasuredWidth(), AndroidUtilities.lerp(getMeasuredHeight(), getCollapsedHeight(), rightFragmentOpenedProgress));
+                rect.offset(0, -translateY + collapseOffset);
+                canvas.drawRoundRect(rect, cornersRadius, cornersRadius, Theme.dialogs_tabletSeletedPaint);
+            }
         }
 
         canvas.save();
@@ -4889,7 +4975,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
             if (drawBotVerified && !isIdentityTransitionHidden()) {
                 int y = dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 12.5f : 15.5f);
-                if (isIosChatList() || tswanCardMode) {
+                if (isIosChatList() || tswanReadableCardMode) {
                     y += dp(isIosChatList() ? 5 : 4);
                 }
                 if ((!(useForceThreeLines || SharedConfig.useThreeLinesLayout) || isForumCell()) && hasTags()) {
@@ -4926,7 +5012,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 int muteAnchor = drawPremium || drawScam == DRAW_SCAM_SPAM ? nameMutedIconLeft : nameMuteLeft;
                 float muteX = muteAnchor - dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 0 : 1);
                 float muteY = dp(SharedConfig.useThreeLinesLayout ? 13.5f : 17.5f);
-                if (isIosChatList() || tswanCardMode) {
+                if (isIosChatList() || tswanReadableCardMode) {
                     muteY += dp(isIosChatList() ? 5 : 4);
                 }
                 if ((!(useForceThreeLines || SharedConfig.useThreeLinesLayout) || isForumCell()) && hasTags()) {
@@ -4968,7 +5054,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             }
             if (drawVerified && !isIdentityTransitionHidden()) {
                 float y = dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 13.5f : 16.5f);
-                if (isIosChatList() || tswanCardMode) {
+                if (isIosChatList() || tswanReadableCardMode) {
                     y += dp(isIosChatList() ? 5 : 4);
                 }
                 if ((!(useForceThreeLines || SharedConfig.useThreeLinesLayout) || isForumCell()) && hasTags()) {
@@ -4980,7 +5066,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 Theme.dialogs_verifiedCheckDrawable.draw(canvas);
             } else if (drawPremium && !isIdentityTransitionHidden()) {
                 int y = dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 12.5f : 15.5f);
-                if (isIosChatList() || tswanCardMode) {
+                if (isIosChatList() || tswanReadableCardMode) {
                     y += dp(isIosChatList() ? 5 : 4);
                 }
                 if ((!(useForceThreeLines || SharedConfig.useThreeLinesLayout) || isForumCell()) && hasTags()) {
@@ -5008,7 +5094,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 }
             } else if (drawScam != 0 && !isIdentityTransitionHidden()) {
                 int y = dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 12 : 15);
-                if (isIosChatList() || tswanCardMode) {
+                if (isIosChatList() || tswanReadableCardMode) {
                     y += dp(isIosChatList() ? 5 : 4);
                 }
                 if ((!(useForceThreeLines || SharedConfig.useThreeLinesLayout) || isForumCell()) && hasTags()) {

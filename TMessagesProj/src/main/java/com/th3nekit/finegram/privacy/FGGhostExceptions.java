@@ -99,7 +99,7 @@ public final class FGGhostExceptions {
         final Set<String> raw = new HashSet<>();
         for (Long id : ids) raw.add(String.valueOf(id));
         cached = ids;
-        prefs().edit().putStringSet(KEY, raw).apply();
+        prefs().edit().putStringSet(KEY, raw).commit();
     }
 
     public static void toggle(long dialogId) {

@@ -86,9 +86,65 @@ public final class FGGhost {
         return FinegramPrivacyConfig.INSTANCE.getGhostMode();
     }
 
+    public static boolean shouldHideOnline() {
+        return on() && FinegramPrivacyConfig.INSTANCE.getGhostHideOnline();
+    }
+
+    public static boolean shouldHideTypingFor(long dialogId) {
+        return on() && FinegramPrivacyConfig.INSTANCE.getGhostHideTyping()
+                && (FGGhostExceptions.empty() || !FGGhostExceptions.excluded(dialogId));
+    }
+
+    public static boolean isStealthStoriesActive() {
+        return FinegramPrivacyConfig.INSTANCE.getStealthStoryView()
+                || (on() && FinegramPrivacyConfig.INSTANCE.getGhostHideStoryViews());
+    }
+
+    public static boolean isStealthStoriesFor(long dialogId) {
+        if (FinegramPrivacyConfig.INSTANCE.getStealthStoryView()) {
+            return true;
+        }
+        return on() && FinegramPrivacyConfig.INSTANCE.getGhostHideStoryViews()
+                && (FGGhostExceptions.empty() || !FGGhostExceptions.excluded(dialogId));
+    }
+
+    public static boolean toggleStealthStories(long dialogId) {
+        final boolean currentlyActive = isStealthStoriesFor(dialogId);
+        if (currentlyActive) {
+            FinegramPrivacyConfig.INSTANCE.setStealthStoryView(false);
+            if (on() && FinegramPrivacyConfig.INSTANCE.getGhostHideStoryViews()) {
+                FinegramPrivacyConfig.INSTANCE.setGhostHideStoryViews(false);
+            }
+            return false;
+        } else {
+            FinegramPrivacyConfig.INSTANCE.setStealthStoryView(true);
+            return true;
+        }
+    }
+
     public static int decide(TLObject request) {
         if (attentionReads.remove(request)) return PASS;
-        if (request == null || !on()) return PASS;
+        if (request == null) return PASS;
+
+        if (isStoryView(request)) {
+            if (FinegramPrivacyConfig.INSTANCE.getStealthStoryView()) {
+                return DROP;
+            }
+            if (on() && FinegramPrivacyConfig.INSTANCE.getGhostHideStoryViews()
+                    && (FGGhostExceptions.empty() || !FGGhostExceptions.excluded(peerOf(request)))) {
+                return DROP;
+            }
+        }
+
+        if (!on()) return PASS;
+
+        if (request instanceof TL_account.updateStatus) {
+            if (FinegramPrivacyConfig.INSTANCE.getGhostHideOnline()
+                    && !((TL_account.updateStatus) request).offline) {
+                return DROP;
+            }
+            return PASS;
+        }
 
         if (!FGGhostExceptions.empty() && FGGhostExceptions.excluded(peerOf(request))) {
             return PASS;
@@ -122,8 +178,29 @@ public final class FGGhost {
     }
 
     public static TLObject fakeAnswer(TLObject request) {
-        if (isStoryView(request)) {
+        if (isStoryView(request)
+                || request instanceof TL_account.updateStatus
+                || isTyping(request)
+                || request instanceof TLRPC.TL_channels_readHistory
+                || request instanceof TLRPC.TL_channels_readMessageContents
+                || request instanceof TLRPC.TL_messages_readEncryptedHistory
+                || request instanceof TLRPC.TL_messages_readDiscussion) {
             return new TLRPC.TL_boolTrue();
+        }
+        if (request instanceof TLRPC.TL_messages_readHistory
+                || request instanceof TLRPC.TL_messages_readMessageContents
+                || request instanceof TLRPC.TL_messages_readSavedHistory) {
+            TLRPC.TL_messages_affectedMessages affected = new TLRPC.TL_messages_affectedMessages();
+            affected.pts = -1;
+            affected.pts_count = 0;
+            return affected;
+        }
+        if (request instanceof TLRPC.TL_messages_readMentions
+                || request instanceof TLRPC.TL_messages_readReactions) {
+            TLRPC.TL_messages_affectedHistory affected = new TLRPC.TL_messages_affectedHistory();
+            affected.pts = -1;
+            affected.pts_count = 0;
+            return affected;
         }
         return null;
     }
@@ -147,8 +224,20 @@ public final class FGGhost {
             if (request instanceof TLRPC.TL_messages_readHistory) {
                 return peerId(((TLRPC.TL_messages_readHistory) request).peer);
             }
+            if (request instanceof TLRPC.TL_messages_readSavedHistory) {
+                final TLRPC.TL_messages_readSavedHistory typed = (TLRPC.TL_messages_readSavedHistory) request;
+                return peerId(typed.parent_peer != null ? typed.parent_peer : typed.peer);
+            }
             if (request instanceof TLRPC.TL_messages_setTyping) {
                 return peerId(((TLRPC.TL_messages_setTyping) request).peer);
+            }
+            if (request instanceof TLRPC.TL_messages_readEncryptedHistory) {
+                final TLRPC.TL_messages_readEncryptedHistory typed = (TLRPC.TL_messages_readEncryptedHistory) request;
+                return typed.peer == null ? 0 : org.telegram.messenger.DialogObject.makeEncryptedDialogId(typed.peer.chat_id);
+            }
+            if (request instanceof TLRPC.TL_messages_setEncryptedTyping) {
+                final TLRPC.TL_messages_setEncryptedTyping typed = (TLRPC.TL_messages_setEncryptedTyping) request;
+                return typed.peer == null ? 0 : org.telegram.messenger.DialogObject.makeEncryptedDialogId(typed.peer.chat_id);
             }
             if (request instanceof TLRPC.TL_messages_readMentions) {
                 return peerId(((TLRPC.TL_messages_readMentions) request).peer);
@@ -166,6 +255,12 @@ public final class FGGhost {
             if (request instanceof TLRPC.TL_channels_readMessageContents) {
                 final TLRPC.TL_channels_readMessageContents typed = (TLRPC.TL_channels_readMessageContents) request;
                 return typed.channel == null ? 0 : -typed.channel.channel_id;
+            }
+            if (request instanceof TL_stories.TL_stories_readStories) {
+                return peerId(((TL_stories.TL_stories_readStories) request).peer);
+            }
+            if (request instanceof TL_stories.TL_stories_incrementStoryViews) {
+                return peerId(((TL_stories.TL_stories_incrementStoryViews) request).peer);
             }
         } catch (Throwable ignored) {
         }
@@ -194,7 +289,10 @@ public final class FGGhost {
                 || request instanceof TLRPC.TL_messages_readDiscussion
                 || request instanceof TLRPC.TL_messages_readEncryptedHistory
                 || request instanceof TLRPC.TL_channels_readMessageContents
-                || request instanceof TLRPC.TL_messages_readMessageContents;
+                || request instanceof TLRPC.TL_messages_readMessageContents
+                || request instanceof TLRPC.TL_messages_readSavedHistory
+                || request instanceof TLRPC.TL_messages_readMentions
+                || request instanceof TLRPC.TL_messages_readReactions;
     }
 
     private static boolean isTyping(TLObject request) {

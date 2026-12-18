@@ -2995,7 +2995,16 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             for (int a = 0; a < viewPages.length; a++) {
                 if (viewPages[a] != null && viewPages[a].listView != null) {
                     if (viewPages[a].dialogsAdapter != null) {
-                        viewPages[a].dialogsAdapter.notifyDataSetChanged();
+                        if (!viewPages[a].listView.isComputingLayout()) {
+                            viewPages[a].dialogsAdapter.notifyDataSetChanged();
+                        } else {
+                            final int pageIdx = a;
+                            viewPages[pageIdx].listView.post(() -> {
+                                if (viewPages != null && viewPages[pageIdx] != null && viewPages[pageIdx].dialogsAdapter != null) {
+                                    viewPages[pageIdx].dialogsAdapter.notifyDataSetChanged();
+                                }
+                            });
+                        }
                     }
                     viewPages[a].listView.invalidateViews();
                     viewPages[a].listView.invalidate();
@@ -3005,6 +3014,47 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         checkUi_chatListViewPaddingsBottom();
         updateFloatingButtonOffset();
     };
+
+    public void refreshTswanDialogCells() {
+        if (viewPages == null) {
+            return;
+        }
+        for (int a = 0; a < viewPages.length; a++) {
+            if (viewPages[a] == null) {
+                continue;
+            }
+            refreshTswanCellsInList(viewPages[a].listView);
+            refreshTswanCellsInList(viewPages[a].animationSupportListView);
+        }
+    }
+
+    private void refreshTswanCellsInList(RecyclerListView listView) {
+        if (listView == null) {
+            return;
+        }
+        for (int i = 0; i < listView.getChildCount(); i++) {
+            if (listView.getChildAt(i) instanceof DialogCell) {
+                ((DialogCell) listView.getChildAt(i)).refreshTswanCardMode();
+            }
+        }
+        for (int i = 0; i < listView.getCachedChildCount(); i++) {
+            if (listView.getCachedChildAt(i) instanceof DialogCell) {
+                ((DialogCell) listView.getCachedChildAt(i)).refreshTswanCardMode();
+            }
+        }
+        for (int i = 0; i < listView.getHiddenChildCount(); i++) {
+            if (listView.getHiddenChildAt(i) instanceof DialogCell) {
+                ((DialogCell) listView.getHiddenChildAt(i)).refreshTswanCardMode();
+            }
+        }
+        for (int i = 0; i < listView.getAttachedScrapChildCount(); i++) {
+            if (listView.getAttachedScrapChildAt(i) instanceof DialogCell) {
+                ((DialogCell) listView.getAttachedScrapChildAt(i)).refreshTswanCardMode();
+            }
+        }
+        listView.invalidateViews();
+        listView.invalidate();
+    }
 
     private void updateTswanChatListSurface() {
         final int bgColor = com.th3nekit.finegram.tswan.TswanAppearanceConfig.getChatCardsEnabled()
@@ -3113,6 +3163,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onFragmentDestroy() {
         com.th3nekit.finegram.tswan.TswanAppearanceConfig.removeListener(tswanAppearanceListener);
+        if (connectionTitleSpinner != null) {
+            connectionTitleSpinner.setRunning(false);
+            connectionTitleSpinner = null;
+        }
         cancelStoriesVisibilityAnimations();
         AndroidUtilities.cancelRunOnUIThread(resortAfterTopicsLoaded);
         endListViews();
@@ -5718,7 +5772,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
 
             @Override
+            protected void onTopicsSidebarStateChanged(boolean compact) {
+                refreshTswanDialogCells();
+            }
+
+            @Override
             public void openAnimationStarted(boolean open) {
+                final boolean compactSidebar = open && hasFragment() && getFragment() instanceof TopicsFragment;
+                com.th3nekit.finegram.tswan.TswanAppearanceConfig.setTopicsSidebarCompactMode(compactSidebar);
                 rightFragmentTransitionInProgress = true;
                 rightFragmentTransitionIsOpen = open;
                 contentView.requestLayout();
@@ -5787,6 +5848,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 hideFloatingButton(anotherFragmentOpened);
                 transitionPage.dialogsAdapter.notifyDataSetChanged();
                 transitionPage.animationSupportDialogsAdapter.notifyDataSetChanged();
+                refreshTswanDialogCells();
                 float scrollOffset = !open ? scrollYOffset : -scrollYOffset;
                 transitionPage.listView.setAnimationSupportView(transitionPage.animationSupportListView, scrollOffset, open, false);
                 transitionPage.listView.setClipChildren(false);
@@ -5797,6 +5859,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
             @Override
             public void openAnimationFinished(boolean backward) {
+                final boolean compactSidebar = isOpenned && hasFragment() && getFragment() instanceof TopicsFragment;
+                com.th3nekit.finegram.tswan.TswanAppearanceConfig.setTopicsSidebarCompactMode(compactSidebar);
                 transitionPage.layoutManager.setNeedFixGap(true);
                 transitionPage.dialogsAdapter.setCollapsedView(hasFragment(), transitionPage.listView);
                 transitionPage.dialogsAdapter.setDialogsListFrozen(false);
@@ -5806,6 +5870,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 transitionPage.listView.invalidate();
                 transitionPage.dialogsAdapter.notifyDataSetChanged();
                 transitionPage.animationSupportDialogsAdapter.notifyDataSetChanged();
+                refreshTswanDialogCells();
                 transitionPage.listView.setAnimationSupportView(null, 0, hasFragment(), backward);
                 rightFragmentTransitionInProgress = false;
                 contentView.requestLayout();
@@ -5831,6 +5896,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 boolean opened = progress > 0f;
                 if (anotherFragmentOpened != opened) {
                     anotherFragmentOpened = opened;
+                }
+                if (progress <= 0f && !isOpenned && com.th3nekit.finegram.tswan.TswanAppearanceConfig.getTopicsSidebarCompactMode()) {
+                    com.th3nekit.finegram.tswan.TswanAppearanceConfig.setTopicsSidebarCompactMode(false);
+                    refreshTswanDialogCells();
                 }
                 if (fragmentView != null) {
                     fragmentView.invalidate();
@@ -5864,6 +5933,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 checkUi_topPanelVisible();
                 checkUi_filterTabsVisible();
                 checkUi_searchFieldVisibility();
+                checkUi_searchFieldHint();
                 if (viewPages[0] != null && viewPages[0].listView != null) {
                     viewPages[0].listView.requestLayout();
                 }
@@ -7389,6 +7459,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (rightSlidingDialogContainer != null) {
             rightSlidingDialogContainer.onResume();
         }
+        final boolean sidebarCompact = rightSlidingDialogContainer != null
+                && rightSlidingDialogContainer.isOpenned
+                && rightSlidingDialogContainer.hasFragment()
+                && rightSlidingDialogContainer.getFragment() instanceof TopicsFragment;
+        com.th3nekit.finegram.tswan.TswanAppearanceConfig.setTopicsSidebarCompactMode(sidebarCompact);
+        checkUi_searchFieldHint();
         if (!parentLayout.isInPreviewMode() && blurredView != null && blurredView.getVisibility() == View.VISIBLE) {
             blurredView.setVisibility(View.GONE);
             blurredView.setBackground(null);
@@ -14831,11 +14907,18 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void checkUi_searchFieldHint() {
-        final boolean topics = getRightSlidingProgress() > 0.5f;
+        if (fragmentSearchField == null || fragmentSearchField.editText == null) {
+            return;
+        }
+        final boolean topics = rightSlidingDialogContainer != null
+                && rightSlidingDialogContainer.isOpenned
+                && rightSlidingDialogContainer.hasFragment()
+                && getRightSlidingProgress() > 0.5f;
         final String hint = getString(topics ? R.string.SearchTopics : R.string.SearchChats);
-
-        fragmentSearchField.editText.setContentDescription(hint);
-        fragmentSearchField.editText.setHint(hint);
+        if (!TextUtils.equals(fragmentSearchField.editText.getHint(), hint)) {
+            fragmentSearchField.editText.setContentDescription(hint);
+            fragmentSearchField.editText.setHint(hint);
+        }
     }
 
     private void checkUi_menuItems() {

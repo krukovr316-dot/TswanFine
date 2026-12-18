@@ -9,15 +9,34 @@ public final class FGProfileLook {
     private final double darken, shade, lift;
 
     public FGProfileLook(int center, int edge) {
+        this(center, edge, false);
+    }
+
+    public FGProfileLook(int center, int edge, boolean vividTswan) {
         final double[] c = rgb(center), e = rgb(edge);
-        final double[] t = {c[0] * 0.915, c[1] * 0.915, c[2] * 0.915};
+        final double[] t = vividTswan
+                ? new double[]{c[0], c[1], c[2]}
+                : new double[]{c[0] * 0.915, c[1] * 0.915, c[2] * 0.915};
         final double[] m = new double[3];
-        for (int i = 0; i < 3; i++) m[i] = t[i] + (e[i] - t[i]) * 0.75;
+        final double midMix = vividTswan ? 0.58 : 0.75;
+        for (int i = 0; i < 3; i++) m[i] = t[i] + (e[i] - t[i]) * midMix;
         top = color(t);
         mid = color(m);
         bottom = color(e);
         final double y = luminance(m);
         final double lightness = y <= 0.008856 ? y * 903.3 : Math.pow(y, 1.0 / 3.0) * 116.0 - 16.0;
+        if (vividTswan) {
+            darken = 0.0;
+            shade = 0.0;
+            lift = 0.0;
+            final int cardAlpha = lightness > 54.0 ? 38 : (lightness >= 26.0 ? 28 : 20);
+            card = lightness >= 26.0 ? Color.argb(cardAlpha, 0, 0, 0) : Color.argb(cardAlpha, 255, 255, 255);
+            label = 0xE8FFFFFF;
+            value = 0xFFFFFFFF;
+            separator = 0x29FFFFFF;
+            highlight = 0x1EFFFFFF;
+            return;
+        }
         if (lightness < 26.0) {
             darken = 0.0;
             shade = 0.0;

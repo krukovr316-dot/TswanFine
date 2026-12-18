@@ -3332,48 +3332,44 @@ public class MessagesController extends BaseController implements NotificationCe
             return fromTswanColor(color, 0);
         }
 
-        private static int calmProfileTone(int rawColor, boolean darkMode, boolean isSecondary) {
-            float[] hsv = new float[3];
-            Color.colorToHSV(rawColor | 0xFF000000, hsv);
-            if (hsv[1] < 0.14f) {
-                float maxV = darkMode ? (isSecondary ? 0.12f : 0.17f) : (isSecondary ? 0.17f : 0.23f);
-                hsv[2] = Math.min(hsv[2], maxV);
-            } else {
-                hsv[1] = Math.min(hsv[1], darkMode ? 0.56f : 0.62f);
-                float maxV = darkMode ? (isSecondary ? 0.23f : 0.35f) : (isSecondary ? 0.30f : 0.43f);
-                hsv[2] = Math.min(hsv[2], maxV);
+        private static int applyProfileBrightness(int rawColor, boolean isSecondary, int brightnessPercent) {
+            final int full = rawColor | 0xFF000000;
+            final float t = Math.max(0f, Math.min(1f, brightnessPercent / 100f));
+            if (t >= 0.999f) {
+                return full;
             }
-            int toned = Color.HSVToColor(hsv);
-            return ColorUtils.blendARGB(toned, 0xFF0F1118, darkMode ? (isSecondary ? 0.28f : 0.18f) : (isSecondary ? 0.22f : 0.14f));
+            final int darkFloor = ColorUtils.blendARGB(full, 0xFF080A10, isSecondary ? 0.84f : 0.80f);
+            final float curve = (float) Math.pow(t, 0.78);
+            return ColorUtils.blendARGB(darkFloor, full, curve);
         }
 
         public static PeerColor fromTswanColor(int color, int secondaryColor) {
             if (color == 0) return null;
-            PeerColor peerColor = new PeerColor();
+            final PeerColor peerColor = new PeerColor();
             peerColor.id = -2;
             peerColor.hidden = true;
-            peerColor.patternColor = ColorUtils.blendARGB(Color.WHITE, color, 0.28f);
             peerColor.textColor = Color.WHITE;
-            boolean gradient = secondaryColor != 0;
-            // Calm velvety editorial tones so profile header and lower blocks remain easy on the eyes
-            int richPrimaryLight = calmProfileTone(color, false, false);
-            int richPrimaryDark = calmProfileTone(color, true, false);
-            int richSecondaryLight = calmProfileTone(gradient ? secondaryColor : color, false, true);
-            int richSecondaryDark = calmProfileTone(gradient ? secondaryColor : color, true, true);
 
-            peerColor.colors[0] = richPrimaryLight;
-            peerColor.colors[1] = richSecondaryLight;
-            peerColor.colors[2] = ColorUtils.blendARGB(richPrimaryLight, Color.BLACK, 0.10f);
-            peerColor.colors[3] = ColorUtils.blendARGB(richSecondaryLight, Color.BLACK, 0.12f);
-            peerColor.colors[4] = ColorUtils.blendARGB(color, richPrimaryLight, 0.22f);
-            peerColor.colors[5] = ColorUtils.blendARGB(gradient ? secondaryColor : color, richSecondaryLight, 0.26f);
+            final int brightness = com.th3nekit.finegram.tswan.TswanAppearanceConfig.getProfileBrightness();
+            final boolean gradient = secondaryColor != 0;
+            final int secondaryRaw = gradient ? secondaryColor : ColorUtils.blendARGB(color | 0xFF000000, Color.BLACK, 0.14f);
+            final int primary = applyProfileBrightness(color, false, brightness);
+            final int secondary = applyProfileBrightness(secondaryRaw, true, brightness);
+            int storySecondary = ColorUtils.blendARGB(secondary, Color.WHITE, 0.14f);
+            if (storySecondary == primary) {
+                storySecondary = primary ^ 0x00010101;
+            }
 
-            peerColor.darkColors[0] = richPrimaryDark;
-            peerColor.darkColors[1] = richSecondaryDark;
-            peerColor.darkColors[2] = ColorUtils.blendARGB(richPrimaryDark, Color.BLACK, 0.12f);
-            peerColor.darkColors[3] = ColorUtils.blendARGB(richSecondaryDark, Color.BLACK, 0.14f);
-            peerColor.darkColors[4] = ColorUtils.blendARGB(color, richPrimaryDark, 0.28f);
-            peerColor.darkColors[5] = ColorUtils.blendARGB(gradient ? secondaryColor : color, richSecondaryDark, 0.30f);
+            peerColor.patternColor = ColorUtils.blendARGB(Color.WHITE, primary, 0.24f);
+
+            peerColor.colors[0] = primary;
+            peerColor.colors[1] = secondary;
+            peerColor.colors[2] = secondary;
+            peerColor.colors[3] = primary;
+            peerColor.colors[4] = primary;
+            peerColor.colors[5] = storySecondary;
+
+            System.arraycopy(peerColor.colors, 0, peerColor.darkColors, 0, peerColor.colors.length);
             return peerColor;
         }
 
@@ -8903,7 +8899,8 @@ public class MessagesController extends BaseController implements NotificationCe
         checkReadTasks();
 
         if (getUserConfig().isClientActivated()) {
-            if (!ignoreSetOnline && getConnectionsManager().getPauseTime() == 0 && ApplicationLoader.isScreenOn && !ApplicationLoader.mainInterfacePausedStageQueue) {
+            final boolean ghostHideOnline = com.th3nekit.finegram.privacy.FGGhost.shouldHideOnline();
+            if (!ghostHideOnline && !ignoreSetOnline && getConnectionsManager().getPauseTime() == 0 && ApplicationLoader.isScreenOn && !ApplicationLoader.mainInterfacePausedStageQueue) {
                 if (ApplicationLoader.mainInterfacePausedStageQueueTime != 0 && Math.abs(ApplicationLoader.mainInterfacePausedStageQueueTime - System.currentTimeMillis()) > 1000) {
                     if (statusSettingState != 1 && (lastStatusUpdateTime == 0 || Math.abs(System.currentTimeMillis() - lastStatusUpdateTime) >= 55000 || offlineSent)) {
                         statusSettingState = 1;
@@ -8928,7 +8925,7 @@ public class MessagesController extends BaseController implements NotificationCe
                         });
                     }
                 }
-            } else if (statusSettingState != 2 && !offlineSent && Math.abs(System.currentTimeMillis() - getConnectionsManager().getPauseTime()) >= 2000) {
+            } else if (!ghostHideOnline && statusSettingState != 2 && !offlineSent && Math.abs(System.currentTimeMillis() - getConnectionsManager().getPauseTime()) >= 2000) {
                 statusSettingState = 2;
                 if (statusRequest != 0) {
                     getConnectionsManager().cancelRequest(statusRequest, true);
@@ -9795,6 +9792,9 @@ public class MessagesController extends BaseController implements NotificationCe
 
     public boolean sendTyping(long dialogId, long threadMsgId, int action, String emojicon, int classGuid) {
         if (action < 0 || action >= sendingTypings.length || dialogId == 0) {
+            return false;
+        }
+        if (com.th3nekit.finegram.privacy.FGGhost.shouldHideTypingFor(dialogId)) {
             return false;
         }
         final long selfId = UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId();

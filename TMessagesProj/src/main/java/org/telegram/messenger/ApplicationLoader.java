@@ -305,6 +305,13 @@ public class ApplicationLoader extends Application {
         } catch (Throwable ignored) {
         }
 
+        try {
+            // Ensure Ghost Mode config loads synchronously before any ConnectionsManager socket opens.
+            boolean unusedGhostWarm = com.th3nekit.finegram.core.configs.FinegramPrivacyConfig.INSTANCE.getGhostMode();
+            com.th3nekit.finegram.privacy.FGGhostExceptions.empty();
+        } catch (Throwable ignored) {
+        }
+
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             UserConfig.getInstance(a).loadConfig();
             MessagesController.getInstance(a);
@@ -369,6 +376,14 @@ public class ApplicationLoader extends Application {
 
 
         com.th3nekit.finegram.helpers.ui.FGCustomFont.apply();
+        try {
+            // Load Ghost Mode & Stealth Story config synchronously before native / network init.
+            com.th3nekit.finegram.core.configs.FinegramPrivacyConfig.INSTANCE.getGhostMode();
+            com.th3nekit.finegram.core.configs.FinegramPrivacyConfig.INSTANCE.getGhostHideOnline();
+            com.th3nekit.finegram.core.configs.FinegramPrivacyConfig.INSTANCE.getStealthStoryView();
+            com.th3nekit.finegram.privacy.FGGhostExceptions.empty();
+        } catch (Throwable ignored) {
+        }
 
         final String helloWorld = AndroidUtilities.getHelloWorld();
 
@@ -437,7 +452,12 @@ public class ApplicationLoader extends Application {
         initCG();
 
         com.th3nekit.finegram.tswan.TswanFonts.initOnAppStart();
-        LauncherIconController.tryFixLauncherIconIfNeeded();
+        Utilities.globalQueue.postRunnable(() -> {
+            try {
+                LauncherIconController.tryFixLauncherIconIfNeeded();
+            } catch (Throwable ignored) {
+            }
+        }, 1500);
         ProxyRotationController.init();
 
     }
@@ -923,7 +943,12 @@ public class ApplicationLoader extends Application {
         return false;
     }
     private void initCG() {
-        KaboomWidget.forceUpdateKaboomWidgets(applicationContext);
+        Utilities.globalQueue.postRunnable(() -> {
+            try {
+                KaboomWidget.forceUpdateKaboomWidgets(applicationContext);
+            } catch (Throwable ignored) {
+            }
+        }, 2500);
 
         com.th3nekit.finegram.net.bypass.FGBypassWake.install(applicationContext);
 

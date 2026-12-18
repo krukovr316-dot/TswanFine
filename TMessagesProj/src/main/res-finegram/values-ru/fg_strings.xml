@@ -1284,4 +1284,16 @@
     <string name="FG_Report_No">Нет</string>
     <string name="FG_GhostQuick_On">Режим призрака включён</string>
     <string name="FG_GhostQuick_Off">Режим призрака выключен</string>
+    <string name="TswanAppIcon_RedNeonWaves">Красный неон</string>
+    <string name="TswanAppIcon_LiquidRuby">Жидкое стекло</string>
+    <string name="TswanAppIcon_RubyCrystal">Рубин кристалл</string>
+    <string name="TswanAppIcon_CrimsonVortex">3D-волны</string>
+    <string name="TswanAppIcon_CarbonCrimson">Карбон неон</string>
+    <string name="TswanAppIcon_FieryOrange">Огненный 3D</string>
+    <string name="TswanAppIcon_MagmaPrism">Призма лавы</string>
+    <string name="TswanAppIcon_VioletCrimson">Неон фиолет</string>
+    <string name="TswanAppIcon_Holographic3D">Голография 3D</string>
+    <string name="TswanAppIcon_RoseChrome">Хром малина</string>
+    <string name="TswanAppIcon_ElectricCobalt">Синий 3D</string>
+    <string name="TswanAppIcon_CyberEmerald">Изумруд 3D</string>
 </resources>

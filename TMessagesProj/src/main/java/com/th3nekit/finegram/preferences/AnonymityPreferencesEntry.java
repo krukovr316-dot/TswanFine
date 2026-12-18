@@ -55,6 +55,7 @@ public class AnonymityPreferencesEntry extends BaseCGPreferencesEntry {
     private final int bypassScreenshotsCopyRow = 14;
     private final int hideSponsoredRow = 15;
     private final int openDeletedViewerRow = 16;
+    private final int stealthStoriesStandaloneRow = 17;
 
     @Override
     public void onResume() {
@@ -88,6 +89,11 @@ public class AnonymityPreferencesEntry extends BaseCGPreferencesEntry {
         items.add(UItem.asButton(ghostExceptionsRow, R.drawable.msg_contacts,
                 getString(R.string.FG_Ghost_Exceptions), ghostExceptionsValue()));
         items.add(UItem.asShadow(getString(R.string.FG_Ghost_Desc)));
+
+        items.add(SettingsHelper.asSwitchCG(stealthStoriesStandaloneRow,
+                "Скрыть просмотр историй (без Premium)",
+                "Локальный перехват просмотров без серверного Stealth Mode")
+                .setChecked(FinegramPrivacyConfig.INSTANCE.getStealthStoryView()));
 
         items.add(UItem.asHeader(getString(R.string.FG_PrivacySectionHeader)));
         items.add(SettingsHelper.asSwitchCG(saveDeletedRow, getString(R.string.FG_Saved))
@@ -170,6 +176,9 @@ public class AnonymityPreferencesEntry extends BaseCGPreferencesEntry {
             presentFragment(fragment);
         } else if (item.id == openDeletedViewerRow) {
             presentFragment(new TswanFineSettingsHubActivity(TswanFineSettingsHubActivity.TAB_DELETED));
+        } else if (item.id == stealthStoriesStandaloneRow) {
+            FinegramPrivacyConfig.INSTANCE.setStealthStoryView(!FinegramPrivacyConfig.INSTANCE.getStealthStoryView());
+            SettingsHelper.updateCheckState(view, FinegramPrivacyConfig.INSTANCE.getStealthStoryView());
         } else if (item.id == bypassScreenshotsCopyRow) {
             final boolean next = !(FinegramPrivacyConfig.INSTANCE.getPseudoForward()
                     && FinegramPrivacyConfig.INSTANCE.getAllowScreenshots());

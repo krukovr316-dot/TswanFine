@@ -38,13 +38,13 @@ public class TswanEffectsOverlay extends View {
         int alpha;
     }
 
-    private final Flake[] flakes = new Flake[SNOW_COUNT];
+    private Flake[] flakes;
     private final Paint snowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint wirePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint bulbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Path wirePath = new Path();
-    private final RadialGradient[] bulbGlows = new RadialGradient[GARLAND_COLORS.length];
+    private Path wirePath;
+    private RadialGradient[] bulbGlows;
     private final Random random = new Random(0x5453574E);
 
     private int lastW;
@@ -65,29 +65,52 @@ public class TswanEffectsOverlay extends View {
         wirePaint.setStrokeCap(Paint.Cap.ROUND);
         wirePaint.setStrokeWidth(AndroidUtilities.dpf2(1.25f));
 
-        final float glowR = AndroidUtilities.dpf2(10f);
-        for (int i = 0; i < GARLAND_COLORS.length; i++) {
-            bulbGlows[i] = new RadialGradient(
-                    0f, 0f, glowR,
-                    new int[]{
-                            ColorUtils.setAlphaComponent(GARLAND_COLORS[i], 150),
-                            ColorUtils.setAlphaComponent(GARLAND_COLORS[i], 0)
-                    },
-                    null,
-                    Shader.TileMode.CLAMP
-            );
-        }
-
-        for (int i = 0; i < SNOW_COUNT; i++) {
-            flakes[i] = new Flake();
-        }
         refreshState();
+    }
+
+    private void ensureSnowInitialized() {
+        if (flakes == null) {
+            flakes = new Flake[SNOW_COUNT];
+            for (int i = 0; i < SNOW_COUNT; i++) {
+                flakes[i] = new Flake();
+            }
+            if (lastW > 0 && lastH > 0) {
+                seedFlakes(lastW, lastH);
+            }
+        }
+    }
+
+    private void ensureGarlandInitialized() {
+        if (wirePath == null) {
+            wirePath = new Path();
+        }
+        if (bulbGlows == null) {
+            bulbGlows = new RadialGradient[GARLAND_COLORS.length];
+            final float glowR = AndroidUtilities.dpf2(10f);
+            for (int i = 0; i < GARLAND_COLORS.length; i++) {
+                bulbGlows[i] = new RadialGradient(
+                        0f, 0f, glowR,
+                        new int[]{
+                                ColorUtils.setAlphaComponent(GARLAND_COLORS[i], 150),
+                                ColorUtils.setAlphaComponent(GARLAND_COLORS[i], 0)
+                        },
+                        null,
+                        Shader.TileMode.CLAMP
+                );
+            }
+        }
     }
 
     public void refreshState() {
         snowEnabled = TswanAppearanceConfig.getFallingSnowEnabled();
         garlandEnabled = TswanAppearanceConfig.getGarlandEnabled();
         final boolean enabled = snowEnabled || garlandEnabled;
+        if (snowEnabled) {
+            ensureSnowInitialized();
+        }
+        if (garlandEnabled) {
+            ensureGarlandInitialized();
+        }
         setVisibility(enabled ? VISIBLE : GONE);
         lastFrameMs = 0L;
         if (enabled && isAttachedToWindow() && getWindowVisibility() == VISIBLE) {
@@ -117,6 +140,9 @@ public class TswanEffectsOverlay extends View {
     }
 
     private void seedFlakes(int w, int h) {
+        if (flakes == null) {
+            return;
+        }
         for (int i = 0; i < SNOW_COUNT; i++) {
             Flake f = flakes[i];
             f.x = random.nextFloat() * w;
@@ -164,6 +190,7 @@ public class TswanEffectsOverlay extends View {
         lastFrameMs = now;
 
         if (garland) {
+            ensureGarlandInitialized();
             final float top = Math.max(AndroidUtilities.dp(6), AndroidUtilities.statusBarHeight + AndroidUtilities.dp(2));
             drawGarlandStrip(canvas, AndroidUtilities.dp(8), w - AndroidUtilities.dp(8), top, now,
                     wirePaint, glowPaint, bulbPaint, wirePath, bulbGlows, AndroidUtilities.dpf2(7f));

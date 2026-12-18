@@ -1834,6 +1834,9 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                             });
                         }
 
+                        if (!isSelf && !isBotsPreview() && !currentStory.isLive) {
+                            createTswanStealthViewItem(popupLayout);
+                        }
                         if (!MessagesController.getInstance(currentAccount).premiumFeaturesBlocked() && !currentStory.isLive && !isChannel) {
                             createStealthModeItem(popupLayout);
                         }
@@ -2103,6 +2106,9 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                             }
                         }
 
+                        if (!isSelf && !isBotsPreview() && !currentStory.isLive) {
+                            createTswanStealthViewItem(popupLayout);
+                        }
                         if (!MessagesController.getInstance(currentAccount).premiumFeaturesBlocked() && !isChannel) {
                             createStealthModeItem(popupLayout);
                         }
@@ -2424,6 +2430,29 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
             }
         });
         storyCaptionView.textSelectionHelper.setParentView(this);
+    }
+
+    private void createTswanStealthViewItem(ActionBarPopupWindow.ActionBarPopupWindowLayout popupLayout) {
+        if (isSelf || isBotsPreview() || currentStory == null || currentStory.isLive) return;
+        final boolean active = com.th3nekit.finegram.privacy.FGGhost.isStealthStoriesFor(dialogId);
+        ActionBarMenuSubItem stealthItem = ActionBarMenuItem.addItem(
+                popupLayout,
+                R.drawable.msg_stories_stealth2,
+                active ? "Скрытый просмотр: ВКЛ" : "Скрытый просмотр: ВЫКЛ",
+                false,
+                resourcesProvider
+        );
+        stealthItem.setSubtext(active ? "Активен без Premium" : "Не попадать в просмотры");
+        stealthItem.setOnClickListener(v -> {
+            final boolean nowOn = com.th3nekit.finegram.privacy.FGGhost.toggleStealthStories(dialogId);
+            BulletinFactory.of(storyContainer, resourcesProvider).createSimpleBulletin(
+                    R.raw.chats_infotip,
+                    nowOn ? "Скрытый просмотр историй включён (без Premium)" : "Скрытый просмотр историй отключён"
+            ).show();
+            if (popupMenu != null) {
+                popupMenu.dismiss();
+            }
+        });
     }
 
     private void createStealthModeItem(ActionBarPopupWindow.ActionBarPopupWindowLayout popupLayout) {
