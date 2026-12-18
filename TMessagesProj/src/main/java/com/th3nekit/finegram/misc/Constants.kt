@@ -11,17 +11,17 @@ package com.th3nekit.finegram.misc
 object Constants {
 
     @JvmField
-    var FG_AUTHOR = ""
+    var FG_AUTHOR = "@TswanFine"
 
     @JvmField
-    var FG_CHANNEL_USERNAME = "th3nek1t_projects"
+    var FG_CHANNEL_USERNAME = "TswanFine"
     @JvmField
-    var FG_CHANNEL_URL = "https://t.me/th3nek1t_projects"
+    var FG_CHANNEL_URL = "https://t.me/TswanFine"
 
     @JvmField
-    var FG_APKS_CHANNEL_USERNAME = "th3nek1t_projects"
+    var FG_APKS_CHANNEL_USERNAME = "TswanFine"
     @JvmField
-    var FG_APKS_CHANNEL_URL = "https://t.me/th3nek1t_projects"
+    var FG_APKS_CHANNEL_URL = "https://t.me/TswanFine"
 
     @JvmField
     var FG_BETA_APKS_CHANNEL_USERNAME = ""

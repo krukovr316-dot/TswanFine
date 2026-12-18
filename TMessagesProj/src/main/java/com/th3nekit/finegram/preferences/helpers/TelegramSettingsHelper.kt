@@ -253,15 +253,18 @@ class TelegramSettingsHelper(
         }
 
         if (follow) {
-            fragment.messagesController.addUserToChat(
-                Constants.FG_Channel,
-                fragment.userConfig.currentUser,
-                0,
-                null,
-                null,
-                null
-            )
-            Browser.openUrl(fragment.context, "https://t.me/" + Constants.FG_CHANNEL_USERNAME)
+            val joinId = cachedChannel?.id ?: Constants.FG_Channel
+            if (joinId != 0L) {
+                fragment.messagesController.addUserToChat(
+                    joinId,
+                    fragment.userConfig.currentUser,
+                    0,
+                    null,
+                    null,
+                    null
+                )
+            }
+            fragment.messagesController.openByUserName(Constants.FG_CHANNEL_USERNAME, fragment, 1)
         }
     }
 

@@ -119,7 +119,7 @@ public class AboutPreferencesEntry extends BaseCGPreferencesEntry {
             items.add(UItem.asHeader(getString(R.string.FGP_Links)));
         }
         if (!Constants.FG_CHANNEL_USERNAME.isEmpty()) {
-            items.add(UItem.asButton(channelRow, R.drawable.msg_channel_solar, getString(R.string.FGP_ToChannel)));
+            items.add(UItem.asButton(channelRow, R.drawable.msg_channel_solar, getString(R.string.FGP_ToChannel), "@" + Constants.FG_CHANNEL_USERNAME));
         }
         if (!Constants.FG_BETA_APKS_CHANNEL_USERNAME.isEmpty()) {
             items.add(UItem.asButton(betaChannelRow, R.drawable.msg_channel_solar, getString(R.string.FGP_ToBetaChannel)));

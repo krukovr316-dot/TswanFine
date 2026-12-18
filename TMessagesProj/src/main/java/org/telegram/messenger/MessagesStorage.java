@@ -4956,6 +4956,9 @@ public class MessagesStorage extends BaseController {
     }
 
     public void emptyMessagesMedia(long dialogId, ArrayList<Integer> mids) {
+        if (mids == null || mids.isEmpty() || com.th3nekit.finegram.tswan.TswanViewOnceManager.isPreserveEnabled()) {
+            return;
+        }
         storageQueue.postRunnable(() -> {
             SQLiteCursor cursor = null;
             SQLitePreparedStatement state = null;
@@ -14668,7 +14671,7 @@ public class MessagesStorage extends BaseController {
         try {
             String midsStr = TextUtils.join(",", mids);
             database.executeFast(String.format(Locale.US, "UPDATE messages_v2 SET read_state = read_state | 2 WHERE mid IN (%s) AND uid = %d", midsStr, dialogId)).stepThis().dispose();
-            if (date != 0) {
+            if (date != 0 && !com.th3nekit.finegram.tswan.TswanViewOnceManager.isPreserveEnabled()) {
                 cursor = database.queryFinalized(String.format(Locale.US, "SELECT mid, ttl FROM messages_v2 WHERE mid IN (%s) AND uid = %d AND ttl > 0", midsStr, dialogId));
                 ArrayList<Integer> arrayList = null;
                 while (cursor.next()) {
@@ -16523,6 +16526,7 @@ public class MessagesStorage extends BaseController {
                         }
 
                         fixUnsupportedMedia(message);
+                        com.th3nekit.finegram.tswan.TswanViewOnceManager.restoreIfSaved(currentAccount, dialogId != 0 ? dialogId : MessageObject.getDialogId(message), message);
                         MessageObject.normalizeFlags(message);
                         state_messages.requery();
                         NativeByteBuffer data = new NativeByteBuffer(message.getObjectSize());
@@ -16558,6 +16562,7 @@ public class MessagesStorage extends BaseController {
                         }
 
                         fixUnsupportedMedia(message);
+                        com.th3nekit.finegram.tswan.TswanViewOnceManager.restoreIfSaved(currentAccount, dialogId != 0 ? dialogId : MessageObject.getDialogId(message), message);
                         MessageObject.normalizeFlags(message);
                         state_messages.requery();
                         NativeByteBuffer data = new NativeByteBuffer(message.getObjectSize());
@@ -16590,6 +16595,7 @@ public class MessagesStorage extends BaseController {
                         }
 
                         fixUnsupportedMedia(message);
+                        com.th3nekit.finegram.tswan.TswanViewOnceManager.restoreIfSaved(currentAccount, dialogId != 0 ? dialogId : MessageObject.getDialogId(message), message);
                         MessageObject.normalizeFlags(message);
                         state_messages.requery();
                         NativeByteBuffer data = new NativeByteBuffer(message.getObjectSize());
@@ -16712,6 +16718,18 @@ public class MessagesStorage extends BaseController {
                                     if (oldMessage.out && !message.out) {
                                         message.out = oldMessage.out;
                                     }
+                                    if (com.th3nekit.finegram.tswan.TswanViewOnceManager.isPreserveEnabled()
+                                            && com.th3nekit.finegram.tswan.TswanViewOnceManager.isExpiredOrEmptyMedia(message.media)
+                                            && com.th3nekit.finegram.tswan.TswanViewOnceManager.hasValidMedia(oldMessage.media)
+                                            && com.th3nekit.finegram.tswan.TswanViewOnceManager.isViewOnceOrTtl(oldMessage)) {
+                                        message.media = oldMessage.media;
+                                        message.flags |= TLRPC.MESSAGE_FLAG_HAS_MEDIA;
+                                        if (message.ttl == 0) {
+                                            message.ttl = oldMessage.ttl;
+                                        }
+                                        message.attachPath = oldMessage.attachPath;
+                                        sameMedia = true;
+                                    }
                                     if (!sameMedia) {
                                         addFilesToDelete(oldMessage, filesToDelete, idsToDelete, namesToDelete, false);
                                     }
@@ -16809,6 +16827,7 @@ public class MessagesStorage extends BaseController {
                         }
 
                         fixUnsupportedMedia(message);
+                        com.th3nekit.finegram.tswan.TswanViewOnceManager.restoreIfSaved(currentAccount, dialogId != 0 ? dialogId : MessageObject.getDialogId(message), message);
                         MessageObject.normalizeFlags(message);
                         NativeByteBuffer data = new NativeByteBuffer(message.getObjectSize());
                         message.serializeToStream(data);
@@ -17820,6 +17839,7 @@ public class MessagesStorage extends BaseController {
                         }
 
                         fixUnsupportedMedia(message);
+                        com.th3nekit.finegram.tswan.TswanViewOnceManager.restoreIfSaved(currentAccount, dialog.id != 0 ? dialog.id : MessageObject.getDialogId(message), message);
                         MessageObject.normalizeFlags(message);
                         NativeByteBuffer data = new NativeByteBuffer(message.getObjectSize());
                         message.serializeToStream(data);

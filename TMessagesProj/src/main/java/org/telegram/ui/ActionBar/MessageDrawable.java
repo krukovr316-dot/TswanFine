@@ -49,6 +49,11 @@ public class MessageDrawable extends Drawable {
     public boolean isSelected;
     private Path path;
     private Paint borderPaint;
+    private Paint glassSheenPaint;
+    private LinearGradient glassSheenShader;
+    private int lastGlassSheenHeight = -1;
+    private boolean lastGlassIsOut;
+    private boolean lastGlassDark;
 
     public Path getPath() {
         return path;
@@ -596,7 +601,11 @@ public class MessageDrawable extends Drawable {
         Rect bounds = getBounds();
         final int borderColor = (paintToUse == null && isOut && overrideColor == null)
                 ? com.th3nekit.finegram.tswan.TswanAppearanceConfig.getOutBubbleBorderColor() : 0;
-        if (paintToUse == null && borderColor == 0 && paint.getStyle() == Paint.Style.FILL && gradientShader == null && overrideRoundRadius == 0 && overrideRounding <= 0) {
+        final boolean drawGlass = paintToUse == null && overrideColor == null
+                && currentType != TYPE_PREVIEW
+                && bounds.width() > dp(16) && bounds.height() > dp(12)
+                && com.th3nekit.finegram.tswan.TswanAppearanceConfig.getChatGlassBubblesEnabled();
+        if (paintToUse == null && borderColor == 0 && !drawGlass && paint.getStyle() == Paint.Style.FILL && gradientShader == null && overrideRoundRadius == 0 && overrideRounding <= 0) {
             Drawable background = getBackgroundDrawable();
             if (background != null) {
                 background.setBounds(bounds);
@@ -670,6 +679,58 @@ public class MessageDrawable extends Drawable {
             borderPaint.setStrokeWidth(AndroidUtilities.dpf2(com.th3nekit.finegram.tswan.TswanAppearanceConfig.getOutBubbleBorderWidthDp()));
             final int c = isSelected ? ColorUtils.blendARGB(borderColor, Color.WHITE, 0.24f) : borderColor;
             borderPaint.setColor(ColorUtils.setAlphaComponent(c, (int) (Color.alpha(c) * (alpha / 255f))));
+            canvas.drawPath(path, borderPaint);
+        }
+        if (drawGlass && path != null) {
+            drawGlassBubbleOverlay(canvas, bounds, borderColor == 0);
+        }
+    }
+
+    private void drawGlassBubbleOverlay(Canvas canvas, Rect bounds, boolean drawHairlineRim) {
+        final boolean dark = Theme.isCurrentThemeDark();
+        final int bh = Math.max(1, bounds.height());
+        if (glassSheenPaint == null) {
+            glassSheenPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+        }
+        if (glassSheenShader == null || lastGlassSheenHeight != bh || lastGlassIsOut != isOut || lastGlassDark != dark) {
+            lastGlassSheenHeight = bh;
+            lastGlassIsOut = isOut;
+            lastGlassDark = dark;
+            if (isOut) {
+                glassSheenShader = new LinearGradient(0, 0, 0, bh * 0.52f,
+                        new int[]{0x22FFFFFF, 0x08FFFFFF, 0x00FFFFFF},
+                        new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP);
+            } else if (dark) {
+                glassSheenShader = new LinearGradient(0, 0, 0, bh * 0.60f,
+                        new int[]{0x14FFFFFF, 0x05FFFFFF, 0x00FFFFFF},
+                        new float[]{0f, 0.50f, 1f}, Shader.TileMode.CLAMP);
+            } else {
+                glassSheenShader = new LinearGradient(0, 0, 0, bh * 0.50f,
+                        new int[]{0x18FFFFFF, 0x06FFFFFF, 0x00FFFFFF},
+                        new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP);
+            }
+        }
+        matrix.reset();
+        matrix.setTranslate(bounds.left, bounds.top);
+        glassSheenShader.setLocalMatrix(matrix);
+        glassSheenPaint.setStyle(Paint.Style.FILL);
+        glassSheenPaint.setShader(glassSheenShader);
+        glassSheenPaint.setAlpha(alpha);
+        canvas.drawPath(path, glassSheenPaint);
+        glassSheenPaint.setShader(null);
+
+        if (drawHairlineRim) {
+            if (borderPaint == null) {
+                borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                borderPaint.setStyle(Paint.Style.STROKE);
+                borderPaint.setStrokeJoin(Paint.Join.ROUND);
+                borderPaint.setStrokeCap(Paint.Cap.ROUND);
+            }
+            borderPaint.setStrokeWidth(AndroidUtilities.dpf2(0.85f));
+            final int rimColor = isOut
+                    ? (dark ? 0x2CFFFFFF : 0x38FFFFFF)
+                    : (dark ? 0x1EFFFFFF : 0x16000000);
+            borderPaint.setColor(ColorUtils.setAlphaComponent(rimColor, (int) (Color.alpha(rimColor) * (alpha / 255f))));
             canvas.drawPath(path, borderPaint);
         }
     }

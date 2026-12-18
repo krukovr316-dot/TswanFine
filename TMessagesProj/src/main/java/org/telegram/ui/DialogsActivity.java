@@ -536,6 +536,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private boolean storyHintShown;
     public FragmentFloatingButton floatingButton3;
     private FragmentFloatingButton floatingButtonStories;
+    private View tswanCornerTreeView;
+    private boolean tswanCornerTreePaused = false;
     private ButtonWithCounterView addChatsToCommunityButton;
     private ChatActivityFadeView communityBottomFadeView;
     private ChatAvatarContainer avatarContainer;
@@ -5036,6 +5038,41 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         floatingButton3 = new FragmentFloatingButton(context, resourceProvider);
         contentView.addView(floatingButton3, FragmentFloatingButton.createDefaultLayoutParams());
+        if (!isArchive() && initialDialogsType == DIALOGS_TYPE_DEFAULT) {
+            tswanCornerTreeView = new View(context) {
+                private final android.graphics.Paint tFill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                private final android.graphics.Paint tOutline = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                private final android.graphics.Paint tLight = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                private final android.graphics.Path tPath = new android.graphics.Path();
+
+                @Override
+                protected void onDraw(android.graphics.Canvas canvas) {
+                    if (!com.th3nekit.finegram.tswan.TswanAppearanceConfig.getChristmasTreeEnabled()) {
+                        return;
+                    }
+                    com.th3nekit.finegram.tswan.TswanEffectsOverlay.drawNeonChristmasTree(
+                            canvas,
+                            getWidth() * 0.5f,
+                            getHeight() - AndroidUtilities.dp(4),
+                            getHeight() - AndroidUtilities.dp(8),
+                            android.os.SystemClock.uptimeMillis(),
+                            tFill, tOutline, tLight, tPath);
+                    if (!tswanCornerTreePaused && isAttachedToWindow() && getWindowVisibility() == VISIBLE
+                            && SharedConfig.animationsEnabled() && !LiteMode.isPowerSaverApplied()) {
+                        postInvalidateOnAnimation();
+                    }
+                }
+            };
+            tswanCornerTreeView.setClickable(false);
+            tswanCornerTreeView.setFocusable(false);
+            tswanCornerTreeView.setFocusableInTouchMode(false);
+            tswanCornerTreeView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            tswanCornerTreeView.setAlpha(0.85f);
+            tswanCornerTreeView.setVisibility(com.th3nekit.finegram.tswan.TswanAppearanceConfig.getChristmasTreeEnabled() ? View.VISIBLE : View.GONE);
+            contentView.addView(tswanCornerTreeView, LayoutHelper.createFrame(44, 54,
+                    (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.BOTTOM,
+                    12, 0, 12, 74));
+        }
         floatingButton3.setOnClickListener(v -> {
             if (parentLayout != null && parentLayout.isInPreviewMode()) {
                 finishPreviewFragment();
@@ -7438,6 +7475,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        tswanCornerTreePaused = false;
+        if (tswanCornerTreeView != null) {
+            boolean showTree = com.th3nekit.finegram.tswan.TswanAppearanceConfig.getChristmasTreeEnabled();
+            tswanCornerTreeView.setVisibility(showTree ? View.VISIBLE : View.GONE);
+            if (showTree) {
+                tswanCornerTreeView.postInvalidateOnAnimation();
+            }
+        }
         if (folderCoverView != null) {
             setFolderCover(filterTabsView == null ? 0 : filterTabsView.getCurrentTabId(), false);
         }
@@ -7690,6 +7735,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onPause() {
         super.onPause();
+        tswanCornerTreePaused = true;
         endListViews();
         if (storiesBulletin != null) {
             storiesBulletin.hide();

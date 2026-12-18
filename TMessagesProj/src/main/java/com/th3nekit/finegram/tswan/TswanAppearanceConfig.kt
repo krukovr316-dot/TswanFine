@@ -38,6 +38,14 @@ object TswanAppearanceConfig {
     @JvmStatic var neonGlowEnabled by prefs.boolean("TSWAN_NeonGlowEnabled", true)
     @JvmStatic var glassSpecularEnabled by prefs.boolean("TSWAN_GlassSpecularEnabled", true)
     @JvmStatic var chatWallpaperPresetId by prefs.string("TSWAN_ChatWallpaperPresetId", "")
+    @JvmStatic var viewOnceAllowForwardAndCapture by prefs.boolean("TSWAN_ViewOnceForwardCapture", true)
+    @JvmStatic var chatGlassBubblesEnabled by prefs.boolean("TSWAN_ChatGlassBubbles", true)
+    @JvmStatic var christmasTreeEnabled by prefs.boolean("TSWAN_ChristmasTree", false)
+    @JvmStatic var auroraEffectEnabled by prefs.boolean("TSWAN_AuroraEffect", false)
+    @JvmStatic var neonSparksEnabled by prefs.boolean("TSWAN_NeonSparks", false)
+    @JvmStatic var frostCrystalsEnabled by prefs.boolean("TSWAN_FrostCrystals", false)
+    @JvmStatic var festiveParticlesStyle by prefs.int("TSWAN_FestiveParticlesStyle", 0)
+    @JvmStatic var effectsIntensity by prefs.int("TSWAN_EffectsIntensity", 70)
 
     data class AccentOption(
         val id: String,
@@ -647,7 +655,8 @@ object TswanAppearanceConfig {
     }
 
     @JvmStatic
-    fun isAnyGlobalEffectEnabled(): Boolean = fallingSnowEnabled || garlandEnabled
+    fun isAnyGlobalEffectEnabled(): Boolean =
+        fallingSnowEnabled || garlandEnabled || auroraEffectEnabled || neonSparksEnabled || frostCrystalsEnabled || festiveParticlesStyle != 0
 
     @JvmStatic
     @JvmOverloads

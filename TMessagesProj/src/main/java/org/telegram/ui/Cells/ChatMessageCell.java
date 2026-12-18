@@ -24653,7 +24653,8 @@ if (documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC) {
         }
     }
     private boolean shouldMakeMessageTransparent() {
-        if (FinegramMessagesConfig.INSTANCE.getMsgFilterTransparentMsg() && getMessageObject().shouldBlockMessage()) {
+        final MessageObject msg = getMessageObject();
+        if (FinegramMessagesConfig.INSTANCE.getMsgFilterTransparentMsg() && msg != null && msg.shouldBlockMessage()) {
             return true;
         }
 

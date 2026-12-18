@@ -2780,9 +2780,9 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                         cell.setColors(Theme.key_windowBackgroundWhiteBlueText4, Theme.key_windowBackgroundWhiteBlackText);
                         cell.setTextAndIcon("Обои TswanFine", R.drawable.msg_background, false);
                         cell.setSubtitle(TswanWallpaperPresets.getPresetsCount() + " тем: "
-                                + TswanWallpaperPresets.getTelegramDoodlePresetsCount() + " узоров TG, "
-                                + TswanWallpaperPresets.getPatternPresetsCount() + " арт и "
-                                + TswanWallpaperPresets.getGradientPresetsCount() + " градиентов");
+                                + TswanWallpaperPresets.getGlassPresetsCount() + " Liquid Glass, "
+                                + TswanWallpaperPresets.getArtPresetsCount() + " Арт и "
+                                + TswanWallpaperPresets.getMinimalPresetsCount() + " Минимализм");
                         cell.heightDp = 60;
                         cell.offsetFromImage = 64;
                     } else if (position == editThemeRow) {

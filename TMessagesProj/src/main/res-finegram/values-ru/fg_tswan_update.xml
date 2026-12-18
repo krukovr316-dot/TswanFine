@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="TswanViewOnceSaveTitle">Сохранять одноразовые медиа (кружки, фото, видео, голосовые)</string>
+    <string name="TswanViewOnceSaveDesc">Автоматически сохранять исчезающие кружки, фото, видео и голосовые в защищённую папку и блокировать сгорание</string>
+    <string name="TswanViewOnceForwardTitle">Разрешить пересылку, сохранение и скриншоты</string>
+    <string name="TswanViewOnceForwardDesc">Включает пересылку копией, сохранение в галерею/загрузки и снимает запрет скриншотов на одноразовых медиа</string>
+    <string name="TswanForwardAsCopy">Переслать копией</string>
+    <string name="TswanForwardCopySent">Копия отправлена</string>
+    <string name="TswanGlassBubblesTitle">Пузыри сообщений Liquid Glass</string>
+    <string name="TswanGlassBubblesDesc">Выразительный блик и объём на исходящих сообщениях и полупрозрачное тёмное стекло на входящих</string>
+    <string name="TswanEffectsSectionTitle">Эффекты и атмосфера</string>
+    <string name="TswanEffectTreeTitle">Новогодняя ёлка</string>
+    <string name="TswanEffectTreeDesc">Анимированная неоновая ёлочка с огоньками в шапке шторки и в углу списка чатов</string>
+    <string name="TswanEffectAuroraTitle">Северное сияние</string>
+    <string name="TswanEffectAuroraDesc">Плавные полупрозрачные переливы цвета по верхней части экрана</string>
+    <string name="TswanEffectSparksTitle">Неоновые искры и звёздная пыль</string>
+    <string name="TswanEffectSparksDesc">Мягкие парящие светящиеся частицы в тон акцентного цвета темы</string>
+    <string name="TswanEffectFrostTitle">Морозные узоры (Иней)</string>
+    <string name="TswanEffectFrostDesc">Полупрозрачная ледяная кромка и кристаллы по углам экрана</string>
+    <string name="TswanEffectParticlesTitle">Погодный и праздничный эффект</string>
+    <string name="TswanEffectParticlesOff">Выкл</string>
+    <string name="TswanEffectParticlesStars">Падающие звёзды</string>
+    <string name="TswanEffectParticlesPetals">Лепестки</string>
+    <string name="TswanEffectParticlesConfetti">Конфетти</string>
+    <string name="TswanEffectIntensityTitle">Интенсивность эффектов</string>
+    <string name="TswanWallpapersSectionTitle">Обои TswanFine</string>
+    <string name="TswanWallpaperCatGlass">Liquid Glass и Mesh</string>
+    <string name="TswanWallpaperCatArt">Атмосферные и Арт</string>
+    <string name="TswanWallpaperCatMinimal">Премиальный минимализм</string>
+    <string name="TswanWallpaperReset">Сбросить на стандартные</string>
+</resources>

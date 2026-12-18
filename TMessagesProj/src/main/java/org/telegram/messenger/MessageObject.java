@@ -2089,6 +2089,7 @@ public class MessageObject {
         this.searchType = searchType;
 
         currentAccount = accountNum;
+        com.th3nekit.finegram.tswan.TswanViewOnceManager.restoreIfSaved(accountNum, message);
         messageOwner = message;
         replyMessageObject = replyToMessage;
         eventId = eid;
@@ -6945,9 +6946,14 @@ public class MessageObject {
                 }
             } else if (hasExtendedMediaPreview()) {
                 type = TYPE_EXTENDED_MEDIA_PREVIEW;
-            } else if (getMedia(messageOwner).ttl_seconds != 0 && (getMedia(messageOwner).photo instanceof TLRPC.TL_photoEmpty || getDocument() instanceof TLRPC.TL_documentEmpty || getMedia(messageOwner) instanceof TLRPC.TL_messageMediaDocument && getDocument() == null || forceExpired)) {
-                contentType = 1;
-                type = TYPE_DATE;
+            } else if (getMedia(messageOwner).ttl_seconds != 0 && (getMedia(messageOwner).photo instanceof TLRPC.TL_photoEmpty || getDocument() instanceof TLRPC.TL_documentEmpty || getMedia(messageOwner) instanceof TLRPC.TL_messageMediaDocument && getDocument() == null || (forceExpired && !com.th3nekit.finegram.tswan.TswanViewOnceManager.isPreserveEnabled()))) {
+                if (!com.th3nekit.finegram.tswan.TswanViewOnceManager.restoreIfSaved(currentAccount, messageOwner)) {
+                    contentType = 1;
+                    type = TYPE_DATE;
+                } else {
+                    forceExpired = false;
+                    setType();
+                }
             } else if (getMedia(messageOwner) instanceof TLRPC.TL_messageMediaGiveaway) {
                 type = TYPE_GIVEAWAY;
             } else if (getMedia(messageOwner) instanceof TLRPC.TL_messageMediaGiveawayResults) {
@@ -12092,16 +12098,20 @@ public class MessageObject {
     }
 
     public boolean canForwardMessage() {
-        if (messageOwner == null || isQuickReply() || messageOwner instanceof TLRPC.TL_message_secret ||
+        final boolean allowViewOnceCopy = com.th3nekit.finegram.tswan.TswanViewOnceManager.canCaptureOrForward(this);
+        if (messageOwner == null || isQuickReply() || (!allowViewOnceCopy && messageOwner instanceof TLRPC.TL_message_secret) ||
                 messageOwner instanceof TLRPC.TL_messageService ||
                 messageOwner.action != null && !(messageOwner.action instanceof TLRPC.TL_messageActionEmpty) ||
-                needDrawBluredPreview() || isSecretMedia() || isVoiceOnce() || isRoundOnce() ||
+                (!allowViewOnceCopy && (needDrawBluredPreview() || isSecretMedia() || isVoiceOnce() || isRoundOnce())) ||
                 isLiveLocation() || type == TYPE_PHONE_CALL || isSponsored() ||
                 type == TYPE_PAID_MEDIA || getMedia(messageOwner) instanceof TLRPC.TL_messageMediaPaidMedia ||
                 isPaidSuggestedPostProtected()) {
             return false;
         }
         if (type == TYPE_GIFT_STARS || type == TYPE_GIFT_THEME_UPDATE || type == TYPE_SUGGEST_BIRTHDAY || type == TYPE_GIFT_OFFER || type == TYPE_SHARING_OFFER || type == TYPE_COMMUNITY_CHANGED) return false;
+        if (allowViewOnceCopy && ProtectedMessageCopyHelper.canCopy(this)) {
+            return true;
+        }
         return !isNoForwards() && (!hasProtectedContent() || ProtectedMessageCopyHelper.canCopy(this));
     }
 

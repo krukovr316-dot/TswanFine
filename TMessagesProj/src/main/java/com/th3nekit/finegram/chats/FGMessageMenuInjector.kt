@@ -289,15 +289,20 @@ object FGMessageMenuInjector {
         options: ArrayList<Int?>,
         icons: ArrayList<Int?>
     ) {
+        val allowViewOnceCopy = com.th3nekit.finegram.tswan.TswanViewOnceManager.canCaptureOrForward(selectedObject)
         if (!selectedObject.isSponsored && chatMode != ChatActivity.MODE_QUICK_REPLIES && chatMode != ChatActivity.MODE_SCHEDULED
-            && (!selectedObject.needDrawBluredPreview() || selectedObject.hasExtendedMediaPreview()) && !selectedObject.isLiveLocation && selectedObject.type != MessageObject.TYPE_PHONE_CALL
+            && (!selectedObject.needDrawBluredPreview() || selectedObject.hasExtendedMediaPreview() || allowViewOnceCopy) && !selectedObject.isLiveLocation && selectedObject.type != MessageObject.TYPE_PHONE_CALL
             && selectedObject.type != MessageObject.TYPE_GIFT_PREMIUM && selectedObject.type != MessageObject.TYPE_GIFT_PREMIUM_CHANNEL && selectedObject.type != MessageObject.TYPE_SUGGEST_PHOTO
             && !selectedObject.isWallpaperAction && !selectedObject.isExpiredStory && selectedObject.type != MessageObject.TYPE_STORY_MENTION && selectedObject.type != MessageObject.TYPE_GIFT_STARS
         ) {
             items.add(
-                getString(R.string.Forward) + " " + getString(
-                    R.string.FG_Without_Authorship
-                )
+                if (allowViewOnceCopy) {
+                    getString(R.string.TswanForwardAsCopy)
+                } else {
+                    getString(R.string.Forward) + " " + getString(
+                        R.string.FG_Without_Authorship
+                    )
+                }
             )
             options.add(ChatActivityHelper.OPTION_FORWARD_WO_AUTHOR)
             icons.add(R.drawable.msg_forward)
@@ -401,9 +406,10 @@ object FGMessageMenuInjector {
         if (!com.th3nekit.finegram.privacy.FGSecretMediaSaver.canSave(message)) {
             return
         }
-        items.add(getString(R.string.SaveToGallery))
+        val isVoice = message?.isVoice() == true
+        items.add(getString(if (isVoice) R.string.SaveToDownloads else R.string.SaveToGallery))
         options.add(ChatActivityHelper.OPTION_SAVE_SELF_DESTRUCT)
-        icons.add(R.drawable.msg_gallery)
+        icons.add(if (isVoice) R.drawable.msg_download else R.drawable.msg_gallery)
     }
 
     fun injectEditHistory(
@@ -501,6 +507,7 @@ object FGMessageMenuInjector {
     ) {
         if (selectedObject == null) return
 
+        val allowViewOnceCopy = com.th3nekit.finegram.tswan.TswanViewOnceManager.canCaptureOrForward(selectedObject)
         val toRemove = mutableListOf<Int>()
 
         options.forEachIndexed { index, option ->
@@ -519,10 +526,10 @@ object FGMessageMenuInjector {
                     noforwardsOrPaidMedia || !FinegramMessagesConfig.showCopyPhotoAsSticker
 
                 ChatActivity.OPTION_FORWARD ->
-                    noforwardsOrPaidMedia || !FinegramMessagesConfig.showForward
+                    !allowViewOnceCopy && (noforwardsOrPaidMedia || !FinegramMessagesConfig.showForward)
 
                 ChatActivityHelper.OPTION_FORWARD_WO_AUTHOR ->
-                    noforwardsOrPaidMedia || !FinegramMessagesConfig.showForwardWoAuthorship
+                    !allowViewOnceCopy && (noforwardsOrPaidMedia || !FinegramMessagesConfig.showForwardWoAuthorship)
 
                 else -> false
             }

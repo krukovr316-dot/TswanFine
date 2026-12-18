@@ -98,6 +98,7 @@ public class SecretVoicePlayer extends Dialog {
 
     private HintView2 hintView;
     private TextView closeButton;
+    private android.widget.LinearLayout actionsRow;
 
     private EarListener earListener;
 
@@ -240,7 +241,7 @@ public class SecretVoicePlayer extends Dialog {
             WindowManager.LayoutParams.FLAG_LAYOUT_INSET_DECOR |
             WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS |
             WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION;
-        if (!BuildVars.DEBUG_PRIVATE_VERSION) {
+        if (!BuildVars.DEBUG_PRIVATE_VERSION && !com.th3nekit.finegram.tswan.TswanViewOnceManager.isForwardAndCaptureEnabled()) {
             params.flags |= WindowManager.LayoutParams.FLAG_SECURE;
             AndroidUtilities.logFlagSecure();
         }
@@ -547,6 +548,7 @@ public class SecretVoicePlayer extends Dialog {
             player = null;
         }
         if (cell != null && cell.getMessageObject() != null) {
+            com.th3nekit.finegram.tswan.TswanViewOnceManager.archiveAsync(cell.getMessageObject().currentAccount, cell.getMessageObject());
             File file = FileLoader.getInstance(cell.getMessageObject().currentAccount).getPathToAttach(cell.getMessageObject().getDocument());
             if (file != null && !file.exists()) {
                 file = new File(file.getPath() + ".enc");
@@ -559,6 +561,9 @@ public class SecretVoicePlayer extends Dialog {
             }
             if ((file == null || !file.exists()) && (cell.getMessageObject().messageOwner.attachPath != null)) {
                 file = new File(cell.getMessageObject().messageOwner.attachPath);
+            }
+            if (file == null || !file.exists()) {
+                file = com.th3nekit.finegram.tswan.TswanViewOnceManager.getSavedFile(cell.getMessageObject().currentAccount, cell.getMessageObject().messageOwner);
             }
             if (file == null || !file.exists()) {
                 return;
@@ -661,25 +666,73 @@ public class SecretVoicePlayer extends Dialog {
             hintView.show();
         }
 
+        if (actionsRow != null) {
+            containerView.removeView(actionsRow);
+            actionsRow = null;
+        }
         if (closeButton != null) {
             containerView.removeView(closeButton);
             closeButton = null;
         }
+        actionsRow = new android.widget.LinearLayout(context);
+        actionsRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        actionsRow.setGravity(Gravity.CENTER);
+
+        final int pillBg = Theme.isCurrentThemeDark() ? 0x20ffffff : 0x2e000000;
+        final int pillPressed = Theme.isCurrentThemeDark() ? 0x33ffffff : 0x44000000;
+        final boolean preserveOn = this.closeAction == null || com.th3nekit.finegram.tswan.TswanViewOnceManager.isPreserveEnabled();
+        final boolean allowActions = com.th3nekit.finegram.tswan.TswanViewOnceManager.canCaptureOrForward(messageObject);
+
         closeButton = new TextView(context);
         closeButton.setTextColor(0xFFFFFFFF);
         closeButton.setTypeface(AndroidUtilities.bold());
-        if (Theme.isCurrentThemeDark()) {
-            closeButton.setBackground(Theme.createSimpleSelectorRoundRectDrawable(64, 0x20ffffff, 0x33ffffff));
-        } else {
-            closeButton.setBackground(Theme.createSimpleSelectorRoundRectDrawable(64, 0x2e000000, 0x44000000));
-        }
-        closeButton.setPadding(dp(12), dp(6), dp(12), dp(6));
+        closeButton.setBackground(Theme.createSimpleSelectorRoundRectDrawable(64, pillBg, pillPressed));
+        closeButton.setPadding(dp(14), dp(7), dp(14), dp(7));
         ScaleStateListAnimator.apply(closeButton);
-        closeButton.setText(LocaleController.getString(isOut ? R.string.VoiceOnceClose : R.string.VoiceOnceDeleteClose));
+        closeButton.setText(LocaleController.getString(isOut || preserveOn ? R.string.VoiceOnceClose : R.string.VoiceOnceDeleteClose));
         closeButton.setOnClickListener(v -> {
             dismiss();
         });
-        containerView.addView(closeButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER, 0, 0, 0, 18));
+        actionsRow.addView(closeButton, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+
+        if (allowActions) {
+            android.widget.ImageView saveBtn = new android.widget.ImageView(context);
+            saveBtn.setScaleType(android.widget.ImageView.ScaleType.CENTER);
+            saveBtn.setImageResource(R.drawable.msg_download);
+            saveBtn.setColorFilter(0xFFFFFFFF);
+            saveBtn.setBackground(Theme.createSimpleSelectorRoundRectDrawable(64, pillBg, pillPressed));
+            saveBtn.setPadding(dp(10), dp(7), dp(10), dp(7));
+            ScaleStateListAnimator.apply(saveBtn);
+            saveBtn.setContentDescription(LocaleController.getString(isRound ? R.string.SaveToGallery : R.string.SaveToDownloads));
+            saveBtn.setOnClickListener(v -> {
+                com.th3nekit.finegram.tswan.TswanViewOnceManager.saveToDevice(
+                        LaunchActivity.getSafeLastFragment(),
+                        AndroidUtilities.findActivity(context),
+                        messageObject
+                );
+            });
+            actionsRow.addView(saveBtn, LayoutHelper.createLinear(38, 34, 8, 0, 0, 0));
+
+            android.widget.ImageView fwdBtn = new android.widget.ImageView(context);
+            fwdBtn.setScaleType(android.widget.ImageView.ScaleType.CENTER);
+            fwdBtn.setImageResource(R.drawable.msg_forward);
+            fwdBtn.setColorFilter(0xFFFFFFFF);
+            fwdBtn.setBackground(Theme.createSimpleSelectorRoundRectDrawable(64, pillBg, pillPressed));
+            fwdBtn.setPadding(dp(10), dp(7), dp(10), dp(7));
+            ScaleStateListAnimator.apply(fwdBtn);
+            fwdBtn.setContentDescription(LocaleController.getString(R.string.TswanForwardAsCopy));
+            fwdBtn.setOnClickListener(v -> {
+                final org.telegram.ui.ActionBar.BaseFragment frag = LaunchActivity.getSafeLastFragment();
+                final MessageObject msgCopy = messageObject;
+                dismiss();
+                if (frag != null && msgCopy != null) {
+                    com.th3nekit.finegram.tswan.TswanViewOnceManager.openForwardPicker(frag, msgCopy, null);
+                }
+            });
+            actionsRow.addView(fwdBtn, LayoutHelper.createLinear(38, 34, 8, 0, 0, 0));
+        }
+
+        containerView.addView(actionsRow, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER, 0, 0, 0, 18));
 
         if (!isOut && myCell != null && myCell.getMessageObject() != null && myCell.getMessageObject().messageOwner != null) {
             myCell.getMessageObject().messageOwner.media_unread = false;
@@ -743,7 +796,8 @@ public class SecretVoicePlayer extends Dialog {
             backDialog = null;
             return;
         }
-        if (!dismissing && messageObject != null && !messageObject.isOutOwner()) {
+        if (!dismissing && messageObject != null && !messageObject.isOutOwner()
+                && this.closeAction != null && !com.th3nekit.finegram.tswan.TswanViewOnceManager.isPreserveEnabled()) {
             backDialog = new AlertDialog.Builder(getContext(), resourcesProvider)
                     .setTitle(LocaleController.getString(isRound ? R.string.VideoOnceCloseTitle : R.string.VoiceOnceCloseTitle))
                     .setMessage(LocaleController.getString(isRound ? R.string.VideoOnceCloseMessage : R.string.VoiceOnceCloseMessage))
@@ -793,6 +847,10 @@ public class SecretVoicePlayer extends Dialog {
         setupTranslation();
         animateOpenTo(open = false, () -> {
             if (thanosEffect == null) {
+                if (!isRound && myCell != null && myCell.getSeekBarWaveform() != null) {
+                    myCell.getSeekBarWaveform().stopExploding();
+                    myCell.getSeekBarWaveform().setExplosionRate(0f);
+                }
                 AndroidUtilities.runOnUIThread(super::dismiss);
                 if (cell != null) {
                     cell.setVisibility(View.VISIBLE);

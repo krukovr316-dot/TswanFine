@@ -9288,10 +9288,12 @@ public class Theme {
         if (overrideWallpaper != null) {
             settings.isWallpaperMotion = overrideWallpaper.isMotion;
             final String overrideSlug = overrideWallpaper.slug;
-            final boolean localTswanGradient = !TextUtils.isEmpty(overrideSlug)
-                    && (overrideSlug.startsWith("tswanfine_gradient_") || overrideSlug.startsWith("tswanfine_local_"));
+            final boolean isTswanSlug = !TextUtils.isEmpty(overrideSlug) && overrideSlug.startsWith("tswanfine_");
+            if (isTswanSlug && !org.telegram.ui.TswanWallpaperPresets.isValidPresetSlug(overrideSlug)) {
+                org.telegram.ui.TswanWallpaperPresets.migrateLegacyWallpaperIfNeeded(null);
+            }
             settings.isPatternWallpaper = overrideWallpaper.color != 0 && !overrideWallpaper.isDefault()
-                    && !overrideWallpaper.isColor() && !localTswanGradient;
+                    && !overrideWallpaper.isColor() && !isTswanSlug;
         } else {
             settings.isWallpaperMotion = currentTheme.isMotion;
             settings.isPatternWallpaper = currentTheme.patternBgColor != 0;

@@ -31,7 +31,7 @@ public class BuildVars {
     public static String BUILD_VERSION_STRING = BuildConfig.BUILD_VERSION_STRING;
     public static int BUILD_VERSION = parseBuildCode();
     public static boolean IS_LITE_VERSION = false;
-    public static String GITHUB_APP_URL = "https://t.me/th3nek1t_projects";
+    public static String GITHUB_APP_URL = "https://t.me/TswanFine";
 
     private static int parseBuildCode() {
         try {

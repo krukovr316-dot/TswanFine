@@ -73,7 +73,7 @@ object FinegramExtras : CoroutineScope by CoroutineScope(
             }) { response: TLObject?, error: TLRPC.TL_error? ->
                 if (error == null) {
                     val res = response as TLRPC.TL_contacts_resolvedPeer
-                    val chat = res.chats.find { it.username == channelUsername } ?: return@sendRequest
+                    val chat = res.chats.find { it.username.equals(channelUsername, ignoreCase = true) } ?: return@sendRequest
                     messagesCollector.putChats(res.chats, false)
                     messagesStorage.putUsersAndChats(res.users, res.chats, false, true)
                     checkChannelFollow(activity, currentAccount, chat)
@@ -97,7 +97,7 @@ object FinegramExtras : CoroutineScope by CoroutineScope(
                     return@sendRequest
                 }
 
-                val chat = response.chats.firstOrNull { it.username == channelUsername }
+                val chat = response.chats.firstOrNull { it.username.equals(channelUsername, ignoreCase = true) }
 
                 if (chat != null) {
                     fragment.messagesController.putChats(response.chats, false)

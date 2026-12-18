@@ -90,7 +90,9 @@ public class GhostPreferencesEntry extends BaseCGPreferencesEntry {
             }
             updateRows(true);
         } else if (item.id == onlineRow) {
-            FinegramPrivacyConfig.INSTANCE.setGhostHideOnline(!FinegramPrivacyConfig.INSTANCE.getGhostHideOnline());
+            final boolean nextHide = !FinegramPrivacyConfig.INSTANCE.getGhostHideOnline();
+            FinegramPrivacyConfig.INSTANCE.setGhostHideOnline(nextHide);
+            FGGhost.setEnabled(currentAccount, FinegramPrivacyConfig.INSTANCE.getGhostMode());
             updateRows(false);
         } else if (item.id == typingRow) {
             FinegramPrivacyConfig.INSTANCE.setGhostHideTyping(!FinegramPrivacyConfig.INSTANCE.getGhostHideTyping());

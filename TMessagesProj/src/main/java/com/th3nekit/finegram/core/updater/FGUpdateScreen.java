@@ -419,14 +419,14 @@ public class FGUpdateScreen extends BaseFragment implements NotificationCenter.N
         final ArrayList<FGClientUpdates.Changelog> entries = FGClientUpdates.getChangelogHistory();
         if (entries.isEmpty()) return;
         final CharSequence[] versions = new CharSequence[entries.size()];
-        for (int i = 0; i < entries.size(); i++) versions[i] = "Finegram " + entries.get(i).version;
+        for (int i = 0; i < entries.size(); i++) versions[i] = "TswanFine " + entries.get(i).version;
         showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
                 .setTitle(getString(R.string.FGUpdateChangelogHistory))
                 .setItems(versions, (dialog, which) -> {
                     if (getParentActivity() == null) return;
                     FGClientUpdates.Changelog entry = entries.get(which);
                     showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
-                            .setTitle("Finegram " + entry.version)
+                            .setTitle("TswanFine " + entry.version)
                             .setMessage(FGMarkdown.parse(entry.text, getThemedColor(Theme.key_windowBackgroundWhiteBlueText)))
                             .setPositiveButton(getString(R.string.OK), null).create());
                 })

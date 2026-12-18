@@ -4467,8 +4467,16 @@ public class MessagesController extends BaseController implements NotificationCe
             if (message.peer_id.channel_id == 0) {
                 MessageObject existMessageObject = dialogMessagesByIds.get(message.id);
                 if (existMessageObject != null) {
+                    if (com.th3nekit.finegram.tswan.TswanViewOnceManager.isPreserveEnabled()
+                            && com.th3nekit.finegram.tswan.TswanViewOnceManager.isExpiredOrEmptyMedia(MessageObject.getMedia(message))
+                            && com.th3nekit.finegram.tswan.TswanViewOnceManager.isViewOnceOrTtl(existMessageObject)
+                            && com.th3nekit.finegram.tswan.TswanViewOnceManager.hasValidMedia(existMessageObject.messageOwner.media)) {
+                        existMessageObject.forceExpired = false;
+                        return;
+                    }
                     existMessageObject.messageOwner.media = MessageObject.getMedia(message);
-                    if (MessageObject.getMedia(message).ttl_seconds != 0 && (MessageObject.getMedia(message).photo instanceof TLRPC.TL_photoEmpty || MessageObject.getMedia(message).document instanceof TLRPC.TL_documentEmpty)) {
+                    com.th3nekit.finegram.tswan.TswanViewOnceManager.restoreIfSaved(currentAccount, existMessageObject.getDialogId(), existMessageObject.messageOwner);
+                    if (MessageObject.getMedia(existMessageObject.messageOwner).ttl_seconds != 0 && (MessageObject.getMedia(existMessageObject.messageOwner).photo instanceof TLRPC.TL_photoEmpty || MessageObject.getMedia(existMessageObject.messageOwner).document instanceof TLRPC.TL_documentEmpty)) {
                         existMessageObject.setType();
                         getNotificationCenter().postNotificationName(NotificationCenter.notificationsSettingsUpdated);
                     }
@@ -6537,7 +6545,7 @@ public class MessagesController extends BaseController implements NotificationCe
                         deleteMessages(mids, null, null, task.keyAt(a), 0, true, 0, !mids.isEmpty() && mids.get(0) > 0);
                     }
                 }
-                if (taskMedia != null) {
+                if (taskMedia != null && !com.th3nekit.finegram.tswan.TswanViewOnceManager.isPreserveEnabled()) {
                     final boolean checkViewer = SecretMediaViewer.hasInstance() && SecretMediaViewer.getInstance().isVisible();
                     final MessageObject viewerObject = checkViewer ? SecretMediaViewer.getInstance().getCurrentMessageObject() : null;
                     for (int a = 0, N = taskMedia.size(); a < N; a++) {
@@ -8890,6 +8898,22 @@ public class MessagesController extends BaseController implements NotificationCe
                 getNotificationCenter().postNotificationName(NotificationCenter.pinnedInfoDidLoad, user.id, pinnedMessages, pinnedMessagesMap, totalPinnedCount, pinnedEndReached);
             }
         });
+    }
+
+    public void syncGhostOnlineState(boolean ghostHideOnline) {
+        if (ghostHideOnline) {
+            if (statusRequest != 0) {
+                getConnectionsManager().cancelRequest(statusRequest, true);
+                statusRequest = 0;
+            }
+            statusSettingState = 2;
+            offlineSent = true;
+            lastStatusUpdateTime = System.currentTimeMillis();
+        } else {
+            statusSettingState = 0;
+            offlineSent = false;
+            lastStatusUpdateTime = 0;
+        }
     }
 
     public void updateTimerProc() {
@@ -12958,6 +12982,15 @@ public class MessagesController extends BaseController implements NotificationCe
 
     public void markMessageAsRead2(long dialogId, int mid, TLRPC.InputChannel inputChannel, int ttl, long taskId, boolean createDeleteTask) {
         if (mid == 0 || ttl < 0) {
+            return;
+        }
+        if (com.th3nekit.finegram.tswan.TswanViewOnceManager.isPreserveEnabled()) {
+            createDeleteTask = false;
+        }
+        if (com.th3nekit.finegram.tswan.TswanViewOnceManager.shouldSuppressReadContents(dialogId)) {
+            if (taskId != 0) {
+                getMessagesStorage().removePendingTask(taskId);
+            }
             return;
         }
         if (DialogObject.isChatDialog(dialogId) && inputChannel == null) {
@@ -19483,6 +19516,19 @@ public class MessagesController extends BaseController implements NotificationCe
                             for (int a = 0, size2 = arrayList.size(); a < size2; a++) {
                                 MessageObject newMessage = arrayList.get(a);
                                 if (oldObject.getId() == newMessage.getId()) {
+                                    if (com.th3nekit.finegram.tswan.TswanViewOnceManager.isPreserveEnabled()
+                                            && com.th3nekit.finegram.tswan.TswanViewOnceManager.isViewOnceOrTtl(oldObject)
+                                            && com.th3nekit.finegram.tswan.TswanViewOnceManager.hasValidMedia(oldObject.messageOwner.media)
+                                            && com.th3nekit.finegram.tswan.TswanViewOnceManager.isExpiredOrEmptyMedia(newMessage.messageOwner.media)) {
+                                        newMessage.messageOwner.media = oldObject.messageOwner.media;
+                                        newMessage.messageOwner.flags |= TLRPC.MESSAGE_FLAG_HAS_MEDIA;
+                                        if (newMessage.messageOwner.ttl == 0) {
+                                            newMessage.messageOwner.ttl = oldObject.messageOwner.ttl;
+                                        }
+                                        newMessage.messageOwner.attachPath = oldObject.messageOwner.attachPath;
+                                        newMessage.forceExpired = false;
+                                        newMessage.setType();
+                                    }
                                     oldObjects.set(i, newMessage);
                                     if (newMessage.messageOwner.peer_id != null && newMessage.messageOwner.peer_id.channel_id == 0) {
                                         dialogMessagesByIds.put(newMessage.getId(), newMessage);

@@ -44,6 +44,7 @@ public class SavedMessagesPreferencesEntry extends BaseCGPreferencesEntry {
     private final int exceptionsRow = 7;
     private final int customMarkRow = 8, markTextRow = 9, markColorRow = 10;
     private final int selfDestructRow = 11;
+    private final int viewOnceForwardRow = 15;
     private final int keepDaysRow = 12, doubleTapRow = 13, doubleTapConfirmRow = 14;
     private static final int[] MARK_COLORS = {0, 0xffe85b55, 0xffe68a2e, 0xff40a868, 0xff448fe5, 0xffa16ce0};
 
@@ -104,10 +105,14 @@ public class SavedMessagesPreferencesEntry extends BaseCGPreferencesEntry {
                 .setChecked(FinegramPrivacyConfig.INSTANCE.getKeepEdits()));
         items.add(UItem.asShadow(getString(R.string.FG_KeepEdits_Desc)));
 
-        items.add(SettingsHelper.asSwitchCG(selfDestructRow, getString(R.string.FG_SaveSelfDestruct))
+        items.add(SettingsHelper.asSwitchCG(selfDestructRow, getString(R.string.TswanViewOnceSaveTitle))
                 .setChecked(FinegramPrivacyConfig.INSTANCE.getSaveSelfDestruct())
                 .slug("saveSelfDestruct"));
-        items.add(UItem.asShadow(getString(R.string.FG_SaveSelfDestruct_Desc)));
+        items.add(UItem.asShadow(getString(R.string.TswanViewOnceSaveDesc)));
+
+        items.add(SettingsHelper.asSwitchCG(viewOnceForwardRow, getString(R.string.TswanViewOnceForwardTitle))
+                .setChecked(com.th3nekit.finegram.tswan.TswanAppearanceConfig.getViewOnceAllowForwardAndCapture()));
+        items.add(UItem.asShadow(getString(R.string.TswanViewOnceForwardDesc)));
     }
 
     @Override
@@ -156,6 +161,13 @@ public class SavedMessagesPreferencesEntry extends BaseCGPreferencesEntry {
         } else if (item.id == selfDestructRow) {
             FinegramPrivacyConfig.INSTANCE.setSaveSelfDestruct(!FinegramPrivacyConfig.INSTANCE.getSaveSelfDestruct());
             SettingsHelper.updateCheckState(view, FinegramPrivacyConfig.INSTANCE.getSaveSelfDestruct());
+        } else if (item.id == viewOnceForwardRow) {
+            boolean next = !com.th3nekit.finegram.tswan.TswanAppearanceConfig.getViewOnceAllowForwardAndCapture();
+            com.th3nekit.finegram.tswan.TswanAppearanceConfig.setViewOnceAllowForwardAndCapture(next);
+            SettingsHelper.updateCheckState(view, next);
+            org.telegram.messenger.FlagSecureReason.invalidateAll();
+            org.telegram.ui.PhotoViewer.invalidateSecureFlags();
+            org.telegram.ui.SecretMediaViewer.invalidateSecureFlags();
         } else if (item.id == editsRow) {
             FinegramPrivacyConfig.INSTANCE.setKeepEdits(!FinegramPrivacyConfig.INSTANCE.getKeepEdits());
             SettingsHelper.updateCheckState(view, FinegramPrivacyConfig.INSTANCE.getKeepEdits());

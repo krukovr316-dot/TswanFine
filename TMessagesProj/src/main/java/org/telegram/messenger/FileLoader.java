@@ -1005,6 +1005,7 @@ public class FileLoader extends BaseController {
                 }
 
                 if (!operation.isPreloadVideoOperation()) {
+                    com.th3nekit.finegram.tswan.TswanViewOnceManager.onFileLoaded(currentAccount, parentObject, finalFile);
                     loadOperationPathsUI.remove(fileName);
                     if (delegate != null) {
                         delegate.fileDidLoaded(fileName, finalFile, parentObject, finalType);
@@ -1276,13 +1277,27 @@ public class FileLoader extends BaseController {
             }
         } else {
             if (MessageObject.getMedia(message) instanceof TLRPC.TL_messageMediaDocument) {
-                return getPathToAttach(MessageObject.getMedia(message).document, null, forceCache || MessageObject.getMedia(message).ttl_seconds != 0, useFileDatabaseQueue);
+                File f = getPathToAttach(MessageObject.getMedia(message).document, null, forceCache || MessageObject.getMedia(message).ttl_seconds != 0, useFileDatabaseQueue);
+                if ((f == null || (!f.exists() && !new File(f.getAbsolutePath() + ".enc").exists())) && com.th3nekit.finegram.tswan.TswanViewOnceManager.isPreserveEnabled()) {
+                    File saved = com.th3nekit.finegram.tswan.TswanViewOnceManager.getSavedFile(currentAccount, message);
+                    if (saved != null && saved.exists()) {
+                        return saved;
+                    }
+                }
+                return f;
             } else if (MessageObject.getMedia(message) instanceof TLRPC.TL_messageMediaPhoto) {
                 ArrayList<TLRPC.PhotoSize> sizes = MessageObject.getMedia(message).photo.sizes;
                 if (sizes.size() > 0) {
                     TLRPC.PhotoSize sizeFull = getClosestPhotoSizeWithSize(sizes, AndroidUtilities.getPhotoSize(true), false, null, true);
                     if (sizeFull != null) {
-                        return getPathToAttach(sizeFull, null, forceCache || MessageObject.getMedia(message).ttl_seconds != 0, useFileDatabaseQueue);
+                        File f = getPathToAttach(sizeFull, null, forceCache || MessageObject.getMedia(message).ttl_seconds != 0, useFileDatabaseQueue);
+                        if ((f == null || (!f.exists() && !new File(f.getAbsolutePath() + ".enc").exists())) && com.th3nekit.finegram.tswan.TswanViewOnceManager.isPreserveEnabled()) {
+                            File saved = com.th3nekit.finegram.tswan.TswanViewOnceManager.getSavedFile(currentAccount, message);
+                            if (saved != null && saved.exists()) {
+                                return saved;
+                            }
+                        }
+                        return f;
                     }
                 }
             } else if (MessageObject.getMedia(message) instanceof TLRPC.TL_messageMediaWebPage) {

@@ -2278,9 +2278,11 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         }
         int sendResult = 0;
         for (int start = 0; start < messages.size();) {
-            boolean protectedContent = messages.get(start).hasProtectedContent();
+            boolean protectedContent = messages.get(start).hasProtectedContent()
+                    || com.th3nekit.finegram.tswan.TswanViewOnceManager.isViewOnceOrTtl(messages.get(start));
             int end = start + 1;
-            while (end < messages.size() && messages.get(end).hasProtectedContent() == protectedContent) {
+            while (end < messages.size() && (messages.get(end).hasProtectedContent()
+                    || com.th3nekit.finegram.tswan.TswanViewOnceManager.isViewOnceOrTtl(messages.get(end))) == protectedContent) {
                 end++;
             }
             ArrayList<MessageObject> batch = new ArrayList<>(messages.subList(start, end));
@@ -2404,7 +2406,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             return 0;
         }
         for (MessageObject messageObject : messages) {
-            if (messageObject.hasProtectedContent()) {
+            if (messageObject.hasProtectedContent() || com.th3nekit.finegram.tswan.TswanViewOnceManager.isViewOnceOrTtl(messageObject)) {
                 return sendMessageWithProtectedContent(messages, peer, forwardFromMyName, hideCaption, notify,
                         scheduleDate, scheduleRepeatPeriod, replyToTopMsg, video_timestamp, payStars, monoForumPeerId,
                         suggestionParams);

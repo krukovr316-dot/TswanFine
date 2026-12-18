@@ -25,7 +25,10 @@ final class ProtectedMessageCopyHelper {
         if (media == null || media instanceof TLRPC.TL_messageMediaEmpty || media instanceof TLRPC.TL_messageMediaWebPage) {
             return source.message != null && !source.message.isEmpty();
         }
-        if (media.ttl_seconds != 0 || media.live_photo) {
+        if (media.live_photo) {
+            return false;
+        }
+        if (media.ttl_seconds != 0 && !com.th3nekit.finegram.tswan.TswanViewOnceManager.canCaptureOrForward(messageObject)) {
             return false;
         }
         return media instanceof TLRPC.TL_messageMediaPhoto && media.photo instanceof TLRPC.TL_photo ||
@@ -74,23 +77,34 @@ final class ProtectedMessageCopyHelper {
                 return null;
             }
         } else if (media instanceof TLRPC.TL_messageMediaDocument) {
-            params.document = (TLRPC.TL_document) copyObject(media.document);
-            if (params.document == null) {
-                return null;
-            }
             if (needsUpload(messageObject)) {
                 File local = localFile(messageObject);
                 if (local == null) {
                     return null;
                 }
-                params.document.id = 0;
-                params.document.access_hash = 0;
-                params.document.dc_id = 0;
-                params.document.file_reference = new byte[0];
-                params.document.thumbs.clear();
-                params.document.video_thumbs.clear();
+                if (com.th3nekit.finegram.tswan.TswanViewOnceManager.isViewOnceOrTtl(messageObject)
+                        || media.document instanceof TLRPC.TL_document_layer82) {
+                    params.document = com.th3nekit.finegram.tswan.TswanViewOnceManager.normalizeDocumentForCopyForward(media.document, local);
+                } else {
+                    params.document = (TLRPC.TL_document) copyObject(media.document);
+                    if (params.document != null) {
+                        params.document.id = 0;
+                        params.document.access_hash = 0;
+                        params.document.dc_id = 0;
+                        params.document.file_reference = new byte[0];
+                        params.document.thumbs.clear();
+                        params.document.video_thumbs.clear();
+                    }
+                }
+                if (params.document == null) {
+                    return null;
+                }
                 params.path = local.getAbsolutePath();
             } else {
+                params.document = (TLRPC.TL_document) copyObject(media.document);
+                if (params.document == null) {
+                    return null;
+                }
                 params.path = source.attachPath;
             }
         } else if (media instanceof TLRPC.TL_messageMediaContact) {
@@ -144,6 +158,12 @@ final class ProtectedMessageCopyHelper {
     }
 
     static File localFile(MessageObject messageObject) {
+        if (messageObject != null && messageObject.messageOwner != null && com.th3nekit.finegram.tswan.TswanViewOnceManager.isViewOnceOrTtl(messageObject)) {
+            File plain = com.th3nekit.finegram.tswan.TswanViewOnceManager.resolvePlaintextFile(messageObject.currentAccount, messageObject);
+            if (plain != null && plain.isFile() && plain.length() > 0) {
+                return plain;
+            }
+        }
         TLRPC.Message source = messageObject.messageOwner;
         FileLoader loader = FileLoader.getInstance(messageObject.currentAccount);
         ArrayList<File> candidates = new ArrayList<>();

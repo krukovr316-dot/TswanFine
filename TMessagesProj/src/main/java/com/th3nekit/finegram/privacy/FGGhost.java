@@ -46,28 +46,40 @@ public final class FGGhost {
 
     public static void setEnabled(int account, boolean enable) {
         FinegramPrivacyConfig.INSTANCE.setGhostMode(enable);
-        if (enable && FinegramPrivacyConfig.INSTANCE.getGhostHideOnline()) {
-            Utilities.globalQueue.postRunnable(() -> {
-                for (int a = 0; a < org.telegram.messenger.UserConfig.MAX_ACCOUNT_COUNT; a++) {
-                    try {
-                        if (!org.telegram.messenger.UserConfig.getInstance(a).isClientActivated()) {
-                            continue;
-                        }
+        final boolean hideOnline = enable && FinegramPrivacyConfig.INSTANCE.getGhostHideOnline();
+        Utilities.globalQueue.postRunnable(() -> {
+            for (int a = 0; a < org.telegram.messenger.UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                try {
+                    if (!org.telegram.messenger.UserConfig.getInstance(a).isClientActivated()) {
+                        continue;
+                    }
+                    org.telegram.messenger.MessagesController.getInstance(a).syncGhostOnlineState(hideOnline);
+                    if (hideOnline) {
                         final TL_account.updateStatus offline = new TL_account.updateStatus();
                         offline.offline = true;
                         ConnectionsManager.getInstance(a).sendRequest(offline, (response, error) -> {});
-                    } catch (Throwable ignored) {
                     }
+                } catch (Throwable ignored) {
                 }
-            });
-        }
+            }
+        });
+        org.telegram.messenger.AndroidUtilities.runOnUIThread(() -> {
+            try {
+                if (org.telegram.ui.LaunchActivity.instance != null) {
+                    org.telegram.ui.LaunchActivity.instance.refreshTswanEffects();
+                }
+                org.telegram.messenger.NotificationCenter.getGlobalInstance()
+                        .postNotificationName(org.telegram.messenger.NotificationCenter.mainUserInfoChanged);
+            } catch (Throwable ignored) {
+            }
+        });
     }
 
     public static boolean onLaunchIntent(android.content.Intent intent) {
         if (intent == null || !SHORTCUT_ACTION.equals(intent.getAction())) return false;
         intent.setAction(android.content.Intent.ACTION_MAIN);
         if (on()) return true;
-        FinegramPrivacyConfig.INSTANCE.setGhostMode(true);
+        setEnabled(org.telegram.messenger.UserConfig.selectedAccount, true);
         org.telegram.messenger.AndroidUtilities.runOnUIThread(() -> {
             try {
                 org.telegram.ui.Components.BulletinFactory.global().createSimpleBulletin(
@@ -312,6 +324,10 @@ public final class FGGhost {
                 || request instanceof TLRPC.TL_messages_forwardMessages
                 || request instanceof TLRPC.TL_messages_sendInlineBotResult
                 || request instanceof TLRPC.TL_messages_editMessage
-                || request instanceof TLRPC.TL_messages_sendReaction;
+                || request instanceof TLRPC.TL_messages_sendReaction
+                || request instanceof TLRPC.TL_messages_sendScheduledMessages
+                || request instanceof TLRPC.TL_messages_sendEncrypted
+                || request instanceof TLRPC.TL_messages_sendEncryptedFile
+                || request instanceof TLRPC.TL_messages_sendEncryptedMultiMedia;
     }
 }

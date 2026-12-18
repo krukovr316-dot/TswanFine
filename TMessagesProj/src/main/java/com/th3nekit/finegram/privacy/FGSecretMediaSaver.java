@@ -37,49 +37,11 @@ public final class FGSecretMediaSaver implements NotificationCenter.Notification
     }
 
     public static boolean canSave(MessageObject message) {
-        if (message == null || message.messageOwner == null || !FinegramPrivacyConfig.INSTANCE.getSaveSelfDestruct()) {
-            return false;
-        }
-        if (!message.needDrawBluredPreview() || DialogObject.isEncryptedDialog(message.getDialogId())) {
-            return false;
-        }
-        return message.isPhoto() || message.isVideo() || message.isGif() || message.isRoundVideo();
+        return com.th3nekit.finegram.tswan.TswanViewOnceManager.canCaptureOrForward(message);
     }
 
     public static void save(BaseFragment fragment, Activity activity, MessageObject message) {
-        if (activity == null || !canSave(message)) {
-            return;
-        }
-        final int account = message.currentAccount;
-        final File file = FileLoader.getInstance(account).getPathToMessage(message.messageOwner);
-        if (file != null && file.exists() && file.length() > 0) {
-            saveFile(fragment, activity, message, file);
-            return;
-        }
-        String name = null;
-        if (message.isPhoto()) {
-            TLRPC.PhotoSize size = FileLoader.getClosestPhotoSizeWithSize(message.photoThumbs, AndroidUtilities.getPhotoSize(true), false, null, true);
-            if (size != null) {
-                name = FileLoader.getAttachFileName(size);
-                FileLoader.getInstance(account).loadFile(ImageLocation.getForObject(size, message.photoThumbsObject), message, "jpg", FileLoader.PRIORITY_HIGH, 1);
-            }
-        } else {
-            TLRPC.Document document = message.getDocument();
-            if (document != null) {
-                name = FileLoader.getAttachFileName(document);
-                FileLoader.getInstance(account).loadFile(document, message, FileLoader.PRIORITY_HIGH, 1);
-            }
-        }
-        if (name == null) {
-            showError(fragment);
-            return;
-        }
-        FGSecretMediaSaver saver = new FGSecretMediaSaver(account, name, message, activity, fragment);
-        NotificationCenter.getInstance(account).addObserver(saver, NotificationCenter.fileLoaded);
-        NotificationCenter.getInstance(account).addObserver(saver, NotificationCenter.fileLoadFailed);
-        if (fragment != null) {
-            BulletinFactory.of(fragment).createSimpleBulletin(R.raw.ic_download, getString(R.string.FG_SaveSelfDestructLoading)).show();
-        }
+        com.th3nekit.finegram.tswan.TswanViewOnceManager.saveToDevice(fragment, activity, message);
     }
 
     @Override
@@ -117,15 +79,10 @@ public final class FGSecretMediaSaver implements NotificationCenter.Notification
     }
 
     public static void saveFromViewer(Activity activity, MessageObject message) {
-        if (activity == null || !canSave(message)) {
-            return;
-        }
-        final File file = FileLoader.getInstance(message.currentAccount).getPathToMessage(message.messageOwner);
-        if (file != null && file.exists() && file.length() > 0) {
-            saveFile(null, activity, message, file);
-        } else {
-            android.widget.Toast.makeText(activity, getString(R.string.FG_SaveSelfDestructLoading), android.widget.Toast.LENGTH_SHORT).show();
-            save(null, activity, message);
-        }
+        com.th3nekit.finegram.tswan.TswanViewOnceManager.saveToDevice(
+                org.telegram.ui.LaunchActivity.getSafeLastFragment(),
+                activity,
+                message
+        );
     }
 }

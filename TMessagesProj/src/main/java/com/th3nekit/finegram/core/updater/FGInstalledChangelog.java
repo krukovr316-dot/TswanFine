@@ -52,7 +52,7 @@ final class FGInstalledChangelog {
                     "- Надиктовывание текста в чате (удержание или жест к «→A» и локальная диктовка), новый стиль голосовых с обрезкой перед отправкой.",
                     "- Фильтр «Только непрочитанные» в меню папок с верхним баннером-переключателем, встроенный кошелёк и обновлённые меню в стекле.",
                     "",
-                    "[Исходный код](https://github.com/Th3Nekit/Finegram)");
+                    "[Канал TswanFine](https://t.me/TswanFine)");
         }
 
         if ("2.2.3".equals(version)) {
@@ -87,7 +87,7 @@ final class FGInstalledChangelog {
                     "**О приложении**",
                     "- В «Благодарностях» появилась строка ElyxCore со ссылкой на исходники exteraGram и лицензию GPLv3.",
                     "",
-                    "[Исходный код](https://github.com/Th3Nekit/Finegram)");
+                    "[Канал TswanFine](https://t.me/TswanFine)");
         }
 
         if ("2.2.2".equals(version)) {
@@ -114,7 +114,7 @@ final class FGInstalledChangelog {
                     "- Плеер с текстом песни больше не вылетает при закрытии на Android 7.",
                     "- Сообщение-подарок в ответе больше не накрывает цитату.",
                     "",
-                    "[Исходный код](https://github.com/Th3Nekit/Finegram)");
+                    "[Канал TswanFine](https://t.me/TswanFine)");
         }
 
         if ("2.2.0".equals(version)) {
@@ -196,7 +196,7 @@ final class FGInstalledChangelog {
                     "- «[Широкие сообщения](https://t.me/fgSettings/messages?r=wideLayout)» работают и для постов из нескольких файлов.",
                     "- Если в строке поиска одна карточка, за ней больше не рисуется стопка.",
                     "",
-                    "[Исходный код](https://github.com/Th3Nekit/Finegram)");
+                    "[Канал TswanFine](https://t.me/TswanFine)");
         }
 
         if ("2.1.2".equals(version)) {
@@ -313,7 +313,7 @@ final class FGInstalledChangelog {
                     "- Обновлены компактный вид сообщений, боковая панель тем и форумов, шапка профиля.",
                     "- Исправлены кнопка закрытия всплывающего уведомления, ошибка диалога при выключенной анимации окон и подпись «Заблокировать» в личных сообщениях канала.",
                     "",
-                    "[Исходный код](https://github.com/Th3Nekit/Finegram)");
+                    "[Канал TswanFine](https://t.me/TswanFine)");
         }
 
         if ("2.0.0".equals(version)) {
@@ -367,7 +367,7 @@ final class FGInstalledChangelog {
                     "- В дате регистрации на белорусском, немецком и китайском снова видны имя и дата, поправлены формы слов на украинском.",
                     "- Мелкие ошибки, найденные при проверке кода.",
                     "",
-                    "[Исходный код](https://github.com/Th3Nekit/Finegram)");
+                    "[Канал TswanFine](https://t.me/TswanFine)");
         }
         if ("1.7.0".equals(version)) {
             return String.join("\n",
@@ -431,7 +431,7 @@ final class FGInstalledChangelog {
                     "- Отправка отчётов камеры выключена. Если включали её сами, она останется включённой.",
                     "- Виджет Kaboom с логотипом Finegram, описания виджетов на русском.",
                     "",
-                    "[Исходный код](https://github.com/Th3Nekit/Finegram)");
+                    "[Канал TswanFine](https://t.me/TswanFine)");
         }
         if ("1.6.0".equals(version)) {
             return String.join("\n",
@@ -481,7 +481,7 @@ final class FGInstalledChangelog {
                     "- «Диагностика» переехала под «Информацию» в «О Finegram». Там же написано, что уходит в отчётах: только сама ошибка, без переписки и данных аккаунта.",
                     "- В этой версии отчёты об ошибках камеры включены по умолчанию, при первом запуске об этом появится окно. Выключить можно в «О Finegram → Диагностика». Отчёты хранятся на сервере 7 дней, со следующего обновления сбор выключится сам.",
                     "",
-                    "[Исходный код](https://github.com/Th3Nekit/Finegram)");
+                    "[Канал TswanFine](https://t.me/TswanFine)");
         }
         if ("1.5.0".equals(version)) {
             return String.join("\n",
@@ -514,7 +514,7 @@ final class FGInstalledChangelog {
                     "",
                     "VLESS и Hysteria2 доступны на arm64.",
                     "",
-                    "[Исходный код](https://github.com/Th3Nekit/Finegram)");
+                    "[Канал TswanFine](https://t.me/TswanFine)");
         }
         if ("1.4.0".equals(version)) {
             return String.join("\n",

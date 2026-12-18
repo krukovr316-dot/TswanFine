@@ -351,6 +351,7 @@ public class SecretMediaViewer implements NotificationCenter.NotificationCenterD
     private boolean isPlaying;
     private ActionBar actionBar;
     private org.telegram.ui.ActionBar.ActionBarMenuItem saveItem;
+    private org.telegram.ui.ActionBar.ActionBarMenuItem forwardItem;
     private AnimatorSet currentActionBarAnimation;
     private boolean videoWatchedOneTime;
     private boolean closeVideoAfterWatch;
@@ -478,8 +479,9 @@ public class SecretMediaViewer implements NotificationCenter.NotificationCenterD
         if (windowLayoutParams == null) {
             return;
         }
-        boolean allowCapture = currentMessageObject != null && DialogObject.isEncryptedDialog(currentMessageObject.getDialogId()) &&
-                FinegramPrivacyConfig.INSTANCE.getAllowScreenshots() &&
+        boolean allowCapture = currentMessageObject != null &&
+                (com.th3nekit.finegram.tswan.TswanViewOnceManager.isForwardAndCaptureEnabled() ||
+                        (DialogObject.isEncryptedDialog(currentMessageObject.getDialogId()) && FinegramPrivacyConfig.INSTANCE.getAllowScreenshots())) &&
                 currentMessageObject.type != MessageObject.TYPE_PAID_MEDIA && !currentMessageObject.hasRevealedExtendedMedia() &&
                 (SharedConfig.passcodeHash.length() == 0 || SharedConfig.allowScreenCapture);
         int flags = windowLayoutParams.flags;
@@ -909,12 +911,22 @@ public class SecretMediaViewer implements NotificationCenter.NotificationCenterD
                     closePhoto(true, false);
                 } else if (id == 1) {
                     com.th3nekit.finegram.privacy.FGSecretMediaSaver.saveFromViewer(parentActivity, currentMessageObject);
+                } else if (id == 2) {
+                    final MessageObject msg = currentMessageObject;
+                    final org.telegram.ui.ActionBar.BaseFragment frag = LaunchActivity.getSafeLastFragment();
+                    closePhoto(false, false);
+                    if (frag != null && msg != null) {
+                        com.th3nekit.finegram.tswan.TswanViewOnceManager.openForwardPicker(frag, msg, null);
+                    }
                 }
             }
         });
         saveItem = actionBar.createMenu().addItem(1, R.drawable.msg_download);
         saveItem.setContentDescription(LocaleController.getString(R.string.SaveToGallery));
         saveItem.setVisibility(View.GONE);
+        forwardItem = actionBar.createMenu().addItem(2, R.drawable.msg_forward);
+        forwardItem.setContentDescription(LocaleController.getString(R.string.TswanForwardAsCopy));
+        forwardItem.setVisibility(View.GONE);
 
         secretHint = new HintView2(activity, HintView2.DIRECTION_TOP);
         secretHint.setJoint(1, -26);
@@ -1007,8 +1019,10 @@ public class SecretMediaViewer implements NotificationCenter.NotificationCenterD
                 WindowManager.LayoutParams.FLAG_LAYOUT_INSET_DECOR |
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE |
                 WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS;
-        windowLayoutParams.flags |= WindowManager.LayoutParams.FLAG_SECURE;
-        AndroidUtilities.logFlagSecure();
+        if (!com.th3nekit.finegram.tswan.TswanViewOnceManager.isForwardAndCaptureEnabled()) {
+            windowLayoutParams.flags |= WindowManager.LayoutParams.FLAG_SECURE;
+            AndroidUtilities.logFlagSecure();
+        }
         centerImage.setParentView(containerView);
         centerImage.setForceCrossfade(true);
 
@@ -1292,13 +1306,19 @@ public class SecretMediaViewer implements NotificationCenter.NotificationCenterD
         }
 
         ignoreDelete = messageObject.messageOwner.ttl == 0x7FFFFFFF;
-        this.onClose = onClose;
+        this.onClose = com.th3nekit.finegram.tswan.TswanViewOnceManager.isPreserveEnabled() ? null : onClose;
+        com.th3nekit.finegram.tswan.TswanViewOnceManager.archiveAsync(currentAccount, messageObject);
         final boolean canSave = com.th3nekit.finegram.privacy.FGSecretMediaSaver.canSave(messageObject);
+        final boolean canForward = com.th3nekit.finegram.tswan.TswanViewOnceManager.canCaptureOrForward(messageObject);
         if (saveItem != null) {
             saveItem.setVisibility(canSave ? View.VISIBLE : View.GONE);
         }
+        if (forwardItem != null) {
+            forwardItem.setVisibility(canForward ? View.VISIBLE : View.GONE);
+        }
         if (secretDeleteTimer != null && secretDeleteTimer.getLayoutParams() instanceof FrameLayout.LayoutParams) {
-            ((FrameLayout.LayoutParams) secretDeleteTimer.getLayoutParams()).rightMargin = canSave ? dp(48) : 0;
+            int marginDp = (canSave ? 48 : 0) + (canForward ? 48 : 0);
+            ((FrameLayout.LayoutParams) secretDeleteTimer.getLayoutParams()).rightMargin = dp(marginDp);
             secretDeleteTimer.requestLayout();
         }
 
@@ -1399,6 +1419,7 @@ public class SecretMediaViewer implements NotificationCenter.NotificationCenterD
         NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.didCreatedNewDeleteTask);
         currentDialogId = MessageObject.getPeerId(messageObject.messageOwner.peer_id);
         currentMessageObject = messageObject;
+        updateSecureFlag();
         TLRPC.Document document = messageObject.getDocument();
         if (currentThumb != null) {
             currentThumb.release();
@@ -1419,23 +1440,35 @@ public class SecretMediaViewer implements NotificationCenter.NotificationCenterD
             if (MessageObject.isGifDocument(document)) {
                 actionBar.setTitle(LocaleController.getString(R.string.DisappearingGif));
                 ImageLocation location;
+                File savedGif = com.th3nekit.finegram.tswan.TswanViewOnceManager.getSavedFile(currentAccount, messageObject.getDialogId(), messageObject.getId());
                 if (messageObject.messageOwner.attachPath != null && messageObject.attachPathExists) {
                     location = ImageLocation.getForPath(messageObject.messageOwner.attachPath);
                 } else {
-                    location =ImageLocation.getForDocument(document);
+                    File disk = FileLoader.getInstance(currentAccount).getPathToMessage(messageObject.messageOwner);
+                    boolean diskExists = disk != null && (disk.exists() || new File(disk.getAbsolutePath() + ".enc").exists());
+                    if (!diskExists && savedGif != null && savedGif.exists()) {
+                        location = ImageLocation.getForPath(savedGif.getAbsolutePath());
+                    } else {
+                        location = ImageLocation.getForDocument(document);
+                    }
                 }
                 centerImage.setImage(location, null, currentThumb != null ? new BitmapDrawable(currentThumb.bitmap) : null, -1, null, messageObject, 1);
             } else {
                 playerRetryPlayCount = 1;
                 actionBar.setTitle(LocaleController.getString(R.string.DisappearingVideo));
-                File f = new File(messageObject.messageOwner.attachPath);
-                if (f.exists()) {
+                File f = messageObject.messageOwner.attachPath != null ? new File(messageObject.messageOwner.attachPath) : null;
+                if (f != null && f.exists()) {
                     preparePlayer(f);
                 } else {
                     File file = messageObject.isLivePhoto() ? FileLoader.getInstance(currentAccount).getPathToAttach(document, null, true) : FileLoader.getInstance(currentAccount).getPathToMessage(messageObject.messageOwner);
                     File encryptedFile = new File(file.getAbsolutePath() + ".enc");
                     if (encryptedFile.exists()) {
                         file = encryptedFile;
+                    } else if (!file.exists()) {
+                        File savedVideo = com.th3nekit.finegram.tswan.TswanViewOnceManager.getSavedFile(currentAccount, messageObject.getDialogId(), messageObject.getId());
+                        if (savedVideo != null && savedVideo.exists()) {
+                            file = savedVideo;
+                        }
                     }
                     preparePlayer(file);
                 }
@@ -1446,7 +1479,13 @@ public class SecretMediaViewer implements NotificationCenter.NotificationCenterD
         } else {
             actionBar.setTitle(LocaleController.getString(R.string.DisappearingPhoto));
             TLRPC.PhotoSize sizeFull = FileLoader.getClosestPhotoSizeWithSize(messageObject.photoThumbs, AndroidUtilities.getPhotoSize());
-            centerImage.setImage(ImageLocation.getForObject(sizeFull, messageObject.photoThumbsObject), null, currentThumb != null ? new BitmapDrawable(currentThumb.bitmap) : null, -1, null, messageObject, 2);
+            File savedPhoto = com.th3nekit.finegram.tswan.TswanViewOnceManager.getSavedFile(currentAccount, messageObject.getDialogId(), messageObject.getId());
+            File diskPhoto = sizeFull != null ? FileLoader.getInstance(currentAccount).getPathToAttach(sizeFull, null, true) : null;
+            boolean diskPhotoExists = diskPhoto != null && (diskPhoto.exists() || new File(diskPhoto.getAbsolutePath() + ".enc").exists());
+            ImageLocation photoLoc = (!diskPhotoExists && savedPhoto != null && savedPhoto.exists())
+                    ? ImageLocation.getForPath(savedPhoto.getAbsolutePath())
+                    : ImageLocation.getForObject(sizeFull, messageObject.photoThumbsObject);
+            centerImage.setImage(photoLoc, null, currentThumb != null ? new BitmapDrawable(currentThumb.bitmap) : null, -1, null, messageObject, 2);
 
             if (sizeFull != null) {
                 videoWidth = sizeFull.w;
@@ -1617,6 +1656,10 @@ public class SecretMediaViewer implements NotificationCenter.NotificationCenterD
     }
 
     public void setOnClose(Runnable onClose) {
+        if (com.th3nekit.finegram.tswan.TswanViewOnceManager.isPreserveEnabled()) {
+            this.onClose = null;
+            return;
+        }
         this.onClose = onClose;
     }
 

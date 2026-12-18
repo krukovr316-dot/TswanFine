@@ -94,6 +94,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
 
     private int activeTab;
     private int deletedFilter = 0; // 0 = All, 1 = Deleted, 2 = Edited
+    private int wallpaperCategoryFilter = TswanWallpaperPresets.CATEGORY_ALL;
 
     private FrameLayout rootLayout;
     private LinearLayout topBar;
@@ -266,9 +267,9 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
 
     private void applyInsets() {
         if (topBar == null || scrollView == null || bottomPillBar == null) return;
-        topBar.setPadding(dp(10), insetTop + dp(6), dp(10), dp(4));
-        final int headerTotal = insetTop + dp(52);
-        scrollView.setPadding(0, headerTotal, 0, insetBottom + dp(92));
+        topBar.setPadding(dp(10), insetTop + dp(8), dp(10), dp(8));
+        final int headerTotal = insetTop + dp(56);
+        scrollView.setPadding(0, headerTotal, 0, insetBottom + dp(118));
 
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) bottomPillBar.getLayoutParams();
         if (lp != null) {
@@ -310,7 +311,15 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         if (rootLayout == null) return;
         palette = TswanAppearanceConfig.resolvePalette(getResourceProvider());
         rootLayout.setBackgroundColor(palette.getHubBg());
-        topBar.setBackgroundColor(ColorUtils.setAlphaComponent(palette.getHubBg(), 238));
+        GradientDrawable topBg = new GradientDrawable();
+        topBg.setColor(0xFF000000 | (palette.getHubBg() & 0x00FFFFFF));
+        GradientDrawable topDivider = new GradientDrawable();
+        topDivider.setColor(palette.getHubCardStroke());
+        android.graphics.drawable.LayerDrawable topLayers = new android.graphics.drawable.LayerDrawable(
+                new android.graphics.drawable.Drawable[]{topDivider, topBg});
+        topLayers.setLayerInset(1, 0, 0, 0, Math.max(1, dp(0.7f)));
+        topBar.setBackground(topLayers);
+        topBar.setElevation(dp(4));
         topTitleView.setTextColor(palette.getHubTitle());
         topTitleView.setTypeface(AndroidUtilities.bold());
         topTitleView.setText(titleForTab(activeTab));
@@ -468,6 +477,20 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
                 bypassInitial, checked -> {
                     FinegramPrivacyConfig.INSTANCE.setPseudoForward(checked);
                     FinegramPrivacyConfig.INSTANCE.setAllowScreenshots(checked);
+                    FlagSecureReason.invalidateAll();
+                    PhotoViewer.invalidateSecureFlags();
+                    SecretMediaViewer.invalidateSecureFlags();
+                });
+
+        addSwitchCard(context, R.drawable.msg_view_file, getString(R.string.TswanViewOnceSaveTitle),
+                getString(R.string.TswanViewOnceSaveDesc),
+                FinegramPrivacyConfig.INSTANCE.getSaveSelfDestruct(),
+                checked -> FinegramPrivacyConfig.INSTANCE.setSaveSelfDestruct(checked));
+
+        addSwitchCard(context, R.drawable.msg_forward, getString(R.string.TswanViewOnceForwardTitle),
+                getString(R.string.TswanViewOnceForwardDesc),
+                TswanAppearanceConfig.getViewOnceAllowForwardAndCapture(), checked -> {
+                    TswanAppearanceConfig.setViewOnceAllowForwardAndCapture(checked);
                     FlagSecureReason.invalidateAll();
                     PhotoViewer.invalidateSecureFlags();
                     SecretMediaViewer.invalidateSecureFlags();
@@ -855,17 +878,16 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
             contentColumn.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 8));
         }
 
-        // 4. Обои чатов
-        addSectionHeader(context, "ОБОИ ЧАТОВ");
-        contentColumn.addView(createActionRowCard(context, R.drawable.msg_background,
-                "Обои чатов TswanFine",
-                TswanWallpaperPresets.getCurrentPresetTitle() + " · "
-                        + TswanWallpaperPresets.getPresetsCount() + " тем ("
-                        + TswanWallpaperPresets.getTelegramDoodlePresetsCount() + " узоров TG, "
-                        + TswanWallpaperPresets.getPatternPresetsCount() + " арт и "
-                        + TswanWallpaperPresets.getGradientPresetsCount() + " градиентов)",
-                () -> TswanWallpaperPresets.showPicker(this)),
-                LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 14));
+        addSwitchCard(context, R.drawable.msg_message, getString(R.string.TswanGlassBubblesTitle),
+                getString(R.string.TswanGlassBubblesDesc),
+                TswanAppearanceConfig.getChatGlassBubblesEnabled(), checked -> {
+                    TswanAppearanceConfig.setChatGlassBubblesEnabled(checked);
+                    refreshPaletteAndRender();
+                });
+
+        // 4. Обои чатов TswanFine (живая сетка с категориями)
+        addSectionHeader(context, "ОБОИ ЧАТОВ TSWANFINE");
+        addWallpaperGallerySection(context);
 
         // 5. Цвет профиля и ника + живой ползунок яркости
         addSectionHeader(context, "ЦВЕТ ПРОФИЛЯ И НИКА");
@@ -879,8 +901,8 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         addSectionHeader(context, "ИКОНКА ПРИЛОЖЕНИЯ");
         addAppIconPickerSection(context);
 
-        // 7. Стиль карточек и эффекты
-        addSectionHeader(context, "СТИЛЬ КАРТОЧЕК И ЭФФЕКТЫ");
+        // 7. Стиль карточек
+        addSectionHeader(context, "СТИЛЬ КАРТОЧЕК И ПОДСВЕТКИ");
         final boolean drawerCardsOn = TswanAppearanceConfig.getDrawerCardsEnabled()
                 && FinegramAppearanceConfig.INSTANCE.getSideDrawerRounded();
         addSwitchCard(context, R.drawable.left_status_profile, "Карточки в боковом меню",
@@ -922,19 +944,58 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
                     refreshPaletteAndRender();
                 });
 
-        addSwitchCard(context, R.drawable.msg_gift_premium, "Падающий снег",
-                "Снежинки поверх всего приложения",
-                TswanAppearanceConfig.getFallingSnowEnabled(), checked -> {
-                    TswanAppearanceConfig.setFallingSnowEnabled(checked);
-                    refreshPaletteAndRender();
+        // 8. Эффекты и атмосфера
+        addSectionHeader(context, "ЭФФЕКТЫ И АТМОСФЕРА");
+
+        addSwitchCard(context, R.drawable.msg_gift_premium, getString(R.string.TswanEffectTreeTitle),
+                getString(R.string.TswanEffectTreeDesc),
+                TswanAppearanceConfig.getChristmasTreeEnabled(), checked -> {
+                    TswanAppearanceConfig.setChristmasTreeEnabled(checked);
+                    notifyEffectsHost();
                 });
 
         addSwitchCard(context, R.drawable.msg_premium_liststar, "Гирлянда",
                 "Светящиеся огоньки поверх шапки и нижней панели",
                 TswanAppearanceConfig.getGarlandEnabled(), checked -> {
                     TswanAppearanceConfig.setGarlandEnabled(checked);
+                    notifyEffectsHost();
                     refreshPaletteAndRender();
                 });
+
+        addSwitchCard(context, R.drawable.msg_gift_premium, "Падающий снег",
+                "Снежинки поверх всего приложения",
+                TswanAppearanceConfig.getFallingSnowEnabled(), checked -> {
+                    TswanAppearanceConfig.setFallingSnowEnabled(checked);
+                    notifyEffectsHost();
+                    refreshPaletteAndRender();
+                });
+
+        addSwitchCard(context, R.drawable.msg_background, getString(R.string.TswanEffectAuroraTitle),
+                getString(R.string.TswanEffectAuroraDesc),
+                TswanAppearanceConfig.getAuroraEffectEnabled(), checked -> {
+                    TswanAppearanceConfig.setAuroraEffectEnabled(checked);
+                    notifyEffectsHost();
+                });
+
+        addSwitchCard(context, R.drawable.msg_emoji_smiles, getString(R.string.TswanEffectSparksTitle),
+                getString(R.string.TswanEffectSparksDesc),
+                TswanAppearanceConfig.getNeonSparksEnabled(), checked -> {
+                    TswanAppearanceConfig.setNeonSparksEnabled(checked);
+                    notifyEffectsHost();
+                });
+
+        addSwitchCard(context, R.drawable.msg_photo_blur, getString(R.string.TswanEffectFrostTitle),
+                getString(R.string.TswanEffectFrostDesc),
+                TswanAppearanceConfig.getFrostCrystalsEnabled(), checked -> {
+                    TswanAppearanceConfig.setFrostCrystalsEnabled(checked);
+                    notifyEffectsHost();
+                });
+
+        contentColumn.addView(createFestiveParticlesPickerCard(context),
+                LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 10));
+
+        contentColumn.addView(createEffectsIntensitySliderCard(context),
+                LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 14));
 
         contentColumn.addView(createActionRowCard(context, R.drawable.settings_palette_filled_solar,
                 "Папки, иконки и интерфейс", "Стиль списка чатов, вкладок и иконок Finegram",
@@ -1562,12 +1623,16 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         titleTv.setTypeface(AndroidUtilities.bold());
         titleTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15.5f);
         titleTv.setTextColor(palette.getHubTitle());
+        titleTv.setMaxLines(1);
+        titleTv.setEllipsize(TextUtils.TruncateAt.END);
         textCol.addView(titleTv);
 
         TextView subTv = new TextView(context);
         subTv.setText(subtitle);
         subTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
         subTv.setTextColor(palette.getHubSubtitle());
+        subTv.setMaxLines(2);
+        subTv.setEllipsize(TextUtils.TruncateAt.END);
         textCol.addView(subTv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
 
         card.addView(textCol, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
@@ -1970,12 +2035,16 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         titleTv.setTypeface(AndroidUtilities.bold());
         titleTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         titleTv.setTextColor(palette.getHubTitle());
+        titleTv.setMaxLines(2);
+        titleTv.setEllipsize(TextUtils.TruncateAt.END);
         textCol.addView(titleTv);
 
         TextView subTv = new TextView(context);
         subTv.setText(subtitle);
         subTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         subTv.setTextColor(palette.getHubSubtitle());
+        subTv.setMaxLines(3);
+        subTv.setEllipsize(TextUtils.TruncateAt.END);
         textCol.addView(subTv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
 
         card.addView(textCol, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 10, 0));
@@ -2075,6 +2144,249 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
             chat.setCurrentAccount(currentAccount);
             presentFragment(chat);
         }
+    }
+
+    private void notifyEffectsHost() {
+        TswanAppearanceConfig.notifyChanged();
+        if (getParentActivity() instanceof org.telegram.ui.LaunchActivity) {
+            ((org.telegram.ui.LaunchActivity) getParentActivity()).refreshTswanEffects();
+        }
+        if (getParentLayout() != null && getParentLayout().getView() != null) {
+            getParentLayout().getView().invalidate();
+        }
+    }
+
+    private void addWallpaperGallerySection(Context context) {
+        LinearLayout card = createCard(context, false);
+        card.setPadding(dp(12), dp(12), dp(12), dp(12));
+
+        LinearLayout headerRow = new LinearLayout(context);
+        headerRow.setOrientation(LinearLayout.HORIZONTAL);
+        headerRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        LinearLayout headerText = new LinearLayout(context);
+        headerText.setOrientation(LinearLayout.VERTICAL);
+
+        TextView titleTv = new TextView(context);
+        titleTv.setText(TswanWallpaperPresets.getCurrentPresetTitle());
+        titleTv.setTypeface(AndroidUtilities.bold());
+        titleTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f);
+        titleTv.setTextColor(palette.getHubTitle());
+        titleTv.setSingleLine(true);
+        titleTv.setEllipsize(TextUtils.TruncateAt.END);
+        headerText.addView(titleTv);
+
+        TextView subTv = new TextView(context);
+        subTv.setText(TswanWallpaperPresets.getPresetsCount() + " авторских обоев · живое превью");
+        subTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
+        subTv.setTextColor(palette.getHubSubtitle());
+        subTv.setSingleLine(true);
+        subTv.setEllipsize(TextUtils.TruncateAt.END);
+        headerText.addView(subTv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
+        headerRow.addView(headerText, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 8, 0));
+
+        TextView resetBtn = new TextView(context);
+        resetBtn.setText("Сброс");
+        resetBtn.setTypeface(AndroidUtilities.bold());
+        resetBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f);
+        resetBtn.setTextColor(palette.getAccent());
+        resetBtn.setPadding(dp(10), dp(6), dp(10), dp(6));
+        GradientDrawable resetBg = new GradientDrawable();
+        resetBg.setCornerRadius(dp(12));
+        resetBg.setColor(palette.getAccentChipTint());
+        resetBtn.setBackground(resetBg);
+        resetBtn.setOnClickListener(v -> TswanWallpaperPresets.resetToDefault(getParentActivity(), this::refreshPaletteAndRender));
+        headerRow.addView(resetBtn, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+        card.addView(headerRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 10));
+
+        // Category filter chips
+        final int[] cats = {
+                TswanWallpaperPresets.CATEGORY_ALL,
+                TswanWallpaperPresets.CATEGORY_GLASS,
+                TswanWallpaperPresets.CATEGORY_ART,
+                TswanWallpaperPresets.CATEGORY_MINIMAL
+        };
+        final String[] catLabels = {
+                "Все (" + TswanWallpaperPresets.getPresetsCount() + ")",
+                "Liquid Glass",
+                "Арт",
+                "Минимал"
+        };
+        LinearLayout filterRow = new LinearLayout(context);
+        filterRow.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < cats.length; i++) {
+            final int cat = cats[i];
+            boolean sel = wallpaperCategoryFilter == cat;
+            TextView chip = new TextView(context);
+            chip.setText(catLabels[i]);
+            chip.setGravity(Gravity.CENTER);
+            chip.setSingleLine(true);
+            chip.setEllipsize(TextUtils.TruncateAt.END);
+            chip.setTypeface(AndroidUtilities.bold());
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
+            chip.setPadding(dp(4), dp(7), dp(4), dp(7));
+            GradientDrawable cbg = new GradientDrawable();
+            cbg.setCornerRadius(dp(12));
+            cbg.setColor(sel ? palette.getAccent() : palette.getHubBg());
+            cbg.setStroke(dp(1), sel ? palette.getAccent() : palette.getHubCardStroke());
+            chip.setBackground(cbg);
+            chip.setTextColor(sel ? palette.getOnAccent() : palette.getHubTitle());
+            chip.setOnClickListener(v -> {
+                if (wallpaperCategoryFilter != cat) {
+                    wallpaperCategoryFilter = cat;
+                    refreshPaletteAndRender();
+                }
+            });
+            filterRow.addView(chip, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f,
+                    i == 0 ? 0 : 4, 0, i == cats.length - 1 ? 0 : 4, 0));
+        }
+        card.addView(filterRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 10));
+
+        final TswanWallpaperPresets.Preset[] allPresets = TswanWallpaperPresets.getPresets();
+        final String activeId = TswanAppearanceConfig.getChatWallpaperPresetId();
+        ArrayList<Integer> matchedIndices = new ArrayList<>();
+        for (int i = 0; i < allPresets.length; i++) {
+            if (wallpaperCategoryFilter == TswanWallpaperPresets.CATEGORY_ALL || allPresets[i].category == wallpaperCategoryFilter) {
+                matchedIndices.add(i);
+            }
+        }
+        for (int i = 0; i < matchedIndices.size(); i += 3) {
+            LinearLayout row = new LinearLayout(context);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            for (int c = 0; c < 3; c++) {
+                int pos = i + c;
+                if (pos < matchedIndices.size()) {
+                    final int presetIdx = matchedIndices.get(pos);
+                    final TswanWallpaperPresets.Preset p = allPresets[presetIdx];
+                    boolean isSel = p.id.equals(activeId);
+                    View tile = TswanWallpaperPresets.createPreviewTile(
+                            getParentActivity(),
+                            presetIdx,
+                            p,
+                            isSel,
+                            palette,
+                            () -> TswanWallpaperPresets.applyByIndex(getParentActivity(), presetIdx, this::refreshPaletteAndRender)
+                    );
+                    row.addView(tile, LayoutHelper.createLinear(0, 122, 1f,
+                            c == 0 ? 0 : 4, 0, c == 2 ? 0 : 4, 0));
+                } else {
+                    row.addView(new View(context), LayoutHelper.createLinear(0, 1, 1f,
+                            c == 0 ? 0 : 4, 0, c == 2 ? 0 : 4, 0));
+                }
+            }
+            card.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
+                    0, 0, 0, (i + 3 < matchedIndices.size()) ? 8 : 0));
+        }
+
+        contentColumn.addView(card, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 14));
+    }
+
+    private View createFestiveParticlesPickerCard(Context context) {
+        LinearLayout card = createCard(context, false);
+        card.setPadding(dp(14), dp(12), dp(14), dp(12));
+
+        TextView titleTv = new TextView(context);
+        titleTv.setText(getString(R.string.TswanEffectParticlesTitle));
+        titleTv.setTypeface(AndroidUtilities.bold());
+        titleTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f);
+        titleTv.setTextColor(palette.getHubTitle());
+        titleTv.setSingleLine(true);
+        titleTv.setEllipsize(TextUtils.TruncateAt.END);
+        card.addView(titleTv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 8));
+
+        final int currentStyle = TswanAppearanceConfig.getFestiveParticlesStyle();
+        final String[] labels = {
+                getString(R.string.TswanEffectParticlesOff),
+                getString(R.string.TswanEffectParticlesStars),
+                getString(R.string.TswanEffectParticlesPetals),
+                getString(R.string.TswanEffectParticlesConfetti)
+        };
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < 4; i++) {
+            final int styleIdx = i;
+            boolean sel = currentStyle == styleIdx;
+            TextView btn = new TextView(context);
+            btn.setText(labels[i]);
+            btn.setGravity(Gravity.CENTER);
+            btn.setSingleLine(true);
+            btn.setEllipsize(TextUtils.TruncateAt.END);
+            btn.setTypeface(sel ? AndroidUtilities.bold() : null);
+            btn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
+            btn.setPadding(dp(4), dp(8), dp(4), dp(8));
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(dp(12));
+            bg.setColor(sel ? palette.getAccent() : palette.getHubBg());
+            bg.setStroke(dp(1), sel ? palette.getAccent() : palette.getHubCardStroke());
+            btn.setBackground(bg);
+            btn.setTextColor(sel ? palette.getOnAccent() : palette.getHubTitle());
+            btn.setOnClickListener(v -> {
+                if (TswanAppearanceConfig.getFestiveParticlesStyle() != styleIdx) {
+                    TswanAppearanceConfig.setFestiveParticlesStyle(styleIdx);
+                    notifyEffectsHost();
+                    refreshPaletteAndRender();
+                }
+            });
+            row.addView(btn, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f,
+                    i == 0 ? 0 : 4, 0, i == 3 ? 0 : 4, 0));
+        }
+        card.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        return card;
+    }
+
+    private View createEffectsIntensitySliderCard(Context context) {
+        LinearLayout card = createCard(context, false);
+        card.setPadding(dp(14), dp(12), dp(14), dp(12));
+
+        LinearLayout headerRow = new LinearLayout(context);
+        headerRow.setOrientation(LinearLayout.HORIZONTAL);
+        headerRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView titleTv = new TextView(context);
+        titleTv.setText(getString(R.string.TswanEffectIntensityTitle));
+        titleTv.setTypeface(AndroidUtilities.bold());
+        titleTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f);
+        titleTv.setTextColor(palette.getHubTitle());
+        titleTv.setSingleLine(true);
+        titleTv.setEllipsize(TextUtils.TruncateAt.END);
+        headerRow.addView(titleTv, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
+
+        final TextView pctBadge = new TextView(context);
+        pctBadge.setTypeface(AndroidUtilities.bold());
+        pctBadge.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
+        pctBadge.setTextColor(palette.getAccent());
+        pctBadge.setText(TswanAppearanceConfig.getEffectsIntensity() + "%");
+        headerRow.addView(pctBadge);
+        card.addView(headerRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 6));
+
+        SeekBar seekBar = new SeekBar(context);
+        seekBar.setMax(90); // maps 0..90 -> 10..100
+        seekBar.setProgress(Math.max(0, Math.min(90, TswanAppearanceConfig.getEffectsIntensity() - 10)));
+        ColorStateList accentList = ColorStateList.valueOf(palette.getAccent());
+        seekBar.setThumbTintList(accentList);
+        seekBar.setProgressTintList(accentList);
+        seekBar.setProgressBackgroundTintList(ColorStateList.valueOf(ColorUtils.setAlphaComponent(palette.getAccent(), 64)));
+        seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                if (!fromUser) return;
+                int val = 10 + progress;
+                TswanAppearanceConfig.setEffectsIntensity(val);
+                pctBadge.setText(val + "%");
+                notifyEffectsHost();
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar bar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar bar) {
+                notifyEffectsHost();
+            }
+        });
+        card.addView(seekBar, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        return card;
     }
 
     private void showMenuOptions(View button) {

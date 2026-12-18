@@ -35,7 +35,7 @@ import com.th3nekit.finegram.core.helpers.FGResourcesHelper;
 
 public final class FGClientUpdates {
 
-    public static final String MANIFEST_URL = "https://th3web.com/finegram/update.json";
+    public static final String MANIFEST_URL = "";
 
     private static final int CONNECT_TIMEOUT_MS = 12_000;
     private static final int READ_TIMEOUT_MS = 20_000;
@@ -254,7 +254,7 @@ public final class FGClientUpdates {
     }
 
     public static void refreshInstalledChangelog(Runnable callback) {
-        if (!TextUtils.isEmpty(getInstalledChangelog())) {
+        if (TextUtils.isEmpty(MANIFEST_URL) || !TextUtils.isEmpty(getInstalledChangelog())) {
             AndroidUtilities.runOnUIThread(callback);
             return;
         }
@@ -268,6 +268,9 @@ public final class FGClientUpdates {
     }
 
     private static JSONObject readManifest() throws Exception {
+        if (TextUtils.isEmpty(MANIFEST_URL)) {
+            return new JSONObject();
+        }
         final JSONObject root = new JSONObject(readText(MANIFEST_URL));
         final JSONObject release = root.optJSONObject("release");
         final JSONObject beta = root.optJSONObject("beta");
@@ -291,6 +294,12 @@ public final class FGClientUpdates {
     }
 
     public static void check(Callback callback) {
+        if (TextUtils.isEmpty(MANIFEST_URL)) {
+            AndroidUtilities.runOnUIThread(() -> {
+                if (callback != null) callback.onResult(null, null);
+            });
+            return;
+        }
         Utilities.globalQueue.postRunnable(() -> {
             Update update = null;
             String error = null;

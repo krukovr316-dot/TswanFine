@@ -652,6 +652,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             }
         });
         actionBarLayout.setDelegate(this);
+        org.telegram.ui.TswanWallpaperPresets.migrateLegacyWallpaperIfNeeded(this);
         Theme.loadWallpaper(true);
         com.th3nekit.finegram.tswan.TswanAppearanceConfig.applyGlobalPalette(true);
 
@@ -7502,6 +7503,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             VoIPPiPView.getInstance().onPause();
         }
         SpoilerEffect2.pause(true);
+        if (tswanEffectsOverlay != null) {
+            tswanEffectsOverlay.setPaused(true);
+        }
 
     }
 
@@ -7861,6 +7865,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             PhotoViewer.getInstance().onResume();
         }
         StoryRecorder.onResume();
+        if (tswanEffectsOverlay != null) {
+            tswanEffectsOverlay.setPaused(false);
+        }
         if (UserConfig.getInstance(UserConfig.selectedAccount).unacceptedTermsOfService != null) {
             showTosActivity(UserConfig.selectedAccount, UserConfig.getInstance(UserConfig.selectedAccount).unacceptedTermsOfService);
         }

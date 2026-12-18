@@ -4169,10 +4169,12 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     private boolean shouldSecureWindow(MessageObject messageObject, boolean secretChat) {
+        final boolean viewOnceCaptureAllowed = messageObject != null
+                && com.th3nekit.finegram.tswan.TswanViewOnceManager.canCaptureOrForward(messageObject);
         return SharedConfig.passcodeHash.length() > 0 && !SharedConfig.allowScreenCapture ||
-                secretChat && !FinegramPrivacyConfig.INSTANCE.getAllowScreenshots() ||
+                secretChat && !FinegramPrivacyConfig.INSTANCE.getAllowScreenshots() && !viewOnceCaptureAllowed ||
                 avatarsDialogId != 0 && MessagesController.getInstance(currentAccount).isPeerNoForwards(avatarsDialogId) ||
-                messageObject != null && (MessagesController.getInstance(currentAccount).isPeerNoForwards(messageObject.getDialogId()) ||
+                !viewOnceCaptureAllowed && messageObject != null && (MessagesController.getInstance(currentAccount).isPeerNoForwards(messageObject.getDialogId()) ||
                         messageObject.messageOwner != null && messageObject.messageOwner.noforwards ||
                         messageObject.type == MessageObject.TYPE_PAID_MEDIA || messageObject.hasRevealedExtendedMedia() ||
                         messageObject.isSecretMedia() && !DialogObject.isEncryptedDialog(messageObject.getDialogId())) ||

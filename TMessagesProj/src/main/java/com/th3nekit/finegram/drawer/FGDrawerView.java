@@ -12,6 +12,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
@@ -455,6 +456,10 @@ public class FGDrawerView extends LinearLayout {
         private final Paint surfacePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint outlinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF surfaceBounds = new RectF();
+        private final Paint treeFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint treeOutlinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint treeLightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path treePath = new Path();
 
         HeaderView(Context context) {
             super(context);
@@ -511,6 +516,19 @@ public class FGDrawerView extends LinearLayout {
                 canvas.drawRoundRect(surfaceBounds, radius, radius, surfacePaint);
                 canvas.drawRoundRect(surfaceBounds, radius, radius, glowPaint);
                 canvas.drawRoundRect(surfaceBounds, radius, radius, outlinePaint);
+            }
+            if (com.th3nekit.finegram.tswan.TswanAppearanceConfig.getChristmasTreeEnabled()
+                    && getWidth() > AndroidUtilities.dp(140)) {
+                final float cx = org.telegram.messenger.LocaleController.isRTL
+                        ? surfaceBounds.left + AndroidUtilities.dp(74)
+                        : surfaceBounds.right - AndroidUtilities.dp(74);
+                final float bottomY = surfaceBounds.top + AndroidUtilities.dp(50);
+                com.th3nekit.finegram.tswan.TswanEffectsOverlay.drawNeonChristmasTree(
+                        canvas, cx, bottomY, AndroidUtilities.dp(40), android.os.SystemClock.uptimeMillis(),
+                        treeFillPaint, treeOutlinePaint, treeLightPaint, treePath);
+                if (isAttachedToWindow() && animationsEnabled() && getWindowVisibility() == VISIBLE && FGDrawerView.this.getVisibility() == VISIBLE) {
+                    postInvalidateOnAnimation();
+                }
             }
         }
     }
