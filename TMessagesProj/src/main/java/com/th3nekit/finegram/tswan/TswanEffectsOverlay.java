@@ -14,14 +14,8 @@ import android.view.View;
 import androidx.core.graphics.ColorUtils;
 
 import org.telegram.messenger.AndroidUtilities;
-import android.content.BroadcastReceiver;
-import android.content.Intent;
-import android.content.IntentFilter;
-import android.os.PowerManager;
-
-import androidx.core.content.ContextCompat;
-import org.telegram.ui.ActionBar.BaseFragment;
-import org.telegram.ui.LaunchActivity;
+import org.telegram.messenger.LiteMode;
+import org.telegram.messenger.SharedConfig;
 
 import java.util.Random;
 
@@ -100,40 +94,6 @@ public class TswanEffectsOverlay extends View {
     private float intensityScale = 0.7f;
     private int cachedAccentColor = 0xFF3B82F6;
     private boolean appPaused = false;
-    private long runningTime;
-    private final BroadcastReceiver power = new BroadcastReceiver() {
-        @Override public void onReceive(Context context, Intent intent) {
-            TswanPerformance.applyWindow(AndroidUtilities.findActivity(getContext()));
-            lastFrameMs = 0;
-            invalidate();
-        }
-    };
-
-    @Override protected void onAttachedToWindow() {
-        super.onAttachedToWindow();
-        ContextCompat.registerReceiver(getContext(), power, new IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
-                ContextCompat.RECEIVER_NOT_EXPORTED);
-    }
-
-    @Override protected void onDetachedFromWindow() {
-        getContext().unregisterReceiver(power);
-        lastFrameMs = 0;
-        super.onDetachedFromWindow();
-    }
-
-    @Override public void onWindowFocusChanged(boolean focused) {
-        super.onWindowFocusChanged(focused);
-        lastFrameMs = 0;
-        if (focused && isAnyActive()) invalidate();
-    }
-
-    // Only decorate the visible main surfaces. A sheet or a secondary fragment suspends the loop.
-    private boolean canDrawEffects() {
-        BaseFragment top = LaunchActivity.getLastFragment();
-        return top != null && !top.isPaused() && (top instanceof org.telegram.ui.MainTabsActivity
-                || top instanceof org.telegram.ui.DialogsActivity || top instanceof org.telegram.ui.ChatActivity
-                || top instanceof org.telegram.ui.ProfileActivity || top instanceof TswanFineSettingsHubActivity);
-    }
 
     public TswanEffectsOverlay(Context context) {
         super(context);
@@ -183,7 +143,6 @@ public class TswanEffectsOverlay extends View {
         if (garlandEnabled) ensureGarlandInitialized();
         if (neonSparksEnabled) ensureSparksInitialized();
         if (festiveStyle != 0) ensureFestiveInitialized();
-        prepareShaders(lastW, lastH);
         setVisibility(enabled ? VISIBLE : GONE);
         lastFrameMs = 0L;
         if (enabled && !appPaused && isAttachedToWindow() && getWindowVisibility() == VISIBLE) {
@@ -247,7 +206,6 @@ public class TswanEffectsOverlay extends View {
         if (w <= 0 || h <= 0) return;
         lastW = w;
         lastH = h;
-        prepareShaders(w, h);
         if (snowEnabled) seedFlakes(w, h);
         if (neonSparksEnabled) seedSparks(w, h);
         if (festiveStyle != 0) seedFestive(w, h);
@@ -310,20 +268,18 @@ public class TswanEffectsOverlay extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (!isAnyActive() || appPaused || !canDrawEffects()) return;
+        if (!isAnyActive()) return;
         final int w = getWidth();
         final int h = getHeight();
         if (w <= 0 || h <= 0) return;
 
-        final int cadence = TswanPerformance.frameMillis();
-        final boolean animationsOn = cadence > 0 && hasWindowFocus();
+        final boolean animationsOn = SharedConfig.animationsEnabled() && !LiteMode.isPowerSaverApplied() && !appPaused;
         final long now = SystemClock.uptimeMillis();
         final float dt = (!animationsOn || lastFrameMs == 0L)
                 ? 0f
                 : Math.min(0.05f, Math.max(0f, (now - lastFrameMs) / 1000f));
         lastFrameMs = now;
-        runningTime += (long) (dt * 1000 + .5f);
-        final float t = runningTime / 1000f;
+        final float t = now / 1000f;
 
         if (frostCrystalsEnabled) {
             drawFrostCrystals(canvas, w, h, t);
@@ -334,8 +290,9 @@ public class TswanEffectsOverlay extends View {
         }
 
         if (garlandEnabled) {
+            ensureGarlandInitialized();
             final float top = Math.max(AndroidUtilities.dp(4), AndroidUtilities.statusBarHeight * 0.42f);
-            drawGarlandStrip(canvas, AndroidUtilities.dp(8), w - AndroidUtilities.dp(8), top, runningTime,
+            drawGarlandStrip(canvas, AndroidUtilities.dp(8), w - AndroidUtilities.dp(8), top, now,
                     wirePaint, glowPaint, bulbPaint, wirePath, bulbGlows, AndroidUtilities.dpf2(7f));
         }
 
@@ -351,13 +308,14 @@ public class TswanEffectsOverlay extends View {
             drawFestiveParticles(canvas, w, h, t, dt);
         }
 
-        if (animationsOn) TswanPerformance.nextFrame(this, cadence);
+        if (animationsOn && isAttachedToWindow() && getWindowVisibility() == VISIBLE && isShown()) {
+            postInvalidateOnAnimation();
+        }
     }
 
-    private void prepareShaders(int w, int h) {
-        if (w <= 0 || h <= 0) return;
+    private void drawAurora(Canvas canvas, int w, float t) {
         final float bandH = AndroidUtilities.statusBarHeight + AndroidUtilities.dp(118);
-        if (auroraEnabled && (auroraShader1 == null || auroraCachedW != w || auroraCachedAccent != cachedAccentColor)) {
+        if (auroraShader1 == null || auroraCachedW != w || auroraCachedAccent != cachedAccentColor) {
             auroraCachedW = w;
             auroraCachedAccent = cachedAccentColor;
             auroraShader1 = new LinearGradient(0, 0, w, bandH,
@@ -368,20 +326,6 @@ public class TswanEffectsOverlay extends View {
                     new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP);
         }
 
-        final float rCorner = AndroidUtilities.dp(130);
-        if (frostCrystalsEnabled && (cornerFrostGlows == null || frostCachedW != w || frostCachedH != h)) {
-            frostCachedW = w;
-            frostCachedH = h;
-            cornerFrostGlows = new RadialGradient[]{
-                    new RadialGradient(0, 0, rCorner, 0x32CBEFFF, 0x00CBEFFF, Shader.TileMode.CLAMP),
-                    new RadialGradient(w, 0, rCorner, 0x32CBEFFF, 0x00CBEFFF, Shader.TileMode.CLAMP),
-                    new RadialGradient(0, h, rCorner, 0x2ACBEFFF, 0x00CBEFFF, Shader.TileMode.CLAMP),
-                    new RadialGradient(w, h, rCorner, 0x2ACBEFFF, 0x00CBEFFF, Shader.TileMode.CLAMP)
-            };
-        }
-    }
-
-    private void drawAurora(Canvas canvas, int w, float t) {
         final float amp = AndroidUtilities.dp(22);
         final float yBase1 = AndroidUtilities.statusBarHeight + AndroidUtilities.dp(46);
         auroraPath.rewind();
@@ -418,7 +362,17 @@ public class TswanEffectsOverlay extends View {
     }
 
     private void drawFrostCrystals(Canvas canvas, int w, int h, float t) {
-        final float rCorner = AndroidUtilities.dpf2(130);
+        final float rCorner = AndroidUtilities.dp(130);
+        if (cornerFrostGlows == null || frostCachedW != w || frostCachedH != h) {
+            frostCachedW = w;
+            frostCachedH = h;
+            cornerFrostGlows = new RadialGradient[]{
+                    new RadialGradient(0, 0, rCorner, 0x32CBEFFF, 0x00CBEFFF, Shader.TileMode.CLAMP),
+                    new RadialGradient(w, 0, rCorner, 0x32CBEFFF, 0x00CBEFFF, Shader.TileMode.CLAMP),
+                    new RadialGradient(0, h, rCorner, 0x2ACBEFFF, 0x00CBEFFF, Shader.TileMode.CLAMP),
+                    new RadialGradient(w, h, rCorner, 0x2ACBEFFF, 0x00CBEFFF, Shader.TileMode.CLAMP)
+            };
+        }
         final float shimmer = 0.82f + 0.18f * (float) Math.sin(t * 1.4f);
         final int radialAlpha = (int) (210 * intensityScale * shimmer);
         frostPaint.setAlpha(radialAlpha);
@@ -461,7 +415,8 @@ public class TswanEffectsOverlay extends View {
     }
 
     private void drawSparks(Canvas canvas, int w, int h, float t, float dt) {
-        final int activeCount = Math.max(8, Math.round(SPARK_COUNT * intensityScale * (TswanPerformance.lite() ? .45f : 1f)));
+        ensureSparksInitialized();
+        final int activeCount = Math.max(8, Math.round(SPARK_COUNT * intensityScale));
         for (int i = 0; i < activeCount; i++) {
             Spark s = sparks[i];
             s.x += (s.vx + (float) Math.sin(t * 1.4f + s.phase) * AndroidUtilities.dpf2(8f)) * dt;
@@ -486,7 +441,8 @@ public class TswanEffectsOverlay extends View {
     }
 
     private void drawSnow(Canvas canvas, int w, int h, float t, float dt) {
-        final int activeCount = Math.max(10, Math.round(SNOW_COUNT * intensityScale * (TswanPerformance.lite() ? .45f : 1f)));
+        ensureSnowInitialized();
+        final int activeCount = Math.max(10, Math.round(SNOW_COUNT * intensityScale));
         for (int i = 0; i < activeCount; i++) {
             Flake f = flakes[i];
             f.y += f.vy * dt;
@@ -505,7 +461,8 @@ public class TswanEffectsOverlay extends View {
     }
 
     private void drawFestiveParticles(Canvas canvas, int w, int h, float t, float dt) {
-        final int activeCount = Math.max(8, Math.round(FESTIVE_COUNT * intensityScale * (TswanPerformance.lite() ? .45f : 1f)));
+        ensureFestiveInitialized();
+        final int activeCount = Math.max(8, Math.round(FESTIVE_COUNT * intensityScale));
         for (int i = 0; i < activeCount; i++) {
             FestiveParticle p = festive[i];
             if (festiveStyle == 1) {

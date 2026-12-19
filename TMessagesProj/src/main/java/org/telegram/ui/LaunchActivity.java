@@ -1262,12 +1262,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         return fireworksOverlay;
     }
 
-    public void updateTswanEffectVisibility() {
-        if (tswanEffectsOverlay != null && tswanEffectsOverlay.getVisibility() == View.VISIBLE) {
-            tswanEffectsOverlay.postInvalidateOnAnimation();
-        }
-    }
-
     public void refreshTswanEffects() {
         if (tswanEffectsOverlay != null) {
             tswanEffectsOverlay.refreshState();
@@ -7039,7 +7033,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     private Utilities.Callback<Boolean> onPowerSaverCallback;
 
     private void onPowerSaver(boolean applied) {
-        if (tswanEffectsOverlay != null) tswanEffectsOverlay.invalidate();
         if (actionBarLayout == null || !applied || LiteMode.getPowerSaverLevel() >= 100) {
             return;
         }
@@ -7813,7 +7806,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         super.onResume();
         WidgetMedia.onAppPaused(false);
         isResumed = true;
-        com.th3nekit.finegram.tswan.TswanPerformance.applyWindow(this);
         com.th3nekit.finegram.multichat.ChatModes.onActivityVisibilityChanged(this, true, hasWindowFocus());
         instance = this;
         com.th3nekit.finegram.plugins.FGPluginsDispatcher.onAppResume();
@@ -7980,7 +7972,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     public void onConfigurationChanged(Configuration newConfig) {
         AndroidUtilities.checkDisplaySize(this, newConfig);
         orientationController.update();
-        com.th3nekit.finegram.tswan.TswanPerformance.applyWindow(this);
+        AndroidUtilities.setPreferredMaxRefreshRate(getWindow());
         super.onConfigurationChanged(newConfig);
         PipCoordinator.getInstance().onConfigurationChanged(newConfig);
         AndroidUtilities.resetTabletFlag();
@@ -8204,7 +8196,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             fragment.showDialog(dialog);
             dialog.setCanceledOnTouchOutside(false);
         } else if (id == NotificationCenter.didSetNewTheme) {
-            com.th3nekit.finegram.tswan.TswanRenderCache.clear();
             // Theme.refreshThemeColors installs TswanFine's palette synchronously before
             // posting this event. Do not recapture the already-overridden colors as a base.
             com.th3nekit.finegram.tswan.TswanAppearanceConfig.applyGlobalPalette(args.length < 2);
@@ -8437,7 +8428,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 onThemeLoadFinish();
             }
         } else if (id == NotificationCenter.screenStateChanged) {
-            if (tswanEffectsOverlay != null) tswanEffectsOverlay.setPaused(!isResumed || !ApplicationLoader.isScreenOn);
             if (ApplicationLoader.mainInterfacePaused) {
                 return;
             }
@@ -9277,17 +9267,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     @Override
-    public void onTrimMemory(int level) {
-        super.onTrimMemory(level);
-        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
-            com.th3nekit.finegram.tswan.TswanRenderCache.clear();
-        }
-    }
-
-    @Override
     public void onLowMemory() {
         super.onLowMemory();
-        com.th3nekit.finegram.tswan.TswanRenderCache.clear();
         if (actionBarLayout != null) {
             actionBarLayout.onLowMemory();
             if (AndroidUtilities.isTablet()) {

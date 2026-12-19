@@ -8,8 +8,6 @@
 
 package org.telegram.ui.Cells;
 
-import com.th3nekit.finegram.tswan.TswanUiIcons;
-
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.animation.Animator;
@@ -695,7 +693,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         imageView.setVisibility(VISIBLE);
         imageView.setPadding(dp(2), dp(2), dp(2), dp(2));
         imageView.setTranslationX(dp(LocaleController.isRTL ? 0 : -3));
-        TswanUiIcons.bind(imageView, resId);
+        imageView.setImageResource(resId);
         iconKeyColors = false;
         imageView.setColorFilter(new PorterDuffColorFilter(MonetHelper.getSettingsIconForegroundColor(Color.WHITE), PorterDuff.Mode.SRC_IN));
 

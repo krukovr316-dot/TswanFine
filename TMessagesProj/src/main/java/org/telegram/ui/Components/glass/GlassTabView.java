@@ -1,7 +1,5 @@
 package org.telegram.ui.Components.glass;
 
-import com.th3nekit.finegram.tswan.TswanUiIcons;
-
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -137,7 +135,6 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
     private boolean hasGestureSelectedOverride;
     private float gestureSelectedOverride;
-    private final com.th3nekit.finegram.tswan.TswanGlassSurface tswanGlass = new com.th3nekit.finegram.tswan.TswanGlassSurface();
     private boolean skipDrawSelector;
 
     public void setGestureSelectedOverride(float gestureSelectedOverride, boolean allow) {
@@ -160,11 +157,14 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         if (selectedFactor > 0 && !skipDrawSelector) {
             final float alpha = AnimatorUtils.DECELERATE_INTERPOLATOR.getInterpolation(selectedFactor);
 
-            tmpRectF.set(dpf2(1), dpf2(1), viewWidth - dpf2(1), getHeight() - dpf2(1));
-            if (!tmpRectF.isEmpty()) {
-                tswanGlass.tab(canvas, tmpRectF, colorSelected, MathUtils.clamp(alpha * attachScale, 0f, 1f),
-                        MathUtils.clamp(selectedFactor, 0f, 1f));
-            }
+            paintCounterBackground.setColor(Theme.multAlpha(colorSelected, 0.09f * alpha));
+            tmpRectF.set(0, 0, viewWidth, getHeight());
+            final float r = Math.min(tmpRectF.width(), tmpRectF.height()) / 2f;
+            final float s = lerp(0.6f, 1, selectedFactor) * MathUtils.clamp(attachScale, 0, 1);
+            canvas.save();
+            canvas.scale(s, s, tmpRectF.centerX(), tmpRectF.centerY());
+            canvas.drawRoundRect(tmpRectF, r, r, paintCounterBackground);
+            canvas.restore();
         }
 
         final float hasCounter = (usePremiumCounter ? 1f : isHasCounterAnimator.getFloatValue()) * attachScale;
@@ -173,16 +173,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             canvas.saveLayer(0, 0, viewWidth, getHeight(), null);
         }
 
-        if (selectedFactor > 0f && selectedFactor < 1f && !skipDrawSelector && !com.th3nekit.finegram.tswan.TswanPerformance.lite()) {
-            float lift = 4f * selectedFactor * (1f - selectedFactor);
-            canvas.save();
-            canvas.translate(0, -dpf2(1.65f) * lift);
-            canvas.scale(1 + .035f * lift, 1 + .035f * lift, viewWidth * .5f, getHeight() * .5f);
-            super.dispatchDraw(canvas);
-            canvas.restore();
-        } else {
-            super.dispatchDraw(canvas);
-        }
+        super.dispatchDraw(canvas);
 
         if (hasCounter > 0) {
             canvas.save();
@@ -244,7 +235,6 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     }
 
     public void setSelected(boolean selected, boolean animated) {
-        animated = animated && com.th3nekit.finegram.tswan.TswanPerformance.frameMillis() > 0;
         isSelectedAnimator.setValue(selected, animated);
         checkPlayAnimation(animated);
 
@@ -269,13 +259,12 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final int color = ColorUtils.blendARGB(colorDefault, colorSelected, isSelectedAnimator.getFloatValue());
         final int colorText = ColorUtils.blendARGB(colorDefault, colorSelectedText, isSelectedAnimator.getFloatValue());
 
+        final PorterDuffColorFilter filter = new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN);
         if (backupImageView != null && needUpdateBackupViewColor) {
-            backupImageView.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+            backupImageView.setColorFilter(filter);
             backupImageView.invalidate();
         }
-        if (!TswanUiIcons.tint(imageView, color)) {
-            imageView.setColorFilter(color, PorterDuff.Mode.SRC_IN);
-        }
+        imageView.setColorFilter(filter);
         textView.setTextColor(colorText);
     }
 
@@ -338,11 +327,6 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         }
 
         if (tabAnimation == null) {
-            return;
-        }
-
-        if (TswanUiIcons.dock(imageView, tabAnimation)) {
-            applyColors();
             return;
         }
 
@@ -733,7 +717,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         GlassTabView tab = new GlassTabView(context);
         tab.resourcesProvider = resourcesProvider;
 
-        TswanUiIcons.bind(tab.imageView, iconRes);
+        tab.imageView.setImageResource(iconRes);
 
         if (FinegramAppearanceConfig.INSTANCE.getShowMainTabsTitle()) {
             tab.textView.setText(LocaleController.getString(stringRes));
@@ -764,7 +748,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         GlassTabView tab = new GlassTabView(context);
         tab.resourcesProvider = resourcesProvider;
 
-        TswanUiIcons.bind(tab.imageView, iconRes);
+        tab.imageView.setImageResource(iconRes);
 
         if (showTitle) {
             tab.textView.setText(LocaleController.getString(stringRes));
@@ -786,7 +770,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     }
 
     public void setIcon(@DrawableRes int iconRes) {
-        TswanUiIcons.bind(imageView, iconRes);
+        imageView.setImageResource(iconRes);
     }
 
     public void setEnabledVisual(boolean enabled) {

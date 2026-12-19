@@ -1,7 +1,5 @@
 package org.telegram.ui.Components;
 
-import com.th3nekit.finegram.tswan.TswanUiIcons;
-
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
@@ -52,20 +50,17 @@ public class ChatActivityEnterViewAnimatedIconView extends RLottieImageView {
     }
 
     public void setState(State state, boolean animate) {
-        if (state == null || (animate && state == currentState)) {
+        if (animate && state == currentState) {
             return;
         }
         State fromState = currentState;
         currentState = state;
-        if (!animate || fromState == null || getState(fromState, currentState) == null
-                || com.th3nekit.finegram.tswan.TswanPerformance.lite()) {
-            animatingState = null;
-            if (!TswanUiIcons.input(this, state)) {
-                RLottieDrawable drawable = stateMap.get(getAnyState(currentState));
-                drawable.stop();
-                drawable.setProgress(state == State.VOICE && !FinegramChatsConfig.INSTANCE.getIOSMessageInputField() ? 0.5f : 0, false);
-                setAnimation(drawable);
-            }
+        if (!animate || fromState == null || getState(fromState, currentState) == null) {
+            RLottieDrawable drawable = stateMap.get(getAnyState(currentState));
+            drawable.stop();
+
+            drawable.setProgress(state == State.VOICE && !FinegramChatsConfig.INSTANCE.getIOSMessageInputField() ? 0.5f : 0, false);
+            setAnimation(drawable);
         } else {
             TransitState transitState = getState(fromState, currentState);
             if (transitState == animatingState) {
@@ -85,12 +80,7 @@ public class ChatActivityEnterViewAnimatedIconView extends RLottieImageView {
                 drawable.setProgress(0, false);
             }
             drawable.setAutoRepeat(0);
-            drawable.setOnAnimationEndListener(() -> AndroidUtilities.runOnUIThread(() -> {
-                if (animatingState == transitState && currentState == state) {
-                    animatingState = null;
-                    TswanUiIcons.input(this, state);
-                }
-            }));
+            drawable.setOnAnimationEndListener(() -> animatingState = null);
             setAnimation(drawable);
             AndroidUtilities.runOnUIThread(drawable::start);
         }

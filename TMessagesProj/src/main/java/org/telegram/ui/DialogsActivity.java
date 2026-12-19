@@ -590,7 +590,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private MenuDrawable drawerMenuDrawable;
 
     private final Paint actionBarDefaultPaint = new Paint();
-    private final com.th3nekit.finegram.tswan.TswanGlassSurface tswanGlass = new com.th3nekit.finegram.tswan.TswanGlassSurface();
 
     private @Nullable ImageView actionModeCloseView;
     private NumberTextView selectedDialogsCountTextView;
@@ -968,17 +967,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         @Override
         public void drawBlurRect(Canvas canvas, float y, Rect rectTmp, Paint blurScrimPaint, boolean top) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || com.th3nekit.finegram.tswan.TswanPerformance.lite()
-                    || !SharedConfig.chatBlurEnabled() || iBlur3SourceGlassFrosted == null || !BlurredBackgroundProviderImpl.checkBlurEnabled(currentAccount, resourceProvider)) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !SharedConfig.chatBlurEnabled() || iBlur3SourceGlassFrosted == null || !BlurredBackgroundProviderImpl.checkBlurEnabled(currentAccount, resourceProvider)) {
                 canvas.drawRect(rectTmp, blurScrimPaint);
                 return;
             }
 
             final boolean isThemeLight = resourceProvider != null ? !resourceProvider.isDark() : !Theme.isCurrentThemeDark();
-            final float frosted = top && blurScrimPaint == actionBarDefaultPaint
-                    ? animatorShadowVisible.getFloatValue() * (1f - searchAnimationProgress) : 0f;
-            int blurAlpha = Math.round(AndroidUtilities.lerp(isThemeLight ? 228f : (float) ChatActivity.ACTION_BAR_BLUR_ALPHA,
-                    isThemeLight ? 191f : 176f, frosted));
+            int blurAlpha = isThemeLight ? 216 : ChatActivity.ACTION_BAR_BLUR_ALPHA;
             canvas.save();
             canvas.translate(0, -y);
             iBlur3SourceGlassFrosted.draw(canvas, rectTmp.left, rectTmp.top + y, rectTmp.right, rectTmp.bottom + y);
@@ -988,7 +983,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             blurScrimPaint.setAlpha(blurAlpha);
             canvas.drawRect(rectTmp, blurScrimPaint);
             blurScrimPaint.setAlpha(oldScrimAlpha);
-            tswanGlass.header(canvas, rectTmp.left, rectTmp.bottom, rectTmp.width(), frosted);
         }
 
         @Override
@@ -4776,16 +4770,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
                 @Override
                 public void onScrollStateChanged(RecyclerView recyclerView, int newState) {
-                    final boolean wasLite = com.th3nekit.finegram.tswan.TswanPerformance.lite();
-                    com.th3nekit.finegram.tswan.TswanPerformance.scroll(recyclerView, newState);
-                    if (wasLite != com.th3nekit.finegram.tswan.TswanPerformance.lite()) {
-                        // Re-record only visible card display lists at the two edges of a fling.
-                        for (int i = 0, n = recyclerView.getChildCount(); i < n; ++i) {
-                            View child = recyclerView.getChildAt(i);
-                            if (child instanceof DialogCell) child.invalidate();
-                        }
-                        if (fragmentView != null) fragmentView.invalidate();
-                    }
                     if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
                         wasManualScroll = true;
                         scrollingManually = true;
@@ -5073,8 +5057,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                             getHeight() - AndroidUtilities.dp(8),
                             android.os.SystemClock.uptimeMillis(),
                             tFill, tOutline, tLight, tPath);
-                    if (!tswanCornerTreePaused) {
-                        com.th3nekit.finegram.tswan.TswanPerformance.nextFrame(this, com.th3nekit.finegram.tswan.TswanPerformance.frameMillis());
+                    if (!tswanCornerTreePaused && isAttachedToWindow() && getWindowVisibility() == VISIBLE
+                            && SharedConfig.animationsEnabled() && !LiteMode.isPowerSaverApplied()) {
+                        postInvalidateOnAnimation();
                     }
                 }
             };
@@ -7751,11 +7736,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     public void onPause() {
         super.onPause();
         tswanCornerTreePaused = true;
-        if (viewPages != null) {
-            for (ViewPage page : viewPages) {
-                if (page != null) com.th3nekit.finegram.tswan.TswanPerformance.scroll(page.listView, RecyclerView.SCROLL_STATE_IDLE);
-            }
-        }
         endListViews();
         if (storiesBulletin != null) {
             storiesBulletin.hide();

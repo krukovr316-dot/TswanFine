@@ -7463,7 +7463,6 @@ public class ChatActivity extends BaseFragment implements
 
             @Override
             public void onScrollStateChanged(RecyclerView recyclerView, int newState) {
-                com.th3nekit.finegram.tswan.TswanPerformance.scroll(recyclerView, newState);
                 if (newState == RecyclerView.SCROLL_STATE_IDLE) {
                     if (pollHintCell != null) {
                         showPollHintForCell(pollHintCell, -1, pollHintX, pollHintY);
@@ -32691,7 +32690,6 @@ public class ChatActivity extends BaseFragment implements
             }
         }
         if (contentView != null) {
-            com.th3nekit.finegram.tswan.TswanPerformance.scroll(chatListView, RecyclerView.SCROLL_STATE_IDLE);
             contentView.onPause();
         }
         if (chatMode == 0 || chatMode == MODE_SAVED && getUserConfig().getClientUserId() == getSavedDialogId() || chatMode == MODE_SUGGESTIONS && ChatObject.isMonoForum(currentChat)) {

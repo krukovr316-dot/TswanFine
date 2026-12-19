@@ -36,7 +36,6 @@ import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Cells.ChatMessageCell;
 
 import com.th3nekit.finegram.core.configs.FinegramAppearanceConfig;
-import com.th3nekit.finegram.tswan.TswanChatSkin;
 
 import java.util.ArrayList;
 
@@ -49,8 +48,7 @@ public class ReplyMessageLine {
 
     public final float[] radii = new float[8];
     private final Path backgroundPath = new Path();
-    public final Paint backgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private boolean tswanAccent;
+    public final Paint backgroundPaint = new Paint();
     private LoadingDrawable backgroundLoadingDrawable;
 
     public boolean hasColor2, hasColor3;
@@ -263,7 +261,6 @@ public class ReplyMessageLine {
     }
 
     public int check(MessageObject messageObject, TLRPC.User currentUser, TLRPC.Chat currentChat, Theme.ResourcesProvider resourcesProvider, final int type) {
-        tswanAccent = parentView instanceof ChatMessageCell && (type == TYPE_QUOTE || type == TYPE_REPLY);
         themedDefault = false;
         final boolean dark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
         if (messageObject != null && !(messageObject.isOutOwner() || type == TYPE_CODE) && messageObject.overrideLinkPeerColor != null) {
@@ -625,8 +622,6 @@ public class ReplyMessageLine {
             if (parentView != null) {
                 parentView.invalidate();
             }
-        } else if (tswanAccent && color2Alpha <= 0) {
-            TswanChatSkin.accent(canvas, rect, color1Paint);
         } else if (color2Alpha <= 0) {
             rectF.set(rect.left, rect.top, lineRight, rect.bottom);
             canvas.save();
@@ -686,17 +681,7 @@ public class ReplyMessageLine {
         }
     }
 
-    private static final IconCoords[] iconCoords = new IconCoords[]{
-        new IconCoords(4, -6.33f, 1f, 1f),
-        new IconCoords(30, 3, .78f, .9f),
-        new IconCoords(46, -17, .6f, .6f),
-        new IconCoords(69.66f, -0.666f, .87f, .7f),
-        new IconCoords(98, -12.6f, 1.03f, .3f),
-        new IconCoords(51, 24, 1f, .5f),
-        new IconCoords(6.33f, 20, .77f, .7f),
-        new IconCoords(-19, 12, .8f, .6f, true),
-        new IconCoords(-22, 36, .7f, .5f, true),
-    };
+    private IconCoords[] iconCoords;
 
     public void drawBackground(Canvas canvas, RectF rect, float alpha) {
         drawBackground(canvas, rect, alpha, false, false);
@@ -713,17 +698,12 @@ public class ReplyMessageLine {
         checkThemedDefault();
         if (!emojiOnly) {
             backgroundPaint.setColor(Theme.multAlpha(backgroundColorAnimated.set(backgroundColor), alpha));
-            boolean uniform = RadiiUtils.radiiAreSame(radii);
-            if (uniform) {
+            if (RadiiUtils.radiiAreSame(radii)) {
                 canvas.drawRoundRect(rect, radii[0], radii[0], backgroundPaint);
             } else {
                 backgroundPath.rewind();
                 backgroundPath.addRoundRect(rect, radii, Path.Direction.CW);
                 canvas.drawPath(backgroundPath, backgroundPaint);
-            }
-            if (tswanAccent) {
-                TswanChatSkin.replyRim(canvas, rect, uniform ? null : backgroundPath,
-                        backgroundPaint, getColor(), alpha, radii[0]);
             }
         }
 
@@ -731,6 +711,20 @@ public class ReplyMessageLine {
             final float loadedScale = emojiLoadedT.set(isEmojiLoaded());
 
             if (loadedScale > 0 && emojiAlpha > 0) {
+                if (iconCoords == null) {
+                    iconCoords = new IconCoords[]{
+                        new IconCoords(4, -6.33f, 1f, 1f),
+                        new IconCoords(30, 3, .78f, .9f),
+                        new IconCoords(46, -17, .6f, .6f),
+                        new IconCoords(69.66f, -0.666f, .87f, .7f),
+                        new IconCoords(98, -12.6f, 1.03f, .3f),
+                        new IconCoords(51, 24, 1f, .5f),
+                        new IconCoords(6.33f, 20, .77f, .7f),
+                        new IconCoords(-19, 12, .8f, .6f, true),
+                        new IconCoords(-22, 36, .7f, .5f, true),
+                    };
+                }
+
                 canvas.save();
                 canvas.clipRect(rect);
                 canvas.translate(emojiOffsetX, emojiOffsetY);

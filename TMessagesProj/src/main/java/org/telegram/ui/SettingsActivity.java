@@ -1,7 +1,5 @@
 package org.telegram.ui;
 
-import com.th3nekit.finegram.tswan.TswanUiIcons;
-
 import android.graphics.Color;
 
 import com.th3nekit.finegram.core.ui.FGAvatars;
@@ -1554,7 +1552,7 @@ return true;
             subtitleView.setTranslationX(icon == 0 ? dp(2) : 0);
 
             iconBackground.setColor(iconColorTop, iconColorBottom);
-            TswanUiIcons.bind(iconView, icon);
+            iconView.setImageResource(icon);
             iconView.setColorFilter(new PorterDuffColorFilter(MonetHelper.getSettingsIconForegroundColor(Color.WHITE), PorterDuff.Mode.SRC_IN));
             titleView.setText(title);
             subtitleView.setVisibility((twoLines = !TextUtils.isEmpty(subtitle)) ? View.VISIBLE : View.GONE);

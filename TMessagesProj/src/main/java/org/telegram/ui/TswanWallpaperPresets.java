@@ -36,7 +36,6 @@ import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.utils.wallpaper.WallpaperFiles;
 
 import java.io.File;
-import com.th3nekit.finegram.tswan.TswanRenderCache;
 import java.lang.ref.WeakReference;
 import java.util.Random;
 
@@ -137,6 +136,7 @@ public final class TswanWallpaperPresets {
                     0xFFEAF0F8, 0xFFE2E8F4, 0xFFF4F7FB, 0xFF60A5FA, 0xFFA78BFA, STYLE_SILK)
     };
 
+    private static final Bitmap[] PREVIEWS = new Bitmap[PRESETS.length];
     private static volatile boolean legacyChecked = false;
 
     private TswanWallpaperPresets() {
@@ -286,20 +286,23 @@ public final class TswanWallpaperPresets {
         if (index < 0 || index >= PRESETS.length || callback == null) {
             return;
         }
-        Bitmap cached = TswanRenderCache.preview(index);
-        if (cached != null) {
-            callback.run(cached);
-            return;
-        }
-        final int generation = TswanRenderCache.generation();
-        Utilities.globalQueue.postRunnable(() -> {
-            Bitmap bmp = TswanRenderCache.preview(index);
-            if (bmp == null) {
-                bmp = renderWallpaper(index, 220, 320);
-                TswanRenderCache.cachePreview(index, bmp, generation);
+        synchronized (PREVIEWS) {
+            if (PREVIEWS[index] != null && !PREVIEWS[index].isRecycled()) {
+                callback.run(PREVIEWS[index]);
+                return;
             }
-            final Bitmap result = bmp;
-            AndroidUtilities.runOnUIThread(() -> callback.run(result));
+        }
+        Utilities.globalQueue.postRunnable(() -> {
+            Bitmap bmp;
+            synchronized (PREVIEWS) {
+                bmp = PREVIEWS[index];
+                if (bmp == null || bmp.isRecycled()) {
+                    bmp = renderWallpaper(index, 220, 320);
+                    PREVIEWS[index] = bmp;
+                }
+            }
+            final Bitmap finalBmp = bmp;
+            AndroidUtilities.runOnUIThread(() -> callback.run(finalBmp));
         });
     }
 
@@ -710,27 +713,27 @@ public final class TswanWallpaperPresets {
     }
 
     private static void drawStars(Canvas canvas, int w, int h, int count, int seed, float maxOpacityScale) {
-        float[] data = TswanRenderCache.pattern(seed, count, false);
+        Random rnd = new Random(seed ^ 0x51A7);
         Paint sp = new Paint(Paint.ANTI_ALIAS_FLAG);
         for (int i = 0; i < count; i++) {
-            float x = data[i * 4 + 0] * w;
-            float y = data[i * 4 + 1] * h * 0.78f;
-            float r = (0.7f + data[i * 4 + 2] * 1.8f) * (w / 1080f);
-            int a = (int) ((35 + (int) data[i * 4 + 3]) * maxOpacityScale);
+            float x = rnd.nextFloat() * w;
+            float y = rnd.nextFloat() * h * 0.78f;
+            float r = (0.7f + rnd.nextFloat() * 1.8f) * (w / 1080f);
+            int a = (int) ((35 + rnd.nextInt(140)) * maxOpacityScale);
             sp.setColor(ColorUtils.setAlphaComponent(i % 7 == 0 ? 0xFFBAE6FD : Color.WHITE, Math.min(220, a)));
             canvas.drawCircle(x, y, Math.max(0.8f, r), sp);
         }
     }
 
     private static void drawBokeh(Canvas canvas, int w, int h, int c1, int c2, int seed, int count) {
-        float[] data = TswanRenderCache.pattern(seed, count, true);
+        Random rnd = new Random(seed ^ 0xB04E);
         Paint bp = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
         for (int i = 0; i < count; i++) {
-            float x = data[i * 4 + 0] * w;
-            float y = data[i * 4 + 1] * h;
-            float r = (w * 0.04f) + data[i * 4 + 2] * (w * 0.14f);
+            float x = rnd.nextFloat() * w;
+            float y = rnd.nextFloat() * h;
+            float r = (w * 0.04f) + rnd.nextFloat() * (w * 0.14f);
             int base = (i % 3 == 0) ? c1 : (i % 3 == 1 ? c2 : Color.WHITE);
-            int a = 14 + (int) data[i * 4 + 3];
+            int a = 14 + rnd.nextInt(32);
             bp.setShader(new RadialGradient(x, y, r,
                     new int[]{ColorUtils.setAlphaComponent(base, a / 2), ColorUtils.setAlphaComponent(base, a), Color.TRANSPARENT},
                     new float[]{0f, 0.78f, 1f}, Shader.TileMode.CLAMP));

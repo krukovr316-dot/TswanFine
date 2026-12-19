@@ -8,8 +8,6 @@
 
 package org.telegram.ui.Components;
 
-import com.th3nekit.finegram.tswan.TswanUiIcons;
-
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -1978,8 +1976,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             radiiRight[0] = radiiRight[1] = radiiRight[6] = radiiRight[7] = 0;
             radiiRight[2] = radiiRight[3] = radiiRight[4] = radiiRight[5] = dp(3);
 
-            micDrawable = TswanUiIcons.drawable(getContext(), R.drawable.input_mic);
-            vidDrawable = TswanUiIcons.drawable(getContext(), R.drawable.input_video);
+            micDrawable = getResources().getDrawable(R.drawable.input_mic).mutate();
+            vidDrawable = getResources().getDrawable(R.drawable.input_video).mutate();
 
             setWillNotDraw(false);
             updateColors();
@@ -3348,13 +3346,13 @@ public class ChatActivityEnterView extends FrameLayout implements
             cameraDrawable = getResources().getDrawable(R.drawable.input_video_pressed).mutate();
             ThemeBind.drawableColorFilter(this, cameraDrawable, Theme.key_chat_messagePanelVoicePressed, ChatActivityEnterView.this.resourcesProvider, PorterDuff.Mode.MULTIPLY);
 
-            sendDrawable = TswanUiIcons.drawable(getContext(), R.drawable.send_plane_24);
+            sendDrawable = getResources().getDrawable(R.drawable.send_plane_24).mutate();
             ThemeBind.drawableColorFilter(this, sendDrawable, Theme.key_chat_messagePanelVoicePressed, ChatActivityEnterView.this.resourcesProvider, PorterDuff.Mode.MULTIPLY);
 
-            micOutline = TswanUiIcons.drawable(getContext(), R.drawable.input_mic);
+            micOutline = getResources().getDrawable(R.drawable.input_mic).mutate();
             ThemeBind.drawableColorFilter(this, micOutline, Theme.key_glass_defaultIcon, ChatActivityEnterView.this.resourcesProvider, PorterDuff.Mode.MULTIPLY);
 
-            cameraOutline = TswanUiIcons.drawable(getContext(), R.drawable.input_video);
+            cameraOutline = getResources().getDrawable(R.drawable.input_video).mutate();
             ThemeBind.drawableColorFilter(this, cameraOutline, Theme.key_glass_defaultIcon, ChatActivityEnterView.this.resourcesProvider, PorterDuff.Mode.MULTIPLY);
         }
 
@@ -4444,7 +4442,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
         deleteRichDraftButton = new ImageView(context);
         deleteRichDraftButton.setScaleType(ImageView.ScaleType.CENTER);
-        TswanUiIcons.bind(deleteRichDraftButton, R.drawable.menu_delete_old);
+        deleteRichDraftButton.setImageResource(R.drawable.menu_delete_old);
         ThemeBind.colorFilter(deleteRichDraftButton, Theme.key_glass_defaultIcon, resourcesProvider, PorterDuff.Mode.SRC_IN);
         deleteRichDraftButton.setBackground(Theme.createInsetRoundRectDrawable(getThemedColor(Theme.key_listSelector), dp(19), dp(1), dp(3)));
         deleteRichDraftButton.setVisibility(View.GONE);
@@ -4586,13 +4584,13 @@ public class ChatActivityEnterView extends FrameLayout implements
             attachButton.setScaleType(ImageView.ScaleType.CENTER);
             if (iOSMessageInputFieldAvailable()) {
                 attachBubble = new FrameLayout(context);
-                TswanUiIcons.bind(attachButton, R.drawable.msg_input_attach2_solar);
+                attachButton.setImageResource(R.drawable.msg_input_attach2_solar);
                 ThemeBind.colorFilter(attachButton, Theme.key_glass_defaultIcon, resourcesProvider, PorterDuff.Mode.SRC_IN);
                 attachBubble.addView(attachButton, LayoutHelper.createFrame(38, 38, Gravity.CENTER));
                 textFieldContainer.addView(attachBubble, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.LEFT, 0, 0, 0, 0));
             } else {
                 ThemeBind.colorFilter(attachButton, Theme.key_glass_defaultIcon, resourcesProvider, PorterDuff.Mode.SRC_IN);
-                TswanUiIcons.bind(attachButton, R.drawable.msg_input_attach2);
+                attachButton.setImageResource(R.drawable.msg_input_attach2);
                 attachButton.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)));
                 messageEditTextContainer.addView(attachButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.RIGHT));
             }
@@ -4640,7 +4638,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         aiButton.setScaleY(0.6f);
 
         richButton = new ImageView(context);
-        TswanUiIcons.bind(richButton, R.drawable.iv_fullscreen);
+        richButton.setImageResource(R.drawable.iv_fullscreen);
         richButton.setScaleType(ImageView.ScaleType.CENTER);
         if (iOSMessageInputFieldAvailable() && !forcePreview) {
             ThemeBind.colorFilter(richButton, Theme.key_glass_defaultIcon, resourcesProvider, PorterDuff.Mode.SRC_IN);
@@ -5128,10 +5126,10 @@ public class ChatActivityEnterView extends FrameLayout implements
         audioVideoButtonContainer.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
 
 
-        micOutline = TswanUiIcons.drawable(getContext(), R.drawable.input_mic);
+        micOutline = getResources().getDrawable(R.drawable.input_mic).mutate();
         ThemeBind.drawableColorFilter(this, micOutline, Theme.key_glass_defaultIcon, resourcesProvider, PorterDuff.Mode.MULTIPLY);
 
-        cameraOutline = TswanUiIcons.drawable(getContext(), R.drawable.input_video);
+        cameraOutline = getResources().getDrawable(R.drawable.input_video).mutate();
         ThemeBind.drawableColorFilter(this, cameraOutline, Theme.key_glass_defaultIcon, resourcesProvider, PorterDuff.Mode.MULTIPLY);
 
         audioVideoSendButton = new ChatActivityEnterViewAnimatedIconView(context, iOSMessageInputFieldAvailable() ? 32 : 24) {
@@ -5468,7 +5466,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 }
             }
         };
-        TswanUiIcons.bind(giftButton, R.drawable.msg_input_gift);
+        giftButton.setImageResource(R.drawable.msg_input_gift);
         ThemeBind.colorFilter(giftButton, Theme.key_glass_defaultIcon, resourcesProvider, PorterDuff.Mode.MULTIPLY);
         giftButton.setVisibility(GONE);
         giftButton.setContentDescription(getString(R.string.GiftPremium));
@@ -20355,9 +20353,9 @@ public class ChatActivityEnterView extends FrameLayout implements
             priceText.setCallback(this);
             priceText.setOverrideFullWidth(AndroidUtilities.displaySize.x);
 
-            drawable = TswanUiIcons.drawable(context, resId);
-            inactiveDrawable = TswanUiIcons.drawable(context, resId);
-            drawableInverse = TswanUiIcons.drawable(context, resId);
+            drawable = context.getResources().getDrawable(resId).mutate();
+            inactiveDrawable = context.getResources().getDrawable(resId).mutate();
+            drawableInverse = context.getResources().getDrawable(resId).mutate();
             emojiDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(this, dp(14));
 
             loadingPaint.setStyle(Paint.Style.STROKE);
@@ -20384,11 +20382,9 @@ public class ChatActivityEnterView extends FrameLayout implements
         public void setResourceId(int resId) {
             if (this.resId != resId) {
                 this.resId = resId;
-                drawable = TswanUiIcons.drawable(getContext(), resId);
-                inactiveDrawable = TswanUiIcons.drawable(getContext(), resId);
-                drawableInverse = TswanUiIcons.drawable(getContext(), resId);
-                drawableColor = 0;
-                updateColors();
+                drawable = getContext().getResources().getDrawable(resId).mutate();
+                inactiveDrawable = getContext().getResources().getDrawable(resId).mutate();
+                drawableInverse = getContext().getResources().getDrawable(resId).mutate();
                 invalidate();
             }
         }

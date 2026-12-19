@@ -138,8 +138,6 @@ public class FilterTabsView extends FrameLayout {
         public String emoticon;
         public int iconWidth;
         public int counter;
-        private int measuredCount, measuredCounterWidth;
-        private String measuredCounter;
         public boolean isDefault;
         public boolean isLocked;
         public boolean noanimate;
@@ -178,12 +176,9 @@ public class FilterTabsView extends FrameLayout {
 
             final int counterResultWidth;
             if (c > 0) {
-                if (measuredCount != c) {
-                    measuredCount = c;
-                    measuredCounter = Integer.toString(c);
-                    measuredCounterWidth = (int) Math.ceil(textCounterPaint.measureText(measuredCounter));
-                }
-                int countWidth = Math.max(dp(TAB_COUNTER_HEIGHT - 10), measuredCounterWidth) + dp(10);
+                String counterText = Integer.toString(c);
+                int counterWidth = (int) Math.ceil(textCounterPaint.measureText(counterText));
+                int countWidth = Math.max(dp(TAB_COUNTER_HEIGHT - 10), counterWidth) + dp(10);
                 counterResultWidth = countWidth + dp(-2);
             } else {
                 counterResultWidth = !isDefault && isEditing ? dp(TAB_COUNTER_HEIGHT - 5) : 0;
@@ -217,9 +212,6 @@ public class FilterTabsView extends FrameLayout {
         private int tabWidth;
         private float tabCounterVisible;
         private int currentPosition;
-        private ColorFilter emojiColorFilter;
-        private int emojiColorFilterColor;
-        private String previousCountText;
         private final RectF rect = new RectF();
         private CharSequence currentText;
         private boolean currentNoanimate;
@@ -306,36 +298,6 @@ public class FilterTabsView extends FrameLayout {
                 }
                 currentNoanimate = currentTab.noanimate;
             }
-            prepareContent();
-        }
-
-        private void prepareContent() {
-            if (currentTab == null) return;
-            if (textLayout == null || !TextUtils.equals(currentTab.title, currentText)) {
-                currentText = currentTab.title != null ? currentTab.title : "";
-                textLayout = new StaticLayout(currentText, textPaint, dp(400), Layout.Alignment.ALIGN_NORMAL, 1.0f, 0, false);
-                if (attached) {
-                    textLayoutEmojis = AnimatedEmojiSpan.update(currentTab.noanimate ? AnimatedEmojiDrawable.CACHE_TYPE_NOANIMATE_FOLDER
-                            : AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES, this, textLayoutEmojis, textLayout);
-                }
-                textHeight = textLayout.getHeight();
-                textOffsetX = (int) -textLayout.getLineLeft(0);
-            }
-            if (!verticalIconTabs && tabMode == FinegramAppearanceConfig.TAB_TYPE_TEXT) return;
-            int side = verticalIconTabs ? dp(19) : FolderIconHelper.getIconWidth();
-            if (icon == null || iconBounds.width() != side || !TextUtils.equals(currentTab.emoticon, currentEmoticon)) {
-                currentEmoticon = currentTab.emoticon;
-                String code = !verticalIconTabs && currentTab.id == getDefaultTabId() ? "\uD83D\uDCAC" : currentEmoticon;
-                iconBounds.set(0, 0, side, side);
-                try {
-                    icon = ContextCompat.getDrawable(getContext(), FolderIconHelper.getTabIcon(code));
-                } catch (android.content.res.Resources.NotFoundException ignored) {
-                    icon = null;
-                }
-                icon = icon == null ? new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT) : icon.mutate();
-                icon.setBounds(iconBounds);
-                iconTinted = false;
-            }
         }
 
         public int getId() {
@@ -369,7 +331,6 @@ public class FilterTabsView extends FrameLayout {
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            prepareContent();
             int w = currentTab.getWidth(false) + dp(TAB_PADDING_WIDTH) + additionalTabWidth;
             if (!animateTabWidth) {
                 tabWidth = w - dp(TAB_PADDING_WIDTH) - additionalTabWidth;
@@ -380,11 +341,6 @@ public class FilterTabsView extends FrameLayout {
         @SuppressLint("DrawAllocation")
         @Override
         protected void onDraw(@NonNull Canvas canvas) {
-            if (currentTab == null) return;
-            // Parent measure may switch the default folder to the abbreviated title.
-            if (currentText != currentTab.title || icon == null && (verticalIconTabs || tabMode != FinegramAppearanceConfig.TAB_TYPE_TEXT)) {
-                prepareContent();
-            }
             boolean reorderEnabled = true;
             boolean showRemove = !currentTab.isDefault && reorderEnabled;
             if (reorderEnabled && editingAnimationProgress != 0) {
@@ -446,8 +402,7 @@ public class FilterTabsView extends FrameLayout {
                 }
             }
             final int currentTextColor = textPaint.getColor();
-            if ((textLayoutEmojis != null || titleAnimateInLayoutEmojis != null || titleAnimateOutLayoutEmojis != null
-                    || titleAnimateStableLayoutEmojis != null) && (emojiColorFilter == null || emojiColorFilterColor != currentTextColor)) {
+            if (emojiColorFilter == null || emojiColorFilterColor != currentTextColor) {
                 emojiColorFilterColor = currentTextColor;
                 emojiColorFilter = new PorterDuffColorFilter(currentTextColor, PorterDuff.Mode.SRC_IN);
             }
@@ -461,8 +416,12 @@ public class FilterTabsView extends FrameLayout {
             boolean animateCounterReplace = animateFromTabCount > 0 && currentTab.counter > 0 && animateTabCounter;
 
             if (currentTab.counter > 0 || animateCounterRemove) {
-                counterText = animateCounterRemove ? previousCountText : currentTab.measuredCounter;
-                counterWidth = animateCounterRemove ? animateFromCounterWidth : currentTab.measuredCounterWidth;
+                if (animateCounterRemove) {
+                    counterText = Integer.toString(animateFromTabCount);
+                } else {
+                    counterText = Integer.toString(currentTab.counter);
+                }
+                counterWidth = (int) Math.ceil(textCounterPaint.measureText(counterText));
                 countWidth = (int) Math.max(dp(TAB_COUNTER_HEIGHT - 10), counterWidth) + dp(10);
             } else {
                 counterText = null;
@@ -492,6 +451,14 @@ public class FilterTabsView extends FrameLayout {
                 textX = textX * changeProgress + animateFromTextX * (1f - changeProgress);
             }
 
+            if (!TextUtils.equals(currentTab.title, currentText)) {
+                currentText = currentTab.title;
+                textLayout = new StaticLayout(currentText, textPaint, dp(400), Layout.Alignment.ALIGN_NORMAL, 1.0f, 0, false);
+                textLayoutEmojis = AnimatedEmojiSpan.update(currentTab.noanimate ? AnimatedEmojiDrawable.CACHE_TYPE_NOANIMATE_FOLDER : AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES, this, textLayoutEmojis, textLayout);
+                textHeight = textLayout.getHeight();
+                textOffsetX = (int) -textLayout.getLineLeft(0);
+            }
+
             int iconX = 0;
             float titleOffsetX = 0;
             final boolean cornerBadge = !verticalIconTabs
@@ -500,6 +467,13 @@ public class FilterTabsView extends FrameLayout {
                     && !isEditing && editingStartAnimationProgress == 0;
             if (verticalIconTabs) {
                 int emoticonSize = dp(19);
+                if (!TextUtils.equals(currentTab.emoticon, currentEmoticon) || icon == null) {
+                    currentEmoticon = currentTab.emoticon;
+                    iconBounds.set(0, 0, emoticonSize, emoticonSize);
+                    icon = ContextCompat.getDrawable(getContext(), FolderIconHelper.getTabIcon(currentTab.emoticon)).mutate();
+                    icon.setBounds(iconBounds);
+                    iconTinted = false;
+                }
                 if (!iconTinted || iconTint != textPaint.getColor()) {
                     iconTint = textPaint.getColor();
                     iconTinted = true;
@@ -566,6 +540,13 @@ public class FilterTabsView extends FrameLayout {
 
             if (tabMode != FinegramAppearanceConfig.TAB_TYPE_TEXT) {
                 int emoticonSize = FolderIconHelper.getIconWidth();
+                if (!TextUtils.equals(currentTab.emoticon, currentEmoticon)) {
+                    currentEmoticon = currentTab.emoticon;
+                    iconBounds.set(0, 0, emoticonSize, emoticonSize);
+                    icon = ContextCompat.getDrawable(getContext(), FolderIconHelper.getTabIcon(currentTab.id != getDefaultTabId() ? currentTab.emoticon:"\uD83D\uDCAC")).mutate();
+                    icon.setBounds(iconBounds);
+                    iconTinted = false;
+                }
                 if (!iconTinted || iconTint != textPaint.getColor()) {
                     iconTint = textPaint.getColor();
                     iconTinted = true;
@@ -799,7 +780,6 @@ public class FilterTabsView extends FrameLayout {
             if (currentTab.counter != lastTabCount) {
                 animateTabCounter = true;
                 animateFromTabCount = lastTabCount;
-                previousCountText = lastTabCount > 0 ? Integer.toString(lastTabCount) : null;
                 animateFromCountWidth = lastCountWidth;
                 animateFromCounterWidth = lastCounterWidth;
                 if (animateFromTabCount > 0 && currentTab.counter > 0) {
@@ -1004,6 +984,8 @@ public class FilterTabsView extends FrameLayout {
     private final TextPaint textCounterPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final Paint deletePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final Paint counterPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private ColorFilter emojiColorFilter = new PorterDuffColorFilter(0, PorterDuff.Mode.SRC_IN);
+    private int emojiColorFilterColor;
     private boolean verticalIconTabs;
 
     private final ArrayList<Tab> tabs = new ArrayList<>();
@@ -1049,7 +1031,6 @@ public class FilterTabsView extends FrameLayout {
 
     private int scrollingToChild = -1;
     private final GradientDrawable selectorDrawable;
-    private final com.th3nekit.finegram.tswan.TswanGlassSurface tswanGlass = new com.th3nekit.finegram.tswan.TswanGlassSurface();
 
     private int tabLineColorKey = Theme.key_actionBarTabLine;
     private int activeTextColorKey = Theme.key_actionBarTabActiveText;
@@ -1089,18 +1070,24 @@ public class FilterTabsView extends FrameLayout {
             if (!animatingIndicator) {
                 return;
             }
-            long now = SystemClock.elapsedRealtime();
-            long dt = Math.max(0, now - lastAnimationTime);
-            lastAnimationTime = now;
-            boolean snap = com.th3nekit.finegram.tswan.TswanPerformance.frameMillis() == 0 || !isShown();
-            animationTime = snap ? 1f : Math.min(1f, animationTime + dt / 285f);
-            if (animationTime < 1f) {
-                setAnimationIdicatorProgress(Math.min(.99999f, interpolator.getInterpolation(animationTime)));
-                if (animatingIndicator) postOnAnimation(animationRunnable);
+            long newTime = SystemClock.elapsedRealtime();
+            long dt = (newTime - lastAnimationTime);
+            if (dt > 17) {
+                dt = 17;
+            }
+            animationTime += dt / 320.0f;
+            setAnimationIdicatorProgress(interpolator.getInterpolation(animationTime));
+            if (animationTime > 1.0f) {
+                animationTime = 1.0f;
+            }
+            if (animationTime < 1.0f) {
+                AndroidUtilities.runOnUIThread(animationRunnable);
             } else {
                 animatingIndicator = false;
                 setEnabled(true);
-                setAnimationIdicatorProgress(1f);
+                if (delegate != null) {
+                    delegate.onPageScrolled(1.0f);
+                }
             }
         }
     };
@@ -1516,24 +1503,7 @@ public class FilterTabsView extends FrameLayout {
     }
 
     public void stopAnimatingIndicator() {
-        removeCallbacks(animationRunnable);
         animatingIndicator = false;
-        setEnabled(true);
-    }
-
-    @Override
-    protected void onDetachedFromWindow() {
-        removeCallbacks(animationRunnable);
-        super.onDetachedFromWindow();
-    }
-
-    @Override
-    protected void onAttachedToWindow() {
-        super.onAttachedToWindow();
-        if (animatingIndicator) {
-            removeCallbacks(animationRunnable);
-            postOnAnimation(animationRunnable);
-        }
     }
 
     BlurredBackgroundDrawable blurredBackgroundDrawable;
@@ -1545,7 +1515,7 @@ public class FilterTabsView extends FrameLayout {
     private float folderRimScroll;
 
     public void onContentScrolled(int dy) {
-        if (glassSelectorDrawable == null || dy == 0 || com.th3nekit.finegram.tswan.TswanPerformance.lite()) return;
+        if (glassSelectorDrawable == null || dy == 0) return;
         folderRimScroll = (folderRimScroll + dy / dpf2(240)) % (float) (Math.PI * 2);
         updateFolderRimPosition();
         invalidate();
@@ -1615,7 +1585,7 @@ public class FilterTabsView extends FrameLayout {
         selectedTabId = tab.id;
 
         if (animatingIndicator) {
-            removeCallbacks(animationRunnable);
+            AndroidUtilities.cancelRunOnUIThread(animationRunnable);
             animatingIndicator = false;
         }
 
@@ -1624,8 +1594,7 @@ public class FilterTabsView extends FrameLayout {
         animatingIndicator = true;
         setEnabled(false);
 
-        lastAnimationTime = SystemClock.elapsedRealtime();
-        postOnAnimation(animationRunnable);
+        AndroidUtilities.runOnUIThread(animationRunnable, 16);
 
         if (delegate != null) {
             delegate.onPageSelected(tab, scrollingForward);
@@ -1891,7 +1860,7 @@ public class FilterTabsView extends FrameLayout {
 
     private void drawSelector(Canvas canvas) {
         final int height = getMeasuredHeight();
-        float travel = 0;
+        selectorDrawable.setAlpha((int) (255 * listView.getAlpha()));
         float indicatorX = 0;
         float indicatorWidth = 0;
         float counterVisible = 0;
@@ -1911,7 +1880,6 @@ public class FilterTabsView extends FrameLayout {
                     }
                     int prevX = positionToX.get(idx1);
                     int newX = positionToX.get(idx2);
-                    travel = newX - prevX;
                     int prevW = positionToWidth.get(idx1);
                     int newW = positionToWidth.get(idx2);
                     float prevH = positionToCount.get(idx1) != 0 ? 1 : 0;
@@ -1948,6 +1916,13 @@ public class FilterTabsView extends FrameLayout {
         if (aTabLineColorKey != -1) {
             lineColor = ColorUtils.blendARGB(lineColor, Theme.getColor(aTabLineColorKey, resourcesProvider), animationValue);
         }
+        if (FinegramAppearanceConfig.INSTANCE.getTabStyleStroke()) {
+            selectorDrawable.setStroke(AndroidUtilities.dp(1.25f), ColorUtils.setAlphaComponent(lineColor, 232));
+            selectorDrawable.setColor(ColorUtils.setAlphaComponent(lineColor, 178));
+        } else {
+            selectorDrawable.setStroke(AndroidUtilities.dp(1.0f), ColorUtils.setAlphaComponent(lineColor, 220));
+            selectorDrawable.setColor(ColorUtils.setAlphaComponent(lineColor, 195));
+        }
         if (indicatorWidth != 0) {
             canvas.save();
             canvas.translate(listView.getTranslationX(), 0);
@@ -1957,10 +1932,9 @@ public class FilterTabsView extends FrameLayout {
 
             final int selectorHeight = verticalIconTabs ? dp(38) : dp(28);
             final int y = listView.getTop() + (listView.getMeasuredHeight() - selectorHeight) / 2;
-            tswanGlass.folder(canvas, indicatorX - dp(TAB_INTERNAL_PADDING) - add, y,
-                    indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add, selectorHeight,
-                    travel, animatingIndicatorProgress, Math.max(0f, Math.min(1f, listView.getAlpha())),
-                    lineColor, FinegramAppearanceConfig.INSTANCE.getTabStyleStroke());
+            selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + selectorHeight);
+            selectorDrawable.setAlpha((int) (255 * listView.getAlpha()));
+            selectorDrawable.draw(canvas);
             canvas.restore();
         }
     }
@@ -2120,7 +2094,7 @@ public class FilterTabsView extends FrameLayout {
             prevLayoutWidth = r - l;
             scrollingToChild = -1;
             if (animatingIndicator) {
-                removeCallbacks(animationRunnable);
+                AndroidUtilities.cancelRunOnUIThread(animationRunnable);
                 animatingIndicator = false;
                 setEnabled(true);
                 if (delegate != null) {
@@ -2237,8 +2211,7 @@ public class FilterTabsView extends FrameLayout {
         boolean changed = false;
         for (int a = 0, N = tabs.size(); a < N; a++) {
             Tab tab = tabs.get(a);
-            int newCount = delegate.getTabCounter(tab.id);
-            if (tab.counter == newCount || newCount < 0) {
+            if (tab.counter == delegate.getTabCounter(tab.id) || delegate.getTabCounter(tab.id) < 0) {
                 continue;
             }
             changed = true;
@@ -2272,8 +2245,7 @@ public class FilterTabsView extends FrameLayout {
             return;
         }
         Tab tab = tabs.get(position);
-        int newCount = delegate.getTabCounter(tab.id);
-        if (tab.counter == newCount || newCount < 0) {
+        if (tab.counter == delegate.getTabCounter(tab.id) || delegate.getTabCounter(tab.id) < 0) {
             return;
         }
         listView.invalidateViews();

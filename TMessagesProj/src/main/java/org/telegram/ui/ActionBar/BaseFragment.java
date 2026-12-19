@@ -681,7 +681,6 @@ public abstract class BaseFragment {
     @CallSuper
     public void onResume() {
         isPaused = false;
-        if (org.telegram.ui.LaunchActivity.instance != null) org.telegram.ui.LaunchActivity.instance.updateTswanEffectVisibility();
         if (actionBar != null) {
             actionBar.onResume();
         }
@@ -700,7 +699,6 @@ public abstract class BaseFragment {
             simpleMenuOverlay.close(false);
         }
         isPaused = true;
-        if (org.telegram.ui.LaunchActivity.instance != null) org.telegram.ui.LaunchActivity.instance.updateTswanEffectVisibility();
         try {
             if (visibleDialog != null && visibleDialog.isShowing() && dismissDialogOnPause(visibleDialog)) {
                 visibleDialog.dismiss();
