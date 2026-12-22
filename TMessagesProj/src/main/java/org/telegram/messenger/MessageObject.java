@@ -12099,18 +12099,23 @@ public class MessageObject {
 
     public boolean canForwardMessage() {
         final boolean allowViewOnceCopy = com.th3nekit.finegram.tswan.TswanViewOnceManager.canCaptureOrForward(this);
-        if (messageOwner == null || isQuickReply() || (!allowViewOnceCopy && messageOwner instanceof TLRPC.TL_message_secret) ||
+        final boolean allowSecretCopy = com.th3nekit.finegram.tswan.TswanSecretChatHelper.canForwardSecretMessage(this);
+        final boolean allowCopy = allowViewOnceCopy || allowSecretCopy;
+        if (messageOwner == null || isQuickReply() || (!allowCopy && messageOwner instanceof TLRPC.TL_message_secret) ||
                 messageOwner instanceof TLRPC.TL_messageService ||
                 messageOwner.action != null && !(messageOwner.action instanceof TLRPC.TL_messageActionEmpty) ||
-                (!allowViewOnceCopy && (needDrawBluredPreview() || isSecretMedia() || isVoiceOnce() || isRoundOnce())) ||
+                (!allowCopy && (needDrawBluredPreview() || isSecretMedia() || isVoiceOnce() || isRoundOnce())) ||
                 isLiveLocation() || type == TYPE_PHONE_CALL || isSponsored() ||
                 type == TYPE_PAID_MEDIA || getMedia(messageOwner) instanceof TLRPC.TL_messageMediaPaidMedia ||
                 isPaidSuggestedPostProtected()) {
             return false;
         }
         if (type == TYPE_GIFT_STARS || type == TYPE_GIFT_THEME_UPDATE || type == TYPE_SUGGEST_BIRTHDAY || type == TYPE_GIFT_OFFER || type == TYPE_SHARING_OFFER || type == TYPE_COMMUNITY_CHANGED) return false;
-        if (allowViewOnceCopy && ProtectedMessageCopyHelper.canCopy(this)) {
+        if (allowCopy && ProtectedMessageCopyHelper.canCopy(this)) {
             return true;
+        }
+        if (allowSecretCopy) {
+            return false;
         }
         return !isNoForwards() && (!hasProtectedContent() || ProtectedMessageCopyHelper.canCopy(this));
     }

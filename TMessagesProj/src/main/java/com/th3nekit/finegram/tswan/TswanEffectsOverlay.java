@@ -257,6 +257,14 @@ public class TswanEffectsOverlay extends View {
         }
     }
 
+    private static final float[] EMPTY_GRADIENT_STOPS = null;
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        lastFrameMs = 0L;
+    }
+
     @Override
     protected void onWindowVisibilityChanged(int visibility) {
         super.onWindowVisibilityChanged(visibility);
@@ -611,12 +619,11 @@ public class TswanEffectsOverlay extends View {
         }
 
         // Animated 4-point glowing star at apex
-        float starPulse = 0.72f + 0.28f * (float) Math.sin(time * 3.4f);
+        final float starPulse = 0.72f + 0.28f * (float) Math.sin(time * 3.4f);
         float starR = Math.max(3.2f, height * 0.11f) * (0.95f + 0.12f * starPulse);
         lightPaint.setColor(ColorUtils.setAlphaComponent(0xFFFDE047, (int) (85 * starPulse)));
         canvas.drawCircle(cx, starY, starR * 1.7f, lightPaint);
         lightPaint.setColor(ColorUtils.setAlphaComponent(0xFFFEF08A, (int) (220 + 35 * starPulse)));
-        canvas.drawLine(cx - starR, starY, cx + starR, starY, outlinePaint);
         outlinePaint.setStrokeWidth(Math.max(1.4f, height * 0.036f));
         outlinePaint.setColor(ColorUtils.setAlphaComponent(0xFFFACC15, (int) (210 + 45 * starPulse)));
         canvas.drawLine(cx - starR * 0.85f, starY, cx + starR * 0.85f, starY, outlinePaint);

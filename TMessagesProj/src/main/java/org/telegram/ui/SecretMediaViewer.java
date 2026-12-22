@@ -481,7 +481,7 @@ public class SecretMediaViewer implements NotificationCenter.NotificationCenterD
         }
         boolean allowCapture = currentMessageObject != null &&
                 (com.th3nekit.finegram.tswan.TswanViewOnceManager.isForwardAndCaptureEnabled() ||
-                        (DialogObject.isEncryptedDialog(currentMessageObject.getDialogId()) && FinegramPrivacyConfig.INSTANCE.getAllowScreenshots())) &&
+                        (DialogObject.isEncryptedDialog(currentMessageObject.getDialogId()) && com.th3nekit.finegram.tswan.TswanSecretChatHelper.isScreenshotsAllowed())) &&
                 currentMessageObject.type != MessageObject.TYPE_PAID_MEDIA && !currentMessageObject.hasRevealedExtendedMedia() &&
                 (SharedConfig.passcodeHash.length() == 0 || SharedConfig.allowScreenCapture);
         int flags = windowLayoutParams.flags;
@@ -1019,7 +1019,8 @@ public class SecretMediaViewer implements NotificationCenter.NotificationCenterD
                 WindowManager.LayoutParams.FLAG_LAYOUT_INSET_DECOR |
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE |
                 WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS;
-        if (!com.th3nekit.finegram.tswan.TswanViewOnceManager.isForwardAndCaptureEnabled()) {
+        if (!com.th3nekit.finegram.tswan.TswanViewOnceManager.isForwardAndCaptureEnabled()
+                && !com.th3nekit.finegram.tswan.TswanSecretChatHelper.isScreenshotsAllowed()) {
             windowLayoutParams.flags |= WindowManager.LayoutParams.FLAG_SECURE;
             AndroidUtilities.logFlagSecure();
         }

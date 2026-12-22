@@ -3186,6 +3186,10 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                 playbackSpeedButton.setVisibility(View.GONE);
             }
 
+            if (playbackSpeedButton != null && (!sameMessageObject || !slidingSpeed)) {
+                updatePlaybackButton(false);
+            }
+
             if (!sameMessageObject) {
                 if (!messageObject.isMusic() && playbackSpeedButton.isSubMenuShowing()) playbackSpeedButton.closeSubMenu();
                 preloadNeighboringThumbs();
@@ -4654,7 +4658,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                     ? playerAccent : getThemedColor(Theme.key_player_progress));
         }
         if (playbackSpeedButton != null) {
-            final float currentPlaybackSpeed = MediaController.getInstance().getPlaybackSpeed(true);
+            final float currentPlaybackSpeed = MediaController.getInstance().getPlaybackSpeed(isPlayingMusic());
             final int color = getThemedColor(!equals(currentPlaybackSpeed, 1.0f) ? Theme.key_featuredStickers_addButtonPressed : Theme.key_inappPlayerClose);
             if (speedIcon != null) {
                 speedIcon.setColor(color);

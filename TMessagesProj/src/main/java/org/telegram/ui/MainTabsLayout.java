@@ -58,6 +58,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private android.graphics.LinearGradient tswanBorderShader;
     private android.graphics.LinearGradient tswanSpecularShader;
     private float tswanShaderWidth;
+    private float tswanSpecularWidth;
     private int tswanShaderAccent, tswanShaderStroke, tswanSpecularColor;
     private final android.graphics.RectF tswanSpecularRect = new android.graphics.RectF();
     private final Paint tswanGarlandWirePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -390,7 +391,8 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                     androidx.core.graphics.ColorUtils.blendARGB(android.graphics.Color.WHITE, tswanPalette.getAccent(), 0.20f),
                     Theme.isCurrentThemeDark() ? 68 : 140
             );
-            if (tswanSpecularShader == null || Math.abs(tswanShaderWidth - tswanPillRect.width()) > 0.5f || tswanSpecularColor != specColor) {
+            if (tswanSpecularShader == null || Math.abs(tswanSpecularWidth - tswanPillRect.width()) > 0.5f || tswanSpecularColor != specColor) {
+                tswanSpecularWidth = tswanPillRect.width();
                 tswanSpecularColor = specColor;
                 tswanSpecularShader = new android.graphics.LinearGradient(
                         tswanPillRect.left, 0f, tswanPillRect.right, 0f,
@@ -446,7 +448,14 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                     null,
                     AndroidUtilities.dpf2(4.2f)
             );
-            postInvalidateOnAnimation();
+            if (!org.telegram.messenger.ApplicationLoader.mainInterfacePaused
+                    && isAttachedToWindow()
+                    && getWindowVisibility() == VISIBLE
+                    && isShown()
+                    && org.telegram.messenger.SharedConfig.animationsEnabled()
+                    && !org.telegram.messenger.LiteMode.isPowerSaverApplied()) {
+                postInvalidateOnAnimation();
+            }
         }
     }
 

@@ -226,12 +226,16 @@ public class ApplicationLoader extends Application {
 
                     }
 
-                    boolean isSlow = FinegramCoreConfig.INSTANCE.getSlowNetworkMode();
-                    ConnectionsManager.onNetworkTransportChanged(false);
-                    for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-                        if (UserConfig.getInstance(a).isClientActivated() || a == UserConfig.selectedAccount) {
-                            FileLoader.getInstance(a).onNetworkChanged(isSlow);
+                    if (!com.th3nekit.finegram.tswan.TswanNetworkReconnectHelper.isRegistered()) {
+                        boolean isSlow = FinegramCoreConfig.INSTANCE.getSlowNetworkMode();
+                        ConnectionsManager.onNetworkTransportChanged(false);
+                        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                            if (UserConfig.getInstance(a).isClientActivated() || a == UserConfig.selectedAccount) {
+                                FileLoader.getInstance(a).onNetworkChanged(isSlow);
+                            }
                         }
+                    } else {
+                        com.th3nekit.finegram.tswan.TswanNetworkReconnectHelper.scheduleCheck(false, false);
                     }
                 }
             };
@@ -547,111 +551,23 @@ public class ApplicationLoader extends Application {
         lastNetworkCheck = now;
     }
 
-    private static int computeNetworkSignature(Network network, NetworkCapabilities caps) {
-        if (caps == null) {
-            return network != null ? network.hashCode() : 0;
-        }
-        int sig = 1;
-        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) sig |= 1 << 1;
-        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) sig |= 1 << 2;
-        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) sig |= 1 << 3;
-        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) sig |= 1 << 4;
-        if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) sig |= 1 << 5;
-        if (network != null) {
-            sig = 31 * sig + network.hashCode();
-        }
-        return sig;
-    }
-
-    private static void dispatchNetworkChanged(boolean transportChanged) {
-        if (applicationContext == null) {
-            return;
-        }
-        pendingTransportChanged |= transportChanged;
-        final Runnable notifyRunnable = () -> {
-            pendingNetworkSwitchRunnable = null;
-            final boolean changed = pendingTransportChanged;
-            pendingTransportChanged = false;
-            lastKnownNetworkType = -1;
-            lastNetworkCheckTypeTime = 0;
-            try {
-                if (connectivityManager == null) {
-                    connectivityManager = (ConnectivityManager) applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE);
-                }
-                if (connectivityManager != null) {
-                    currentNetworkInfo = connectivityManager.getActiveNetworkInfo();
-                }
-            } catch (Throwable ignore) {
+    public static void refreshNetworkStateSnapshot() {
+        lastKnownNetworkType = -1;
+        lastNetworkCheckTypeTime = 0;
+        try {
+            if (connectivityManager == null && applicationContext != null) {
+                connectivityManager = (ConnectivityManager) applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE);
             }
-            boolean isSlow = FinegramCoreConfig.INSTANCE.getSlowNetworkMode();
-            ConnectionsManager.onNetworkTransportChanged(changed);
-            for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-                if (UserConfig.getInstance(a).isClientActivated() || a == UserConfig.selectedAccount) {
-                    FileLoader.getInstance(a).onNetworkChanged(isSlow);
-                }
+            if (connectivityManager != null) {
+                currentNetworkInfo = connectivityManager.getActiveNetworkInfo();
             }
-        };
-        if (applicationHandler != null) {
-            if (pendingNetworkSwitchRunnable != null) {
-                applicationHandler.removeCallbacks(pendingNetworkSwitchRunnable);
-            }
-            pendingNetworkSwitchRunnable = notifyRunnable;
-            applicationHandler.postDelayed(notifyRunnable, 120L);
-        } else {
-            Utilities.stageQueue.postRunnable(notifyRunnable);
+        } catch (Throwable ignore) {
         }
     }
 
     private static void registerDefaultNetworkCallbackLocked() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && networkCallback == null && connectivityManager != null) {
-            try {
-                Network active = connectivityManager.getActiveNetwork();
-                if (active != null) {
-                    NetworkCapabilities activeCaps = connectivityManager.getNetworkCapabilities(active);
-                    lastNetworkSignature = computeNetworkSignature(active, activeCaps);
-                    lastNetworkValidated = activeCaps != null && activeCaps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
-                }
-                networkCallback = new ConnectivityManager.NetworkCallback() {
-                    @Override
-                    public void onAvailable(@NonNull Network network) {
-                        lastKnownNetworkType = -1;
-                        NetworkCapabilities caps = null;
-                        try {
-                            caps = connectivityManager != null ? connectivityManager.getNetworkCapabilities(network) : null;
-                        } catch (Throwable ignore) {
-                        }
-                        int sig = computeNetworkSignature(network, caps);
-                        boolean changed = sig != lastNetworkSignature || lastNetworkSignature == 0;
-                        lastNetworkSignature = sig;
-                        lastNetworkValidated = caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
-                        dispatchNetworkChanged(changed);
-                    }
-
-                    @Override
-                    public void onLost(@NonNull Network network) {
-                        lastKnownNetworkType = -1;
-                        lastNetworkSignature = 0;
-                        lastNetworkValidated = false;
-                        dispatchNetworkChanged(true);
-                    }
-
-                    @Override
-                    public void onCapabilitiesChanged(@NonNull Network network, @NonNull NetworkCapabilities networkCapabilities) {
-                        lastKnownNetworkType = -1;
-                        int sig = computeNetworkSignature(network, networkCapabilities);
-                        boolean validated = networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
-                        boolean transportChanged = sig != lastNetworkSignature;
-                        boolean validationChanged = validated != lastNetworkValidated;
-                        lastNetworkSignature = sig;
-                        lastNetworkValidated = validated;
-                        if (transportChanged || validationChanged) {
-                            dispatchNetworkChanged(transportChanged);
-                        }
-                    }
-                };
-                connectivityManager.registerDefaultNetworkCallback(networkCallback);
-            } catch (Throwable ignore) {
-            }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && applicationContext != null) {
+            com.th3nekit.finegram.tswan.TswanNetworkReconnectHelper.register(applicationContext);
         }
     }
 

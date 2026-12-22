@@ -10564,14 +10564,17 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             Activity activity = AndroidUtilities.findActivity(getContext());
             Window window = activity == null ? null : activity.getWindow();
             if (window != null) {
-                flagSecure = new FlagSecureReason(window, () ->
-                    currentMessageObject != null && currentMessageObject.messageOwner != null && (
-                        currentMessageObject.type == MessageObject.TYPE_PAID_MEDIA && (groupMedia == null || !groupMedia.hidden) ||
-                        currentMessageObject.messageOwner.noforwards && !currentMessageObject.isEphemeral() ||
-                        currentMessageObject.isVoiceOnce() ||
-                        currentMessageObject.hasRevealedExtendedMedia()
-                    )
-                );
+                flagSecure = new FlagSecureReason(window, () -> {
+                    if (currentMessageObject == null || currentMessageObject.messageOwner == null) {
+                        return false;
+                    }
+                    final boolean allowSecretCapture = com.th3nekit.finegram.tswan.TswanSecretChatHelper.isSecretChatMessage(currentMessageObject)
+                            && com.th3nekit.finegram.tswan.TswanSecretChatHelper.isScreenshotsAllowed();
+                    return currentMessageObject.type == MessageObject.TYPE_PAID_MEDIA && (groupMedia == null || !groupMedia.hidden) ||
+                        !allowSecretCapture && currentMessageObject.messageOwner.noforwards && !currentMessageObject.isEphemeral() ||
+                        !allowSecretCapture && currentMessageObject.isVoiceOnce() ||
+                        currentMessageObject.hasRevealedExtendedMedia();
+                });
                 if (attachedToWindow) {
                     flagSecure.attach();
                 }

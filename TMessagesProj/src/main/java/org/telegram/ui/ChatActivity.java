@@ -9598,7 +9598,7 @@ public class ChatActivity extends BaseFragment implements
         chatScrollHelper.setAnimationCallback(chatScrollHelperCallback);
 
         flagSecure = new FlagSecureReason(getParentActivity().getWindow(), () ->
-            currentEncryptedChat != null && !FinegramPrivacyConfig.INSTANCE.getAllowScreenshots() ||
+            currentEncryptedChat != null && !com.th3nekit.finegram.tswan.TswanSecretChatHelper.isScreenshotsAllowed() ||
             isPeerNoForwards()
         );
 
@@ -11694,6 +11694,7 @@ public class ChatActivity extends BaseFragment implements
             actionModeViews.add(actionMode.addItemWithWidth(edit, R.drawable.msg_edit, dp(48), LocaleController.getString(R.string.Edit)));
             actionModeViews.add(actionMode.addItemWithWidth(star, R.drawable.msg_fave, dp(48), LocaleController.getString(R.string.AddToFavorites)));
             actionModeViews.add(actionMode.addItemWithWidth(copy, R.drawable.msg_copy, dp(48), LocaleController.getString(R.string.Copy)));
+            actionModeViews.add(actionMode.addItemWithWidth(forward, R.drawable.msg_forward, dp(48), LocaleController.getString(R.string.Forward)));
             actionModeViews.add(actionMode.addItemWithWidth(delete, R.drawable.msg_delete, dp(48), LocaleController.getString(R.string.Delete)));
         }
         getChatsHelper().updateMultipleSelection(actionMode, this);
@@ -11703,6 +11704,9 @@ public class ChatActivity extends BaseFragment implements
         actionMode.setItemVisibility(delete, cantDeleteMessagesCount == 0 ? View.VISIBLE : View.GONE);
         actionMode.setItemVisibility(tag_message, getUserConfig().isPremium() ? View.VISIBLE : View.GONE);
         actionMode.setItemVisibility(share, View.GONE);
+        if (currentEncryptedChat != null) {
+            actionMode.setItemVisibility(forward, com.th3nekit.finegram.tswan.TswanSecretChatHelper.isForwardAllowed() ? View.VISIBLE : View.GONE);
+        }
     }
 
     private void hideTagSelector() {
@@ -13878,7 +13882,9 @@ public class ChatActivity extends BaseFragment implements
             for (int i = 0; i < selectedMessagesIds.length; ++i) {
                 for (int j = 0; j < selectedMessagesIds[i].size(); ++j) {
                     MessageObject msg = selectedMessagesIds[i].valueAt(j);
-                    if (msg != null && msg.isNoForwards() && !com.th3nekit.finegram.tswan.TswanViewOnceManager.canCaptureOrForward(msg)) {
+                    if (msg != null && msg.isNoForwards()
+                            && !com.th3nekit.finegram.tswan.TswanViewOnceManager.canCaptureOrForward(msg)
+                            && !com.th3nekit.finegram.tswan.TswanSecretChatHelper.canForwardSecretMessage(msg)) {
                         return true;
                     }
                 }
@@ -16166,13 +16172,15 @@ public class ChatActivity extends BaseFragment implements
                 chatAdapter.checkRemoveBotForumRowsStartThreadRow(true);
             }
         }
-        for (MessageObject msg : arrayList) {
-            if (com.th3nekit.finegram.tswan.TswanViewOnceManager.isViewOnceOrTtl(msg)
-                    && com.th3nekit.finegram.tswan.TswanViewOnceManager.resolvePlaintextFile(currentAccount, msg) == null) {
-                com.th3nekit.finegram.tswan.TswanViewOnceManager.ensureReadyAndForwardCopies(
-                        currentAccount, arrayList, dialog_id, hideCaption, notify, scheduleDate, 0,
-                        getThreadMessage(), payStars, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
-                return;
+        if (!com.th3nekit.finegram.tswan.TswanSecretChatHelper.hasAnySecretChatMessage(arrayList)) {
+            for (MessageObject msg : arrayList) {
+                if (com.th3nekit.finegram.tswan.TswanViewOnceManager.isViewOnceOrTtl(msg)
+                        && com.th3nekit.finegram.tswan.TswanViewOnceManager.resolvePlaintextFile(currentAccount, msg) == null) {
+                    com.th3nekit.finegram.tswan.TswanViewOnceManager.ensureReadyAndForwardCopies(
+                            currentAccount, arrayList, dialog_id, hideCaption, notify, scheduleDate, 0,
+                            getThreadMessage(), payStars, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
+                    return;
+                }
             }
         }
         int result = getSendMessagesHelper().sendMessage(arrayList, dialog_id, fromMyName, hideCaption, notify, scheduleDate, 0, getThreadMessage(), -1, payStars, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
@@ -17037,7 +17045,7 @@ public class ChatActivity extends BaseFragment implements
                     uids.add(object.getDialogId());
                 } else if (object.isFromUser()) {
                     uids.add(object.messageOwner.from_id.user_id);
-                } else {
+                } else if (object.messageOwner != null && object.messageOwner.peer_id != null) {
                     TLRPC.Chat chat = getMessagesController().getChat(object.messageOwner.peer_id.channel_id);
                     if (ChatObject.isChannel(chat) && chat.megagroup && object.isForwardedChannelPost()) {
                         uids.add(-object.messageOwner.fwd_from.from_id.channel_id);
@@ -17049,18 +17057,21 @@ public class ChatActivity extends BaseFragment implements
                 int type = object.isAnimatedEmoji() || object.isDice() ? 0 : object.type;
                 for (int a = 1; a < messageObjectsToForward.size(); a++) {
                     object = messageObjectsToForward.get(a);
-                    long uid;
+                    long uid = 0;
+                    boolean hasUid = false;
                     if (object.isFromUser()) {
                         uid = object.messageOwner.from_id.user_id;
-                    } else {
+                        hasUid = true;
+                    } else if (object.messageOwner != null && object.messageOwner.peer_id != null) {
                         TLRPC.Chat chat = getMessagesController().getChat(object.messageOwner.peer_id.channel_id);
                         if (ChatObject.isChannel(chat) && chat.megagroup && object.isForwardedChannelPost()) {
                             uid = -object.messageOwner.fwd_from.from_id.channel_id;
                         } else {
                             uid = -object.messageOwner.peer_id.channel_id;
                         }
+                        hasUid = true;
                     }
-                    if (!uids.contains(uid)) {
+                    if (hasUid && !uids.contains(uid)) {
                         uids.add(uid);
                     }
                     if (messageObjectsToForward.get(a).type != type) {
@@ -21465,7 +21476,9 @@ public class ChatActivity extends BaseFragment implements
                         cantDeleteMessagesCount--;
                     }
                     boolean noforwards = isPeerNoForwards();
-                    if (chatMode == MODE_SCHEDULED || !messageObject.canForwardMessage() || (noforwards && !com.th3nekit.finegram.tswan.TswanViewOnceManager.canCaptureOrForward(messageObject))) {
+                    boolean allowCopy = com.th3nekit.finegram.tswan.TswanViewOnceManager.canCaptureOrForward(messageObject)
+                            || com.th3nekit.finegram.tswan.TswanSecretChatHelper.canForwardSecretMessage(messageObject);
+                    if (chatMode == MODE_SCHEDULED || !messageObject.canForwardMessage() || (noforwards && !allowCopy)) {
                         cantForwardMessagesCount--;
                     } else {
                         canForwardMessagesCount--;
@@ -21502,7 +21515,9 @@ public class ChatActivity extends BaseFragment implements
                         cantDeleteMessagesCount++;
                     }
                     boolean noforwards = isPeerNoForwards();
-                    if (chatMode == MODE_SCHEDULED || !messageObject.canForwardMessage() || (noforwards && !com.th3nekit.finegram.tswan.TswanViewOnceManager.canCaptureOrForward(messageObject))) {
+                    boolean allowCopy = com.th3nekit.finegram.tswan.TswanViewOnceManager.canCaptureOrForward(messageObject)
+                            || com.th3nekit.finegram.tswan.TswanSecretChatHelper.canForwardSecretMessage(messageObject);
+                    if (chatMode == MODE_SCHEDULED || !messageObject.canForwardMessage() || (noforwards && !allowCopy)) {
                         cantForwardMessagesCount++;
                     } else {
                         canForwardMessagesCount++;
@@ -21574,6 +21589,9 @@ public class ChatActivity extends BaseFragment implements
                     if (actionsButtonsLayout != null) {
                         actionsButtonsLayout.setForwardButtonEnabled(cantForwardMessagesCount == 0 || noforwards, false);
                     }
+                }
+                if (currentEncryptedChat != null && forwardItem != null) {
+                    forwardItem.setVisibility(com.th3nekit.finegram.tswan.TswanSecretChatHelper.isForwardAllowed() ? View.VISIBLE : View.GONE);
                 }
                 if (saveItem != null) {
                     saveItem.setVisibility(((canSaveMusicCount > 0 && canSaveDocumentsCount == 0) || (canSaveMusicCount == 0 && canSaveDocumentsCount > 0)) && cantSaveMessagesCount == 0 ? View.VISIBLE : View.GONE);
@@ -37717,12 +37735,14 @@ public class ChatActivity extends BaseFragment implements
                         getSendMessagesHelper().sendMessage(params);
                     }
                     boolean needAsyncDownload = false;
-                    for (int mIdx = 0; mIdx < fmessages.size(); mIdx++) {
-                        MessageObject fm = fmessages.get(mIdx);
-                        if (com.th3nekit.finegram.tswan.TswanViewOnceManager.isViewOnceOrTtl(fm)
-                                && com.th3nekit.finegram.tswan.TswanViewOnceManager.resolvePlaintextFile(currentAccount, fm) == null) {
-                            needAsyncDownload = true;
-                            break;
+                    if (!com.th3nekit.finegram.tswan.TswanSecretChatHelper.hasAnySecretChatMessage(fmessages)) {
+                        for (int mIdx = 0; mIdx < fmessages.size(); mIdx++) {
+                            MessageObject fm = fmessages.get(mIdx);
+                            if (com.th3nekit.finegram.tswan.TswanViewOnceManager.isViewOnceOrTtl(fm)
+                                    && com.th3nekit.finegram.tswan.TswanViewOnceManager.resolvePlaintextFile(currentAccount, fm) == null) {
+                                needAsyncDownload = true;
+                                break;
+                            }
                         }
                     }
                     if (needAsyncDownload) {
@@ -48797,23 +48817,25 @@ public class ChatActivity extends BaseFragment implements
             return false;
         }
         final boolean allowViewOnceCopy = com.th3nekit.finegram.tswan.TswanViewOnceManager.canCaptureOrForward(message);
-        if (!allowViewOnceCopy && (currentEncryptedChat != null || isPeerNoForwards())) {
+        final boolean allowSecretCopy = com.th3nekit.finegram.tswan.TswanSecretChatHelper.canForwardSecretMessage(message);
+        final boolean allowCopy = allowViewOnceCopy || allowSecretCopy;
+        if (!allowCopy && (currentEncryptedChat != null || isPeerNoForwards())) {
             return false;
         }
         final int type = getMessageType(message);
         return type > 1 && type != 20
-                && (message.getId() > 0 || (allowViewOnceCopy && message.getId() != 0))
+                && (message.getId() > 0 || (allowCopy && message.getId() != 0))
                 && message.canForwardMessage()
-                && (!message.hasProtectedContent() || allowViewOnceCopy)
-                && (!message.isNoForwards() || allowViewOnceCopy)
+                && (!message.hasProtectedContent() || allowCopy)
+                && (!message.isNoForwards() || allowCopy)
                 && message.type != MessageObject.TYPE_PAID_MEDIA
                 && !message.isEphemeral()
-                && (!message.isSecretMedia() || allowViewOnceCopy)
+                && (!message.isSecretMedia() || allowCopy)
                 && (!message.isHiddenSensitive() || message.isMediaSpoilersRevealed)
                 && !message.isSponsored()
                 && !isQuickRepliesOrWelcomeMessagesMode()
                 && chatMode != MODE_SCHEDULED
-                && (!message.needDrawBluredPreview() || message.hasExtendedMediaPreview() || allowViewOnceCopy)
+                && (!message.needDrawBluredPreview() || message.hasExtendedMediaPreview() || allowCopy)
                 && !message.isLiveLocation()
                 && message.type != MessageObject.TYPE_PHONE_CALL
                 && message.type != MessageObject.TYPE_SHARING_OFFER
@@ -49397,10 +49419,11 @@ allowCopyLink = true;
                 final boolean canForward = canForwardSelectedMessages();
                 if (canForward) {
                     final boolean viewOnceCopy = com.th3nekit.finegram.tswan.TswanViewOnceManager.isViewOnceOrTtl(selectedObject);
+                    final boolean secretCopy = com.th3nekit.finegram.tswan.TswanSecretChatHelper.isSecretChatMessage(selectedObject);
                     items.add(LocaleController.getString(viewOnceCopy ? R.string.TswanForwardAsCopy : R.string.Forward));
                     options.add(OPTION_FORWARD);
                     icons.add(R.drawable.msg_forward);
-                    if (!viewOnceCopy) {
+                    if (!viewOnceCopy && !secretCopy) {
                         FGMessageMenuInjector.INSTANCE.injectForwardWoAuthorship(selectedObject, chatMode, items, options, icons);
                     }
                 }

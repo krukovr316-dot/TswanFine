@@ -2278,11 +2278,21 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         }
         int sendResult = 0;
         for (int start = 0; start < messages.size();) {
-            boolean protectedContent = messages.get(start).hasProtectedContent()
-                    || com.th3nekit.finegram.tswan.TswanViewOnceManager.isViewOnceOrTtl(messages.get(start));
+            MessageObject first = messages.get(start);
+            boolean protectedContent = first != null && (first.hasProtectedContent()
+                    || com.th3nekit.finegram.tswan.TswanViewOnceManager.isViewOnceOrTtl(first)
+                    || (com.th3nekit.finegram.tswan.TswanSecretChatHelper.isForwardAllowed()
+                            && com.th3nekit.finegram.tswan.TswanSecretChatHelper.isSecretChatMessage(first)));
             int end = start + 1;
-            while (end < messages.size() && (messages.get(end).hasProtectedContent()
-                    || com.th3nekit.finegram.tswan.TswanViewOnceManager.isViewOnceOrTtl(messages.get(end))) == protectedContent) {
+            while (end < messages.size()) {
+                MessageObject next = messages.get(end);
+                boolean nextProtected = next != null && (next.hasProtectedContent()
+                        || com.th3nekit.finegram.tswan.TswanViewOnceManager.isViewOnceOrTtl(next)
+                        || (com.th3nekit.finegram.tswan.TswanSecretChatHelper.isForwardAllowed()
+                                && com.th3nekit.finegram.tswan.TswanSecretChatHelper.isSecretChatMessage(next)));
+                if (nextProtected != protectedContent) {
+                    break;
+                }
                 end++;
             }
             ArrayList<MessageObject> batch = new ArrayList<>(messages.subList(start, end));
@@ -2306,9 +2316,11 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             int scheduleDate, int scheduleRepeatPeriod, MessageObject replyToTopMsg, long payStars, long monoForumPeerId,
             MessageSuggestionParams suggestionParams, TLRPC.Chat chat, boolean canSendVoice) {
         int sendResult = 0;
+        final boolean hasSecretMessages = com.th3nekit.finegram.tswan.TswanSecretChatHelper.hasAnySecretChatMessage(messages);
         ArrayList<MessageObject> allowed = new ArrayList<>();
         for (MessageObject messageObject : messages) {
-            if (!messageObject.canForwardMessage() || !ProtectedMessageCopyHelper.canCopy(messageObject)) {
+            if (messageObject == null || messageObject.messageOwner == null
+                    || !messageObject.canForwardMessage() || !ProtectedMessageCopyHelper.canCopy(messageObject)) {
                 continue;
             }
             int result = chat == null ? 0 : canSendMessageToChat(chat, messageObject);
@@ -2335,12 +2347,15 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         if (allowed.isEmpty()) {
             return sendResult;
         }
+        final ArrayList<MessageObject> orderedAllowed = hasSecretMessages
+                ? com.th3nekit.finegram.tswan.TswanSecretChatHelper.sortChronologically(allowed)
+                : allowed;
         boolean canSendPreview = chat == null || ChatObject.canSendEmbed(chat);
         Utilities.globalQueue.postRunnable(() -> {
             ArrayList<MessageObject> sources = new ArrayList<>();
             ArrayList<SendMessageParams> copies = new ArrayList<>();
             int notLoaded = 0;
-            for (MessageObject messageObject : allowed) {
+            for (MessageObject messageObject : orderedAllowed) {
                 SendMessageParams params;
                 try {
                     params = ProtectedMessageCopyHelper.create(messageObject, peer, hideCaption, notify, scheduleDate,
@@ -2350,7 +2365,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     continue;
                 }
                 if (params == null) {
-                    if (ProtectedMessageCopyHelper.needsUpload(messageObject) && ProtectedMessageCopyHelper.localFile(messageObject) == null) {
+                    if (ProtectedMessageCopyHelper.needsUpload(messageObject)
+                            && (com.th3nekit.finegram.tswan.TswanSecretChatHelper.isSecretChatMessage(messageObject)
+                                    || ProtectedMessageCopyHelper.localFile(messageObject) == null)) {
                         notLoaded++;
                     }
                     continue;
@@ -2380,8 +2397,12 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     sendMessage(params);
                 }
                 if (missing > 0) {
-                    NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin,
-                            org.telegram.ui.Components.Bulletin.TYPE_ERROR, LocaleController.getString(R.string.FG_PseudoForward_NotLoaded));
+                    if (hasSecretMessages) {
+                        com.th3nekit.finegram.tswan.TswanSecretChatHelper.showMissingMediaToast(missing);
+                    } else {
+                        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin,
+                                org.telegram.ui.Components.Bulletin.TYPE_ERROR, LocaleController.getString(R.string.FG_PseudoForward_NotLoaded));
+                    }
                 }
             });
         });
@@ -2406,7 +2427,10 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             return 0;
         }
         for (MessageObject messageObject : messages) {
-            if (messageObject.hasProtectedContent() || com.th3nekit.finegram.tswan.TswanViewOnceManager.isViewOnceOrTtl(messageObject)) {
+            if (messageObject != null && (messageObject.hasProtectedContent()
+                    || com.th3nekit.finegram.tswan.TswanViewOnceManager.isViewOnceOrTtl(messageObject)
+                    || (com.th3nekit.finegram.tswan.TswanSecretChatHelper.isForwardAllowed()
+                            && com.th3nekit.finegram.tswan.TswanSecretChatHelper.isSecretChatMessage(messageObject)))) {
                 return sendMessageWithProtectedContent(messages, peer, forwardFromMyName, hideCaption, notify,
                         scheduleDate, scheduleRepeatPeriod, replyToTopMsg, video_timestamp, payStars, monoForumPeerId,
                         suggestionParams);

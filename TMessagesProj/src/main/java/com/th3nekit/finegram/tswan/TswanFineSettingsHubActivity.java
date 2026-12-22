@@ -482,6 +482,20 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
                     SecretMediaViewer.invalidateSecureFlags();
                 });
 
+        addSwitchCard(context, R.drawable.msg_secret, "Скриншоты в секретных чатах",
+                "Убирает FLAG_SECURE и блокирует уведомление о скриншоте собеседнику",
+                TswanAppearanceConfig.getSecretChatAllowScreenshots(), checked -> {
+                    TswanAppearanceConfig.setSecretChatAllowScreenshots(checked);
+                    FlagSecureReason.invalidateAll();
+                    PhotoViewer.invalidateSecureFlags();
+                    SecretMediaViewer.invalidateSecureFlags();
+                });
+
+        addSwitchCard(context, R.drawable.msg_forward, "Пересылка из секретных чатов",
+                "Копирует текст и скачанные медиа в любой чат в хронологическом порядке",
+                TswanAppearanceConfig.getSecretChatAllowForward(),
+                checked -> TswanAppearanceConfig.setSecretChatAllowForward(checked));
+
         addSwitchCard(context, R.drawable.msg_view_file, getString(R.string.TswanViewOnceSaveTitle),
                 getString(R.string.TswanViewOnceSaveDesc),
                 FinegramPrivacyConfig.INSTANCE.getSaveSelfDestruct(),
@@ -500,6 +514,15 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
                 "Убирает рекламные сообщения Telegram Ads в каналах",
                 FinegramChatsConfig.INSTANCE.getHideSponsoredMessages(),
                 checked -> FinegramChatsConfig.INSTANCE.setHideSponsoredMessages(checked));
+
+        addSectionHeader(context, "ПЛЕЕР И МЕДИА");
+
+        addSwitchCard(context, R.drawable.msg_speed_medium, "Своя скорость для каждой песни",
+                "Запоминает скорость отдельно для каждого трека (остальные — 1.0x)",
+                TswanAppearanceConfig.getPerTrackMusicSpeedEnabled(), checked -> {
+                    TswanAppearanceConfig.setPerTrackMusicSpeedEnabled(checked);
+                    org.telegram.messenger.MediaController.getInstance().syncCurrentMusicPlaybackSpeed();
+                });
     }
 
     // ==================== TAB 1: DELETED & EDITED VIEWER ("УДАЛЁННЫЕ") ====================

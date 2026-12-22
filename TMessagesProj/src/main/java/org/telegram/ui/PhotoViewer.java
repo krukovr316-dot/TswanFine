@@ -4171,13 +4171,16 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     private boolean shouldSecureWindow(MessageObject messageObject, boolean secretChat) {
         final boolean viewOnceCaptureAllowed = messageObject != null
                 && com.th3nekit.finegram.tswan.TswanViewOnceManager.canCaptureOrForward(messageObject);
+        final boolean secretChatAllowCapture = secretChat
+                && com.th3nekit.finegram.tswan.TswanSecretChatHelper.isScreenshotsAllowed();
         return SharedConfig.passcodeHash.length() > 0 && !SharedConfig.allowScreenCapture ||
-                secretChat && !FinegramPrivacyConfig.INSTANCE.getAllowScreenshots() && !viewOnceCaptureAllowed ||
+                secretChat && !secretChatAllowCapture && !viewOnceCaptureAllowed ||
                 avatarsDialogId != 0 && MessagesController.getInstance(currentAccount).isPeerNoForwards(avatarsDialogId) ||
-                !viewOnceCaptureAllowed && messageObject != null && (MessagesController.getInstance(currentAccount).isPeerNoForwards(messageObject.getDialogId()) ||
-                        messageObject.messageOwner != null && messageObject.messageOwner.noforwards ||
-                        messageObject.type == MessageObject.TYPE_PAID_MEDIA || messageObject.hasRevealedExtendedMedia() ||
-                        messageObject.isSecretMedia() && !DialogObject.isEncryptedDialog(messageObject.getDialogId())) ||
+                !viewOnceCaptureAllowed && messageObject != null && (
+                        !secretChatAllowCapture && (MessagesController.getInstance(currentAccount).isPeerNoForwards(messageObject.getDialogId()) ||
+                                messageObject.messageOwner != null && messageObject.messageOwner.noforwards ||
+                                messageObject.isSecretMedia() && !DialogObject.isEncryptedDialog(messageObject.getDialogId())) ||
+                        messageObject.type == MessageObject.TYPE_PAID_MEDIA || messageObject.hasRevealedExtendedMedia()) ||
                 isPageBlocksNoForwards(pageBlocksAdapter);
     }
 

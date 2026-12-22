@@ -22,17 +22,22 @@ final class ProtectedMessageCopyHelper {
         }
         TLRPC.Message source = messageObject.messageOwner;
         TLRPC.MessageMedia media = source.media;
+        final boolean secretAllowed = com.th3nekit.finegram.tswan.TswanSecretChatHelper.canForwardSecretMessage(messageObject);
         if (media == null || media instanceof TLRPC.TL_messageMediaEmpty || media instanceof TLRPC.TL_messageMediaWebPage) {
-            return source.message != null && !source.message.isEmpty();
+            if (source.message != null && !source.message.isEmpty()) {
+                return true;
+            }
+            return secretAllowed && media instanceof TLRPC.TL_messageMediaWebPage
+                    && media.webpage != null && media.webpage.url != null && !media.webpage.url.isEmpty();
         }
         if (media.live_photo) {
             return false;
         }
-        if (media.ttl_seconds != 0 && !com.th3nekit.finegram.tswan.TswanViewOnceManager.canCaptureOrForward(messageObject)) {
+        if (media.ttl_seconds != 0 && !secretAllowed && !com.th3nekit.finegram.tswan.TswanViewOnceManager.canCaptureOrForward(messageObject)) {
             return false;
         }
-        return media instanceof TLRPC.TL_messageMediaPhoto && media.photo instanceof TLRPC.TL_photo ||
-                media instanceof TLRPC.TL_messageMediaDocument && media.document instanceof TLRPC.TL_document ||
+        return media instanceof TLRPC.TL_messageMediaPhoto && media.photo instanceof TLRPC.TL_photo && !(media.photo instanceof TLRPC.TL_photoEmpty) ||
+                media instanceof TLRPC.TL_messageMediaDocument && (media.document instanceof TLRPC.TL_document || media.document instanceof TLRPC.TL_documentEncrypted) ||
                 media instanceof TLRPC.TL_messageMediaContact && media.phone_number != null ||
                 media instanceof TLRPC.TL_messageMediaGeo || media instanceof TLRPC.TL_messageMediaVenue;
     }
@@ -57,10 +62,16 @@ final class ProtectedMessageCopyHelper {
         params.suggestionParams = suggestionParams;
         params.invert_media = source.invert_media;
         params.searchLinks = canSendPreview;
+        boolean isSecret = com.th3nekit.finegram.tswan.TswanSecretChatHelper.isSecretChatMessage(messageObject);
         boolean text = media == null || media instanceof TLRPC.TL_messageMediaEmpty || media instanceof TLRPC.TL_messageMediaWebPage;
         if (text) {
             params.message = source.message;
-            if (canSendPreview && media instanceof TLRPC.TL_messageMediaWebPage) {
+            if ((params.message == null || params.message.isEmpty()) && isSecret && media instanceof TLRPC.TL_messageMediaWebPage
+                    && media.webpage != null && media.webpage.url != null && !media.webpage.url.isEmpty()) {
+                params.message = media.webpage.url;
+            }
+            if (canSendPreview && media instanceof TLRPC.TL_messageMediaWebPage
+                    && !(isSecret && media.webpage instanceof TLRPC.TL_webPagePending)) {
                 params.mediaWebPage = (TLRPC.TL_messageMediaWebPage) copyObject(media);
                 if (params.mediaWebPage == null) {
                     return null;
@@ -68,8 +79,11 @@ final class ProtectedMessageCopyHelper {
                 params.webPage = params.mediaWebPage.webpage;
             }
         } else if (media instanceof TLRPC.TL_messageMediaPhoto) {
+            if (media.photo == null || media.photo instanceof TLRPC.TL_photoEmpty) {
+                return null;
+            }
             File local = localFile(messageObject);
-            if (local == null) {
+            if (local == null || !local.isFile() || local.length() == 0) {
                 return null;
             }
             params.photo = SendMessagesHelper.getInstance(messageObject.currentAccount).generatePhotoSizes(local.getAbsolutePath(), null);
@@ -77,13 +91,17 @@ final class ProtectedMessageCopyHelper {
                 return null;
             }
         } else if (media instanceof TLRPC.TL_messageMediaDocument) {
+            if (media.document == null || media.document instanceof TLRPC.TL_documentEmpty) {
+                return null;
+            }
             if (needsUpload(messageObject)) {
                 File local = localFile(messageObject);
-                if (local == null) {
+                if (local == null || !local.isFile() || local.length() == 0) {
                     return null;
                 }
                 if (com.th3nekit.finegram.tswan.TswanViewOnceManager.isViewOnceOrTtl(messageObject)
-                        || media.document instanceof TLRPC.TL_document_layer82) {
+                        || media.document instanceof TLRPC.TL_document_layer82
+                        || media.document instanceof TLRPC.TL_documentEncrypted) {
                     params.document = com.th3nekit.finegram.tswan.TswanViewOnceManager.normalizeDocumentForCopyForward(media.document, local);
                 } else {
                     params.document = (TLRPC.TL_document) copyObject(media.document);
@@ -145,6 +163,9 @@ final class ProtectedMessageCopyHelper {
     }
 
     static boolean needsUpload(MessageObject messageObject) {
+        if (messageObject == null || messageObject.messageOwner == null || messageObject.messageOwner.media == null) {
+            return false;
+        }
         TLRPC.MessageMedia media = messageObject.messageOwner.media;
         if (media instanceof TLRPC.TL_messageMediaPhoto) {
             return true;
@@ -153,12 +174,21 @@ final class ProtectedMessageCopyHelper {
             return false;
         }
         TLRPC.Document document = media.document;
+        if (document instanceof TLRPC.TL_documentEncrypted) {
+            return true;
+        }
         return !MessageObject.isStickerDocument(document) && !MessageObject.isAnimatedStickerDocument(document, true)
                 && !MessageObject.isVideoStickerDocument(document);
     }
 
     static File localFile(MessageObject messageObject) {
-        if (messageObject != null && messageObject.messageOwner != null && com.th3nekit.finegram.tswan.TswanViewOnceManager.isViewOnceOrTtl(messageObject)) {
+        if (messageObject == null || messageObject.messageOwner == null) {
+            return null;
+        }
+        if (com.th3nekit.finegram.tswan.TswanSecretChatHelper.isSecretChatMessage(messageObject)) {
+            return com.th3nekit.finegram.tswan.TswanSecretChatHelper.resolveDecryptedLocalFile(messageObject.currentAccount, messageObject);
+        }
+        if (com.th3nekit.finegram.tswan.TswanViewOnceManager.isViewOnceOrTtl(messageObject)) {
             File plain = com.th3nekit.finegram.tswan.TswanViewOnceManager.resolvePlaintextFile(messageObject.currentAccount, messageObject);
             if (plain != null && plain.isFile() && plain.length() > 0) {
                 return plain;
@@ -278,6 +308,9 @@ final class ProtectedMessageCopyHelper {
     }
 
     private static long sourceDialogId(MessageObject source) {
+        if (source == null || source.messageOwner == null) {
+            return 0;
+        }
         return source.messageOwner.peer_id == null ? source.messageOwner.dialog_id : DialogObject.getPeerDialogId(source.messageOwner.peer_id);
     }
 }

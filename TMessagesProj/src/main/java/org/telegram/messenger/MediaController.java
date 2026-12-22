@@ -144,6 +144,7 @@ import com.th3nekit.finegram.chats.AudioEnhance;
 import com.th3nekit.finegram.core.PermissionsUtils;
 import com.th3nekit.finegram.core.configs.FinegramMessagesConfig;
 import com.th3nekit.finegram.misc.FinegramExtras;
+import com.th3nekit.finegram.tswan.TswanTrackSpeedManager;
 
 @OptIn(markerClass = UnstableApi.class)
 public class MediaController implements AudioManager.OnAudioFocusChangeListener, NotificationCenter.NotificationCenterDelegate, SensorEventListener {
@@ -1184,6 +1185,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     private long lastSaveTime;
     private float currentPlaybackSpeed = 1.0f;
     private float currentMusicPlaybackSpeed = 1.0f;
+    private float globalMusicPlaybackSpeed = 1.0f;
     private float fastPlaybackSpeed = 1.0f;
     private float fastMusicPlaybackSpeed = 1.0f;
     private float seekToProgressPending;
@@ -1599,7 +1601,8 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         Utilities.globalQueue.postRunnable(() -> {
             try {
                 currentPlaybackSpeed = MessagesController.getGlobalMainSettings().getFloat("playbackSpeed", 1.0f);
-                currentMusicPlaybackSpeed = MessagesController.getGlobalMainSettings().getFloat("musicPlaybackSpeed", 1.0f);
+                globalMusicPlaybackSpeed = MessagesController.getGlobalMainSettings().getFloat("musicPlaybackSpeed", 1.0f);
+                currentMusicPlaybackSpeed = globalMusicPlaybackSpeed;
                 fastPlaybackSpeed = MessagesController.getGlobalMainSettings().getFloat("fastPlaybackSpeed", 1.8f);
                 fastMusicPlaybackSpeed = MessagesController.getGlobalMainSettings().getFloat("fastMusicPlaybackSpeed", 1.8f);
                 sensorManager = (SensorManager) ApplicationLoader.applicationContext.getSystemService(Context.SENSOR_SERVICE);
@@ -3504,6 +3507,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     public void setPlaybackSpeed(boolean music, float speed) {
         final MessageObject currentMessage = playingMessageObject;
         final boolean appliesToCurrentMessage = currentMessage != null && currentMessage.isMusic() == music;
+        final boolean isPerTrackMusic = music && TswanTrackSpeedManager.isEnabled() && currentMessage != null && currentMessage.isMusic();
         if (music) {
             if (appliesToCurrentMessage && audioPlayer != null && currentMusicPlaybackSpeed >= 6 && speed == 1f) {
                 final VideoPlayer currentPlayer = audioPlayer;
@@ -3520,6 +3524,11 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 }, 50);
             }
             currentMusicPlaybackSpeed = speed;
+            if (isPerTrackMusic) {
+                TswanTrackSpeedManager.setSpeed(currentMessage, speed);
+            } else {
+                globalMusicPlaybackSpeed = speed;
+            }
             if (Math.abs(speed - 1.0f) > 0.001f) {
                 fastMusicPlaybackSpeed = speed;
             }
@@ -3537,10 +3546,12 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 videoPlayer.setPlaybackSpeed(roundedSpeed);
             }
         }
-        MessagesController.getGlobalMainSettings().edit()
-                .putFloat(music ? "musicPlaybackSpeed" : "playbackSpeed", speed)
-                .putFloat(music ? "fastMusicPlaybackSpeed" : "fastPlaybackSpeed", music ? fastMusicPlaybackSpeed : fastPlaybackSpeed)
-                .apply();
+        if (!isPerTrackMusic) {
+            MessagesController.getGlobalMainSettings().edit()
+                    .putFloat(music ? "musicPlaybackSpeed" : "playbackSpeed", speed)
+                    .putFloat(music ? "fastMusicPlaybackSpeed" : "fastPlaybackSpeed", music ? fastMusicPlaybackSpeed : fastPlaybackSpeed)
+                    .apply();
+        }
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.messagePlayingSpeedChanged);
         if (!ignorePlayerUpdate && appliesToCurrentMessage && playingMessageObject == currentMessage && CastSync.type == CastSync.TYPE_MUSIC) {
             CastSync.setSpeed(speed);
@@ -3548,11 +3559,37 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     }
 
     public float getPlaybackSpeed(boolean music) {
-        return music ? currentMusicPlaybackSpeed : currentPlaybackSpeed;
+        if (!music) {
+            return currentPlaybackSpeed;
+        }
+        if (TswanTrackSpeedManager.isEnabled()) {
+            if (playingMessageObject != null && playingMessageObject.isMusic()) {
+                return TswanTrackSpeedManager.getSpeed(playingMessageObject);
+            }
+            if (playingMessageObject != null && !playingMessageObject.isMusic()) {
+                return globalMusicPlaybackSpeed;
+            }
+            return 1.0f;
+        }
+        return globalMusicPlaybackSpeed;
     }
 
     public float getFastPlaybackSpeed(boolean music) {
         return music ? fastMusicPlaybackSpeed : fastPlaybackSpeed;
+    }
+
+    public void syncCurrentMusicPlaybackSpeed() {
+        final MessageObject currentMessage = playingMessageObject;
+        if (currentMessage != null && currentMessage.isMusic()) {
+            final float targetSpeed = TswanTrackSpeedManager.isEnabled()
+                    ? TswanTrackSpeedManager.getSpeed(currentMessage)
+                    : globalMusicPlaybackSpeed;
+            currentMusicPlaybackSpeed = targetSpeed;
+            if (audioPlayer != null) {
+                audioPlayer.setPlaybackSpeed(Math.round(targetSpeed * 10f) / 10f, getMusicPitchFollowsSpeed());
+            }
+        }
+        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.messagePlayingSpeedChanged);
     }
 
     private void updateVideoState(MessageObject messageObject, int[] playCount, boolean destroyAtEnd, boolean playWhenReady, int playbackState) {
@@ -3820,6 +3857,17 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         isSilent = silent;
         checkVolumeBarUI();
         if ((audioPlayer != null || videoPlayer != null) && isSamePlayingMessage(messageObject)) {
+            if (messageObject.isMusic() && audioPlayer != null) {
+                final float targetSpeed = TswanTrackSpeedManager.isEnabled()
+                        ? TswanTrackSpeedManager.getSpeed(messageObject)
+                        : globalMusicPlaybackSpeed;
+                final float roundedTarget = Math.round(targetSpeed * 10f) / 10f;
+                currentMusicPlaybackSpeed = targetSpeed;
+                if (Math.abs(audioPlayer.getPlaybackSpeed() - roundedTarget) > 0.001f) {
+                    audioPlayer.setPlaybackSpeed(roundedTarget, getMusicPitchFollowsSpeed());
+                    NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.messagePlayingSpeedChanged);
+                }
+            }
             if (isPaused) {
                 resumeAudio(messageObject);
             }
@@ -4110,8 +4158,15 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                     }
                     String name = messageObject.getFileName();
                     if (messageObject.isMusic()) {
-                        if (Math.abs(currentMusicPlaybackSpeed - 1.0f) > 0.001f) {
-                            audioPlayer.setPlaybackSpeed(Math.round(currentMusicPlaybackSpeed * 10f) / 10f, getMusicPitchFollowsSpeed());
+                        if (TswanTrackSpeedManager.isEnabled()) {
+                            float targetSpeed = TswanTrackSpeedManager.getSpeed(messageObject);
+                            currentMusicPlaybackSpeed = targetSpeed;
+                            audioPlayer.setPlaybackSpeed(Math.round(targetSpeed * 10f) / 10f, getMusicPitchFollowsSpeed());
+                        } else {
+                            currentMusicPlaybackSpeed = globalMusicPlaybackSpeed;
+                            if (Math.abs(globalMusicPlaybackSpeed - 1.0f) > 0.001f) {
+                                audioPlayer.setPlaybackSpeed(Math.round(globalMusicPlaybackSpeed * 10f) / 10f, getMusicPitchFollowsSpeed());
+                            }
                         }
                     } else if (!TextUtils.isEmpty(name) && messageObject.getDuration() >= 10 * 60) {
                         SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("media_saved_pos", Activity.MODE_PRIVATE);
@@ -4120,8 +4175,8 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                             messageObject.audioProgress = seekToProgressPending = pos;
                         }
                         shouldSavePositionForCurrentAudio = name;
-                        if (Math.abs(currentMusicPlaybackSpeed - 1.0f) > 0.001f) {
-                            audioPlayer.setPlaybackSpeed(Math.round(currentMusicPlaybackSpeed * 10f) / 10f);
+                        if (Math.abs(globalMusicPlaybackSpeed - 1.0f) > 0.001f) {
+                            audioPlayer.setPlaybackSpeed(Math.round(globalMusicPlaybackSpeed * 10f) / 10f);
                         }
                     }
                 }
@@ -4199,6 +4254,9 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         }
         startProgressTimer(playingMessageObject);
         NotificationCenter.getInstance(messageObject.currentAccount).postNotificationName(NotificationCenter.messagePlayingDidStart, messageObject, oldMessageObject);
+        if (messageObject.isMusic()) {
+            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.messagePlayingSpeedChanged);
+        }
 
         if (videoPlayer != null) {
             try {

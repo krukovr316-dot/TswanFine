@@ -241,7 +241,11 @@ public class SecretVoicePlayer extends Dialog {
             WindowManager.LayoutParams.FLAG_LAYOUT_INSET_DECOR |
             WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS |
             WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION;
-        if (!BuildVars.DEBUG_PRIVATE_VERSION && !com.th3nekit.finegram.tswan.TswanViewOnceManager.isForwardAndCaptureEnabled()) {
+        if (!BuildVars.DEBUG_PRIVATE_VERSION
+                && !com.th3nekit.finegram.tswan.TswanViewOnceManager.isForwardAndCaptureEnabled()
+                && !(messageObject != null
+                        && org.telegram.messenger.DialogObject.isEncryptedDialog(messageObject.getDialogId())
+                        && com.th3nekit.finegram.tswan.TswanSecretChatHelper.isScreenshotsAllowed())) {
             params.flags |= WindowManager.LayoutParams.FLAG_SECURE;
             AndroidUtilities.logFlagSecure();
         }
