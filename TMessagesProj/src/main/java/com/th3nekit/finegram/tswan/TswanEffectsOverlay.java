@@ -394,8 +394,10 @@ public class TswanEffectsOverlay extends View {
         final float branchLen = AndroidUtilities.dp(34);
         drawCornerCrystalSprig(canvas, AndroidUtilities.dp(10), AndroidUtilities.statusBarHeight + AndroidUtilities.dp(12), branchLen, 45f);
         drawCornerCrystalSprig(canvas, w - AndroidUtilities.dp(10), AndroidUtilities.statusBarHeight + AndroidUtilities.dp(12), branchLen, 135f);
-        drawCornerCrystalSprig(canvas, AndroidUtilities.dp(10), h - AndroidUtilities.navigationBarHeight - AndroidUtilities.dp(14), branchLen * 0.85f, -45f);
-        drawCornerCrystalSprig(canvas, w - AndroidUtilities.dp(10), h - AndroidUtilities.navigationBarHeight - AndroidUtilities.dp(14), branchLen * 0.85f, -135f);
+        frostStrokePaint.setAlpha((int) (135 * intensityScale * shimmer * 0.75f));
+        final float bottomSprigLen = branchLen * 0.55f;
+        drawCornerCrystalSprig(canvas, AndroidUtilities.dp(6), h - AndroidUtilities.dp(6), bottomSprigLen, -45f);
+        drawCornerCrystalSprig(canvas, w - AndroidUtilities.dp(6), h - AndroidUtilities.dp(6), bottomSprigLen, -135f);
     }
 
     private void drawCornerCrystalSprig(Canvas canvas, float sx, float sy, float len, float deg) {

@@ -536,8 +536,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private boolean storyHintShown;
     public FragmentFloatingButton floatingButton3;
     private FragmentFloatingButton floatingButtonStories;
-    private View tswanCornerTreeView;
-    private boolean tswanCornerTreePaused = false;
+    private View tswanHeaderTreeView;
+    private boolean tswanHeaderTreePaused = false;
+    private final Runnable tswanTreePrefListener = this::updateTswanHeaderTreeState;
     private ButtonWithCounterView addChatsToCommunityButton;
     private ChatActivityFadeView communityBottomFadeView;
     private ChatAvatarContainer avatarContainer;
@@ -3211,6 +3212,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 if (folderCoverView != null && folderCoverView.getParent() == this) {
                     folderCoverView.layout(0, 0, getMeasuredWidth(), getMeasuredHeight());
                 }
+                updateTswanHeaderTreePosition();
             }
 
             @Override
@@ -3306,18 +3308,21 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
                 }
                 super.onSearchFieldVisibilityChanged(visible);
+                updateTswanHeaderTreePosition();
             }
 
             @Override
             public void showActionMode(boolean animated, View extraView, View showingView, View[] hidingViews, boolean[] hideView, View translationView, int translation) {
                 super.showActionMode(animated, extraView, showingView, hidingViews, hideView, translationView, translation);
                 animatorActionModeVisible.setValue(true, animated);
+                updateTswanHeaderTreePosition();
             }
 
             @Override
             public void hideActionMode() {
                 super.hideActionMode();
                 animatorActionModeVisible.setValue(false, true);
+                updateTswanHeaderTreePosition();
             }
         };
         actionBar.setAllowOverlayTitle(true);
@@ -3333,7 +3338,158 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (inPreviewMode || AndroidUtilities.isTablet() && folderId != 0 && !isArchive()) {
             actionBar.setOccupyStatusBar(false);
         }
+        if (!isArchive() && !onlySelect && initialDialogsType == DIALOGS_TYPE_DEFAULT) {
+            tswanHeaderTreeView = new View(context) {
+                private final android.graphics.Paint tFill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                private final android.graphics.Paint tOutline = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                private final android.graphics.Paint tLight = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                private final android.graphics.Path tPath = new android.graphics.Path();
+
+                @Override
+                protected void onAttachedToWindow() {
+                    super.onAttachedToWindow();
+                    com.th3nekit.finegram.tswan.TswanAppearanceConfig.addListener(tswanTreePrefListener);
+                    updateTswanHeaderTreeState();
+                }
+
+                @Override
+                protected void onDetachedFromWindow() {
+                    com.th3nekit.finegram.tswan.TswanAppearanceConfig.removeListener(tswanTreePrefListener);
+                    super.onDetachedFromWindow();
+                }
+
+                @Override
+                protected void onDraw(android.graphics.Canvas canvas) {
+                    if (!com.th3nekit.finegram.tswan.TswanAppearanceConfig.getChristmasTreeEnabled() || getAlpha() <= 0f) {
+                        return;
+                    }
+                    final float treeHeight = Math.min(getHeight() - dp(4), getWidth() * 1.05f);
+                    com.th3nekit.finegram.tswan.TswanEffectsOverlay.drawNeonChristmasTree(
+                            canvas,
+                            getWidth() * 0.5f,
+                            getHeight() - dp(2),
+                            treeHeight,
+                            android.os.SystemClock.uptimeMillis(),
+                            tFill, tOutline, tLight, tPath);
+                    if (!tswanHeaderTreePaused && isAttachedToWindow() && getWindowVisibility() == VISIBLE
+                            && getVisibility() == VISIBLE && getAlpha() > 0f
+                            && SharedConfig.animationsEnabled() && !LiteMode.isPowerSaverApplied()) {
+                        postInvalidateOnAnimation();
+                    }
+                }
+            };
+            tswanHeaderTreeView.setClickable(false);
+            tswanHeaderTreeView.setFocusable(false);
+            tswanHeaderTreeView.setFocusableInTouchMode(false);
+            tswanHeaderTreeView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            actionBar.addView(tswanHeaderTreeView, LayoutHelper.createFrame(24, 30, Gravity.TOP | Gravity.LEFT));
+            updateTswanHeaderTreeState();
+        }
         return actionBar;
+    }
+
+    private void updateTswanHeaderTreeState() {
+        if (tswanHeaderTreeView == null) {
+            return;
+        }
+        final boolean enabled = com.th3nekit.finegram.tswan.TswanAppearanceConfig.getChristmasTreeEnabled();
+        if (!enabled) {
+            tswanHeaderTreeView.setAlpha(0f);
+            tswanHeaderTreeView.setVisibility(View.GONE);
+            return;
+        }
+        if (tswanHeaderTreeView.getVisibility() == View.GONE) {
+            tswanHeaderTreeView.setVisibility(View.INVISIBLE);
+        }
+        updateTswanHeaderTreePosition();
+        if (!tswanHeaderTreePaused && tswanHeaderTreeView.getVisibility() == View.VISIBLE && tswanHeaderTreeView.getAlpha() > 0f) {
+            tswanHeaderTreeView.postInvalidateOnAnimation();
+        }
+    }
+
+    private void updateTswanHeaderTreePosition() {
+        if (tswanHeaderTreeView == null || actionBar == null) {
+            return;
+        }
+        if (!com.th3nekit.finegram.tswan.TswanAppearanceConfig.getChristmasTreeEnabled()) {
+            tswanHeaderTreeView.setAlpha(0f);
+            return;
+        }
+        if (tswanHeaderTreeView.getVisibility() == View.GONE) {
+            return;
+        }
+        final ActionBarMenu menu = actionBar.menu;
+        final boolean blocked = inPreviewMode
+                || folderId != 0
+                || communityId != 0
+                || actionBar.isActionModeShowed()
+                || progressToActionMode > 0.01f
+                || searchIsShowed
+                || searching
+                || animatorSearchVisible.getFloatValue() > 0.01f
+                || animatorDoneButtonVisible.getFloatValue() > 0.01f
+                || getRightSlidingProgress() > 0.01f
+                || menu == null
+                || menu.getVisibility() != View.VISIBLE
+                || menu.getWidth() <= 0
+                || menu.searchFieldVisible();
+        if (blocked) {
+            tswanHeaderTreeView.setAlpha(0f);
+            if (tswanHeaderTreeView.getVisibility() != View.INVISIBLE) {
+                tswanHeaderTreeView.setVisibility(View.INVISIBLE);
+            }
+            return;
+        }
+        final int treeW = tswanHeaderTreeView.getWidth() > 0 ? tswanHeaderTreeView.getWidth() : dp(24);
+        final int treeH = tswanHeaderTreeView.getHeight() > 0 ? tswanHeaderTreeView.getHeight() : dp(30);
+        final int abW = actionBar.getWidth() > 0 ? actionBar.getWidth() : actionBar.getMeasuredWidth();
+        final SimpleTextView titleTv = actionBar.getTitleTextView();
+        float x;
+        boolean fits;
+        if (LocaleController.isRTL) {
+            x = menu.getX() + menu.getWidth() + dp(4);
+            float maxRight = abW - dp(150);
+            if (titleTv != null && titleTv.getVisibility() == View.VISIBLE) {
+                float titleX = titleTv.getX();
+                if (titleTv.getParent() instanceof View && titleTv.getParent() != actionBar) {
+                    titleX += ((View) titleTv.getParent()).getX();
+                }
+                if (titleX > x) {
+                    maxRight = Math.min(maxRight, titleX - dp(8));
+                }
+            }
+            fits = abW > 0 && x + treeW <= maxRight;
+        } else {
+            x = menu.getX() - treeW - dp(4);
+            float minX = dp(150);
+            if (titleTv != null && titleTv.getVisibility() == View.VISIBLE && titleTv.getTextWidth() > 0) {
+                float titleX = titleTv.getX();
+                if (titleTv.getParent() instanceof View && titleTv.getParent() != actionBar) {
+                    titleX += ((View) titleTv.getParent()).getX();
+                }
+                minX = Math.max(minX, titleX + titleTv.getTextWidth() + titleTv.getRightDrawableWidth() + dp(8));
+            }
+            fits = x >= minX;
+        }
+        if (!fits) {
+            tswanHeaderTreeView.setAlpha(0f);
+            if (tswanHeaderTreeView.getVisibility() != View.INVISIBLE) {
+                tswanHeaderTreeView.setVisibility(View.INVISIBLE);
+            }
+            return;
+        }
+        final float statusTop = actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0f;
+        final float y = statusTop + (ActionBar.getCurrentActionBarHeight() - treeH) * 0.5f;
+        tswanHeaderTreeView.setX(x);
+        tswanHeaderTreeView.setY(y);
+        final boolean wasHidden = tswanHeaderTreeView.getVisibility() != View.VISIBLE || tswanHeaderTreeView.getAlpha() <= 0f;
+        tswanHeaderTreeView.setAlpha(0.9f);
+        if (tswanHeaderTreeView.getVisibility() != View.VISIBLE) {
+            tswanHeaderTreeView.setVisibility(View.VISIBLE);
+        }
+        if (wasHidden && !tswanHeaderTreePaused) {
+            tswanHeaderTreeView.postInvalidateOnAnimation();
+        }
     }
 
     @Override
@@ -3391,6 +3547,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         ActionBarMenu menu = actionBar.createMenu();
         menu.setTranslationX(-dp(5));
+        menu.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> updateTswanHeaderTreePosition());
         searchItem = menu.addItemWithWidth(0, R.drawable.outline_header_search, dp(40)).setIsSearchField(true, false);
         searchItem.setOnClickListener(v -> {
             showSearch(true, false, true);
@@ -5038,41 +5195,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         floatingButton3 = new FragmentFloatingButton(context, resourceProvider);
         contentView.addView(floatingButton3, FragmentFloatingButton.createDefaultLayoutParams());
-        if (!isArchive() && initialDialogsType == DIALOGS_TYPE_DEFAULT) {
-            tswanCornerTreeView = new View(context) {
-                private final android.graphics.Paint tFill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-                private final android.graphics.Paint tOutline = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-                private final android.graphics.Paint tLight = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-                private final android.graphics.Path tPath = new android.graphics.Path();
-
-                @Override
-                protected void onDraw(android.graphics.Canvas canvas) {
-                    if (!com.th3nekit.finegram.tswan.TswanAppearanceConfig.getChristmasTreeEnabled()) {
-                        return;
-                    }
-                    com.th3nekit.finegram.tswan.TswanEffectsOverlay.drawNeonChristmasTree(
-                            canvas,
-                            getWidth() * 0.5f,
-                            getHeight() - AndroidUtilities.dp(4),
-                            getHeight() - AndroidUtilities.dp(8),
-                            android.os.SystemClock.uptimeMillis(),
-                            tFill, tOutline, tLight, tPath);
-                    if (!tswanCornerTreePaused && isAttachedToWindow() && getWindowVisibility() == VISIBLE
-                            && SharedConfig.animationsEnabled() && !LiteMode.isPowerSaverApplied()) {
-                        postInvalidateOnAnimation();
-                    }
-                }
-            };
-            tswanCornerTreeView.setClickable(false);
-            tswanCornerTreeView.setFocusable(false);
-            tswanCornerTreeView.setFocusableInTouchMode(false);
-            tswanCornerTreeView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-            tswanCornerTreeView.setAlpha(0.85f);
-            tswanCornerTreeView.setVisibility(com.th3nekit.finegram.tswan.TswanAppearanceConfig.getChristmasTreeEnabled() ? View.VISIBLE : View.GONE);
-            contentView.addView(tswanCornerTreeView, LayoutHelper.createFrame(44, 54,
-                    (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.BOTTOM,
-                    12, 0, 12, 74));
-        }
         floatingButton3.setOnClickListener(v -> {
             if (parentLayout != null && parentLayout.isInPreviewMode()) {
                 finishPreviewFragment();
@@ -7475,14 +7597,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
-        tswanCornerTreePaused = false;
-        if (tswanCornerTreeView != null) {
-            boolean showTree = com.th3nekit.finegram.tswan.TswanAppearanceConfig.getChristmasTreeEnabled();
-            tswanCornerTreeView.setVisibility(showTree ? View.VISIBLE : View.GONE);
-            if (showTree) {
-                tswanCornerTreeView.postInvalidateOnAnimation();
-            }
-        }
+        tswanHeaderTreePaused = false;
+        updateTswanHeaderTreeState();
         if (folderCoverView != null) {
             setFolderCover(filterTabsView == null ? 0 : filterTabsView.getCurrentTabId(), false);
         }
@@ -7735,7 +7851,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onPause() {
         super.onPause();
-        tswanCornerTreePaused = true;
+        tswanHeaderTreePaused = true;
         endListViews();
         if (storiesBulletin != null) {
             storiesBulletin.hide();
@@ -14974,6 +15090,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         checkUi_itemSpeedVisibility();
         checkUi_itemPasscodeVisibility();
         checkUi_itemSearchVisibility();
+        updateTswanHeaderTreePosition();
     }
 
     private void checkUi_itemBackButtonVisibility() {

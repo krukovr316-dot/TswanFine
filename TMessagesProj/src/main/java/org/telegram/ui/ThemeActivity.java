@@ -2779,10 +2779,10 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                     } else if (position == tswanWallpapersRow) {
                         cell.setColors(Theme.key_windowBackgroundWhiteBlueText4, Theme.key_windowBackgroundWhiteBlackText);
                         cell.setTextAndIcon("Обои TswanFine", R.drawable.msg_background, false);
-                        cell.setSubtitle(TswanWallpaperPresets.getPresetsCount() + " тем: "
-                                + TswanWallpaperPresets.getGlassPresetsCount() + " Liquid Glass, "
-                                + TswanWallpaperPresets.getArtPresetsCount() + " Арт и "
-                                + TswanWallpaperPresets.getMinimalPresetsCount() + " Минимализм");
+                        cell.setSubtitle(TswanWallpaperPresets.getPresetsCount() + " неоновых дудл-обоев: "
+                                + TswanWallpaperPresets.getCrimsonPresetsCount() + " TswanFine, "
+                                + TswanWallpaperPresets.getClassicPresetsCount() + " Классика и "
+                                + TswanWallpaperPresets.getExtraPresetsCount() + " Ещё");
                         cell.heightDp = 60;
                         cell.offsetFromImage = 64;
                     } else if (position == editThemeRow) {

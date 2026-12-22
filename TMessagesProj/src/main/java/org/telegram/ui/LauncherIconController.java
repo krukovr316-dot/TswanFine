@@ -8,21 +8,51 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.R;
 
+import com.th3nekit.finegram.tswan.TswanAppearanceConfig;
+
 public class LauncherIconController {
+    private static LauncherIcon findByKey(String key) {
+        if (key == null || key.isEmpty()) {
+            return null;
+        }
+        for (LauncherIcon icon : LauncherIcon.values()) {
+            if (icon.key.equals(key)) {
+                return icon;
+            }
+        }
+        return null;
+    }
+
     public static void tryFixLauncherIconIfNeeded() {
         try {
+            Context ctx = ApplicationLoader.applicationContext;
+            if (ctx == null) {
+                return;
+            }
+
+            String storedKey = null;
+            try {
+                storedKey = TswanAppearanceConfig.getSelectedLauncherIcon();
+            } catch (Throwable ignored) {
+            }
+            LauncherIcon storedIcon = findByKey(storedKey);
+
+            boolean hasEnabledAlias = false;
             for (LauncherIcon icon : LauncherIcon.values()) {
                 if (isEnabled(icon)) {
-                    if (icon.replacement != null) {
-                        setIcon(icon.replacement);
-                    }
-                    return;
+                    hasEnabledAlias = true;
+                    break;
                 }
             }
 
-            setIcon(LauncherIcon.DEFAULT_ICON);
-        } catch (Throwable e) {
-            FileLog.e(e);
+            if (storedIcon == null || !hasEnabledAlias) {
+                try {
+                    TswanAppearanceConfig.setSelectedLauncherIcon(LauncherIcon.DEFAULT_ICON.key);
+                } catch (Throwable ignored) {
+                }
+                setIcon(LauncherIcon.DEFAULT_ICON);
+            }
+        } catch (Throwable ignored) {
         }
     }
 
@@ -53,13 +83,25 @@ public class LauncherIconController {
                 return;
             }
             PackageManager pm = ctx.getPackageManager();
+            try {
+                pm.setComponentEnabledSetting(icon.getComponentName(ctx), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
             for (LauncherIcon i : LauncherIcon.values()) {
+                if (i == icon) {
+                    continue;
+                }
                 try {
-                    pm.setComponentEnabledSetting(i.getComponentName(ctx), i == icon ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED :
-                            PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+                    pm.setComponentEnabledSetting(i.getComponentName(ctx), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
                 } catch (Throwable e) {
                     FileLog.e(e);
                 }
+            }
+            try {
+                TswanAppearanceConfig.setSelectedLauncherIcon(icon.key);
+            } catch (Throwable e) {
+                FileLog.e(e);
             }
         } catch (Throwable e) {
             FileLog.e(e);
@@ -67,55 +109,22 @@ public class LauncherIconController {
     }
 
     public enum LauncherIcon {
-        DEFAULT_ICON("FG_Icon_Default", R.drawable.tswanfine_icon_bg, R.drawable.tswanfine_icon_fg, R.string.Default, false, R.mipmap.icon_launcher_finegram, true, "Стандартная"),
-
-        TSWAN_RED_NEON_WAVES("TswanIcon_RedNeonWaves", R.drawable.tswan_ic_bg_red_neon_waves, R.drawable.tswan_ic_fg_emblem, R.string.TswanAppIcon_RedNeonWaves, false, R.mipmap.icon_launcher_tswan_red_neon_waves, true, "Красный неон"),
-        TSWAN_LIQUID_RUBY("TswanIcon_LiquidRuby", R.drawable.tswan_ic_bg_liquid_ruby, R.drawable.tswan_ic_fg_emblem, R.string.TswanAppIcon_LiquidRuby, false, R.mipmap.icon_launcher_tswan_liquid_ruby, true, "Жидкое стекло"),
-        TSWAN_RUBY_CRYSTAL("TswanIcon_RubyCrystal", R.drawable.tswan_ic_bg_ruby_crystal, R.drawable.tswan_ic_fg_emblem, R.string.TswanAppIcon_RubyCrystal, false, R.mipmap.icon_launcher_tswan_ruby_crystal, true, "Рубин кристалл"),
-        TSWAN_CRIMSON_VORTEX("TswanIcon_CrimsonVortex", R.drawable.tswan_ic_bg_crimson_vortex, R.drawable.tswan_ic_fg_emblem, R.string.TswanAppIcon_CrimsonVortex, false, R.mipmap.icon_launcher_tswan_crimson_vortex, true, "3D-волны"),
-        TSWAN_CARBON_CRIMSON("TswanIcon_CarbonCrimson", R.drawable.tswan_ic_bg_carbon_crimson, R.drawable.tswan_ic_fg_emblem, R.string.TswanAppIcon_CarbonCrimson, false, R.mipmap.icon_launcher_tswan_carbon_crimson, true, "Карбон неон"),
-        TSWAN_FIERY_ORANGE("TswanIcon_FieryOrange", R.drawable.tswan_ic_bg_fiery_orange, R.drawable.tswan_ic_fg_emblem, R.string.TswanAppIcon_FieryOrange, false, R.mipmap.icon_launcher_tswan_fiery_orange, true, "Огненный 3D"),
-        TSWAN_MAGMA_PRISM("TswanIcon_MagmaPrism", R.drawable.tswan_ic_bg_magma_prism, R.drawable.tswan_ic_fg_emblem, R.string.TswanAppIcon_MagmaPrism, false, R.mipmap.icon_launcher_tswan_magma_prism, true, "Призма лавы"),
-        TSWAN_VIOLET_CRIMSON("TswanIcon_VioletCrimson", R.drawable.tswan_ic_bg_violet_crimson, R.drawable.tswan_ic_fg_emblem, R.string.TswanAppIcon_VioletCrimson, false, R.mipmap.icon_launcher_tswan_violet_crimson, true, "Неон фиолет"),
-        TSWAN_HOLOGRAPHIC_3D("TswanIcon_Holographic3D", R.drawable.tswan_ic_bg_holographic_3d, R.drawable.tswan_ic_fg_emblem, R.string.TswanAppIcon_Holographic3D, false, R.mipmap.icon_launcher_tswan_holographic_3d, true, "Голография 3D"),
-        TSWAN_ROSE_CHROME("TswanIcon_RoseChrome", R.drawable.tswan_ic_bg_rose_chrome, R.drawable.tswan_ic_fg_emblem, R.string.TswanAppIcon_RoseChrome, false, R.mipmap.icon_launcher_tswan_rose_chrome, true, "Хром малина"),
-        TSWAN_ELECTRIC_COBALT("TswanIcon_ElectricCobalt", R.drawable.tswan_ic_bg_electric_cobalt, R.drawable.tswan_ic_fg_emblem, R.string.TswanAppIcon_ElectricCobalt, false, R.mipmap.icon_launcher_tswan_electric_cobalt, true, "Синий 3D"),
-        TSWAN_CYBER_EMERALD("TswanIcon_CyberEmerald", R.drawable.tswan_ic_bg_cyber_emerald, R.drawable.tswan_ic_fg_emblem, R.string.TswanAppIcon_CyberEmerald, false, R.mipmap.icon_launcher_tswan_cyber_emerald, true, "Изумруд 3D"),
-
-        DARK("FG_Icon_Dark", R.drawable.icon_background_dark, R.drawable.fg_plane_dark, R.string.AP_ChangeIcon_Dark),
-        DARK_ALT("FG_Icon_Dark_Bra", DARK),
-        WHITE("FG_Icon_White", R.drawable.icon_background_white, R.drawable.fg_plane_white, R.string.AP_ChangeIcon_White),
-        WHITE_ALT("FG_Icon_White_Alt", WHITE),
-        LAGUNA("FG_Icon_Laguna", DEFAULT_ICON),
-        AQUA("FG_Icon_Aqua", R.drawable.icon_background_aqua, R.drawable.fg_plane_aqua, R.string.AppIconAqua),
-        GREEN("FG_Icon_Green", R.drawable.icon_background_green, R.drawable.fg_plane_green, R.string.AP_ChangeIcon_Green),
-        LAVANDA("FG_Icon_Lavanda", R.drawable.icon_background_lavanda, R.drawable.fg_plane_lavanda, R.string.AP_ChangeIcon_Lavanda),
-        VIOLET_SUNSET("FG_Icon_Violet_Sunset", R.drawable.icon_background_violet_sunset, R.drawable.fg_plane_violet_sunset, R.string.AP_ChangeIcon_Violet_Sunset),
-        VIOLET_SUNSET_ALT("FG_Icon_Violet_Sunset_Bra", VIOLET_SUNSET),
-        SUNSET("FG_Icon_Sunset", R.drawable.icon_background_sunset, R.drawable.fg_plane_sunset, R.string.AP_ChangeIcon_Sunset),
-        SUNRISE("FG_Icon_Sunrise", R.drawable.icon_background_sunrise, R.drawable.fg_plane_sunrise, R.string.AP_ChangeIcon_Sunrise),
-        TURBO_ALT("FG_Icon_Turbo", R.drawable.icon_5_background_sa, R.drawable.fg_plane_turbo, R.string.AppIconTurbo),
-        NOX_ALT("FG_Icon_Night", R.mipmap.icon_2_background_sa, R.drawable.fg_plane_nox, R.string.AppIconNox),
-        NIGHT_SKY("FG_Icon_NightSky", R.mipmap.icon_background_night_sky, R.drawable.fg_plane_night_sky, R.string.FG_AppIcon_NightSky),
-        AURORA("FG_Icon_Aurora", R.mipmap.icon_background_aurora, R.drawable.fg_plane_aurora, R.string.FG_AppIcon_Aurora),
-        KRAFT("FG_Icon_Kraft", R.mipmap.icon_background_kraft, R.drawable.fg_plane_kraft, R.string.FG_AppIcon_Kraft),
-        PIXELS("FG_Icon_Pixels", R.mipmap.icon_background_pixels, R.drawable.fg_plane_pixels, R.string.FG_AppIcon_Pixels),
-        HALFTONE("FG_Icon_Halftone", R.mipmap.icon_background_halftone, R.drawable.fg_plane_halftone, R.string.FG_AppIcon_Halftone),
-        DEPTH("FG_Icon_Depth", R.mipmap.icon_background_depth, R.drawable.fg_plane_depth, R.string.FG_AppIcon_Depth),
-        TOPOGRAPHY("FG_Icon_Topography", R.mipmap.icon_background_topography, R.drawable.fg_plane_topography, R.string.FG_AppIcon_Topography),
-        MOUNTAINS("FG_Icon_Mountains", R.mipmap.icon_background_mountains, R.drawable.fg_plane_mountains, R.string.FG_AppIcon_Mountains),
-        NEBULA("FG_Icon_Nebula", R.mipmap.icon_background_nebula, R.drawable.fg_plane_nebula, R.string.FG_AppIcon_Nebula),
-        ULTRAVIOLET("FG_Icon_Ultraviolet", R.drawable.icon_background_ultraviolet, R.drawable.fg_plane_ultraviolet, R.string.FG_AppIcon_Ultraviolet),
-        BAUHAUS("FG_Icon_Bauhaus", R.mipmap.icon_background_bauhaus, R.drawable.fg_plane_bauhaus, R.string.FG_AppIcon_Bauhaus),
-        MEMPHIS("FG_Icon_Memphis", R.mipmap.icon_background_memphis, R.drawable.fg_plane_memphis, R.string.FG_AppIcon_Memphis),
-        LOW_POLY("FG_Icon_LowPoly", R.mipmap.icon_background_low_poly, R.drawable.fg_plane_low_poly, R.string.FG_AppIcon_LowPoly),
-        PAPER_LAYERS("FG_Icon_PaperLayers", R.mipmap.icon_background_paper_layers, R.drawable.fg_plane_paper_layers, R.string.FG_AppIcon_PaperLayers),
-        MALACHITE("FG_Icon_Malachite", R.mipmap.icon_background_malachite, R.drawable.fg_plane_malachite, R.string.FG_AppIcon_Malachite),
-        DARK_NY("FG_Icon_Dark_NY", R.drawable.icon_background_dark_ny, R.drawable.fg_plane_dark_ny, R.string.AP_ChangeIcon_NewYear),
-
-        PREMIUM("PremiumIcon", R.drawable.icon_3_background_sa, R.drawable.fg_plane_premium, R.string.AppIconPremium, true),
-        TURBO("TurboIcon", TURBO_ALT),
-        NOX("NoxIcon", NOX_ALT);
+        DEFAULT_ICON("FG_Icon_Default", R.drawable.tswan_v2_bg_obsidian_core, R.drawable.tswan_v2_fg_obsidian_core, R.string.TswanAppIcon_ObsidianCore, false, R.mipmap.icon_launcher_finegram, true, "Obsidian Core"),
+        CRIMSON_LIQUID_GLASS("TswanIcon_CrimsonLiquidGlass", R.drawable.tswan_v2_bg_crimson_liquid_glass, R.drawable.tswan_v2_fg_crimson_liquid_glass, R.string.TswanAppIcon_CrimsonLiquidGlass, false, R.mipmap.icon_launcher_tswan_crimson_liquid_glass, true, "Liquid Glass"),
+        NEON_BLOOD_RING("TswanIcon_NeonBloodRing", R.drawable.tswan_v2_bg_neon_blood_ring, R.drawable.tswan_v2_fg_neon_blood_ring, R.string.TswanAppIcon_NeonBloodRing, false, R.mipmap.icon_launcher_tswan_neon_blood_ring, true, "Blood Ring"),
+        SCARLET_CYBER("TswanIcon_ScarletCyber", R.drawable.tswan_v2_bg_scarlet_cyber, R.drawable.tswan_v2_fg_scarlet_cyber, R.string.TswanAppIcon_ScarletCyber, false, R.mipmap.icon_launcher_tswan_scarlet_cyber, true, "Scarlet Cyber"),
+        RUBY_ECLIPSE("TswanIcon_RubyEclipse", R.drawable.tswan_v2_bg_ruby_eclipse, R.drawable.tswan_v2_fg_ruby_eclipse, R.string.TswanAppIcon_RubyEclipse, false, R.mipmap.icon_launcher_tswan_ruby_eclipse, true, "Ruby Eclipse"),
+        INVERTED_CRIMSON("TswanIcon_InvertedCrimson", R.drawable.tswan_v2_bg_inverted_crimson, R.drawable.tswan_v2_fg_inverted_crimson, R.string.TswanAppIcon_InvertedCrimson, false, R.mipmap.icon_launcher_tswan_inverted_crimson, true, "Inverted Red"),
+        DOUBLE_NEON("TswanIcon_DoubleNeon", R.drawable.tswan_v2_bg_double_neon, R.drawable.tswan_v2_fg_double_neon, R.string.TswanAppIcon_DoubleNeon, false, R.mipmap.icon_launcher_tswan_double_neon, true, "Double Neon"),
+        DARK_VELVET("TswanIcon_DarkVelvet", R.drawable.tswan_v2_bg_dark_velvet, R.drawable.tswan_v2_fg_dark_velvet, R.string.TswanAppIcon_DarkVelvet, false, R.mipmap.icon_launcher_tswan_dark_velvet, true, "Dark Velvet"),
+        CARBON_RED_STRIPES("TswanIcon_CarbonRedStripes", R.drawable.tswan_v2_bg_carbon_red_stripes, R.drawable.tswan_v2_fg_carbon_red_stripes, R.string.TswanAppIcon_CarbonRedStripes, false, R.mipmap.icon_launcher_tswan_carbon_red_stripes, true, "Carbon Red"),
+        MOLTEN_MAGMA("TswanIcon_MoltenMagma", R.drawable.tswan_v2_bg_molten_magma, R.drawable.tswan_v2_fg_molten_magma, R.string.TswanAppIcon_MoltenMagma, false, R.mipmap.icon_launcher_tswan_molten_magma, true, "Molten Magma"),
+        MINIMAL_AMOLED_RED("TswanIcon_MinimalAmoledRed", R.drawable.tswan_v2_bg_minimal_amoled_red, R.drawable.tswan_v2_fg_minimal_amoled_red, R.string.TswanAppIcon_MinimalAmoledRed, false, R.mipmap.icon_launcher_tswan_minimal_amoled_red, true, "AMOLED Red"),
+        GLASS_CUBE_RED("TswanIcon_GlassCubeRed", R.drawable.tswan_v2_bg_glass_cube_red, R.drawable.tswan_v2_fg_glass_cube_red, R.string.TswanAppIcon_GlassCubeRed, false, R.mipmap.icon_launcher_tswan_glass_cube_red, true, "Glass Cube"),
+        LASER_GRID("TswanIcon_LaserGrid", R.drawable.tswan_v2_bg_laser_grid, R.drawable.tswan_v2_fg_laser_grid, R.string.TswanAppIcon_LaserGrid, false, R.mipmap.icon_launcher_tswan_laser_grid, true, "Laser Grid"),
+        STEALTH_PHANTOM("TswanIcon_StealthPhantom", R.drawable.tswan_v2_bg_stealth_phantom, R.drawable.tswan_v2_fg_stealth_phantom, R.string.TswanAppIcon_StealthPhantom, false, R.mipmap.icon_launcher_tswan_stealth_phantom, true, "Stealth"),
+        CHROME_CRIMSON("TswanIcon_ChromeCrimson", R.drawable.tswan_v2_bg_chrome_crimson, R.drawable.tswan_v2_fg_chrome_crimson, R.string.TswanAppIcon_ChromeCrimson, false, R.mipmap.icon_launcher_tswan_chrome_crimson, true, "Chrome Red"),
+        WINTER_CRIMSON("TswanIcon_WinterCrimson", R.drawable.tswan_v2_bg_winter_crimson, R.drawable.tswan_v2_fg_winter_crimson, R.string.TswanAppIcon_WinterCrimson, false, R.mipmap.icon_launcher_tswan_winter_crimson, true, "Winter Red");
 
         public final String key;
         public final int background;

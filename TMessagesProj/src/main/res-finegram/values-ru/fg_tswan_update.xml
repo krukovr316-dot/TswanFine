@@ -10,7 +10,7 @@
     <string name="TswanGlassBubblesDesc">Выразительный блик и объём на исходящих сообщениях и полупрозрачное тёмное стекло на входящих</string>
     <string name="TswanEffectsSectionTitle">Эффекты и атмосфера</string>
     <string name="TswanEffectTreeTitle">Новогодняя ёлка</string>
-    <string name="TswanEffectTreeDesc">Анимированная неоновая ёлочка с огоньками в шапке шторки и в углу списка чатов</string>
+    <string name="TswanEffectTreeDesc">Анимированная неоновая ёлочка с огоньками в верхней шапке и боковой шторке</string>
     <string name="TswanEffectAuroraTitle">Северное сияние</string>
     <string name="TswanEffectAuroraDesc">Плавные полупрозрачные переливы цвета по верхней части экрана</string>
     <string name="TswanEffectSparksTitle">Неоновые искры и звёздная пыль</string>

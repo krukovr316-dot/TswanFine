@@ -10,7 +10,7 @@
     <string name="TswanGlassBubblesDesc">Expressive specular highlights on outgoing messages and translucent glass incoming bubbles</string>
     <string name="TswanEffectsSectionTitle">Effects &amp; Atmosphere</string>
     <string name="TswanEffectTreeTitle">New Year Tree</string>
-    <string name="TswanEffectTreeDesc">Animated neon tree with twinkling lights in drawer header and chat list corner</string>
+    <string name="TswanEffectTreeDesc">Animated neon tree with twinkling lights in the header and navigation drawer</string>
     <string name="TswanEffectAuroraTitle">Northern Lights (Aurora)</string>
     <string name="TswanEffectAuroraDesc">Smooth translucent aurora waves flowing across the top of the screen</string>
     <string name="TswanEffectSparksTitle">Neon Sparks &amp; Stardust</string>

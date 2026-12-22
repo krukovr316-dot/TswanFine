@@ -169,10 +169,7 @@ object FGResourcesHelper {
     }
 
     fun isAnyOfBraIconsEnabled(): Boolean {
-        return (LauncherIconController.isEnabled(LauncherIconController.LauncherIcon.DARK_ALT)
-                || LauncherIconController.isEnabled(LauncherIconController.LauncherIcon.WHITE_ALT)
-                || LauncherIconController.isEnabled(LauncherIconController.LauncherIcon.VIOLET_SUNSET_ALT)
-        )
+        return false
     }
 
     fun createDateAndTime(date: Long): String {
