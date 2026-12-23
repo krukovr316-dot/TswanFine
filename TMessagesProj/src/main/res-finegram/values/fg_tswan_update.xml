@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="TswanViewOnceSaveTitle">Save view-once media (rounds, photos, videos, voice)</string>
+    <string name="TswanViewOnceSaveDesc">Auto-save disappearing photos, videos, rounds and voice notes to a protected folder and block expiration</string>
+    <string name="TswanViewOnceForwardTitle">Allow forwarding, saving &amp; screenshots</string>
+    <string name="TswanViewOnceForwardDesc">Enable copy-forwarding, gallery/downloads export and remove screenshot restrictions on view-once media</string>
+    <string name="TswanForwardAsCopy">Forward as Copy</string>
+    <string name="TswanForwardCopySent">Copy sent via local archive</string>
+    <string name="TswanGlassBubblesTitle">Liquid Glass message bubbles</string>
+    <string name="TswanGlassBubblesDesc">Expressive specular highlights on outgoing messages and translucent glass incoming bubbles</string>
+    <string name="TswanEffectsSectionTitle">Effects &amp; Atmosphere</string>
+    <string name="TswanEffectTreeTitle">New Year Tree</string>
+    <string name="TswanEffectTreeDesc">Animated neon tree with twinkling lights in the header and navigation drawer</string>
+    <string name="TswanEffectAuroraTitle">Northern Lights (Aurora)</string>
+    <string name="TswanEffectAuroraDesc">Smooth translucent aurora waves flowing across the top of the screen</string>
+    <string name="TswanEffectSparksTitle">Neon Sparks &amp; Stardust</string>
+    <string name="TswanEffectSparksDesc">Floating glowing particles tuned to your active theme accent color</string>
+    <string name="TswanEffectFrostTitle">Frost Crystals</string>
+    <string name="TswanEffectFrostDesc">Subtle icy frost ornaments along screen corners</string>
+    <string name="TswanEffectParticlesTitle">Festive Particles</string>
+    <string name="TswanEffectParticlesOff">Off</string>
+    <string name="TswanEffectParticlesStars">Falling Stars</string>
+    <string name="TswanEffectParticlesPetals">Petals</string>
+    <string name="TswanEffectParticlesConfetti">Confetti</string>
+    <string name="TswanEffectIntensityTitle">Particle &amp; Effect Intensity</string>
+    <string name="TswanWallpapersSectionTitle">TswanFine Wallpapers</string>
+    <string name="TswanWallpaperCatGlass">Liquid Glass &amp; Mesh</string>
+    <string name="TswanWallpaperCatArt">Atmospheric &amp; Art</string>
+    <string name="TswanWallpaperCatMinimal">Premium Minimal</string>
+    <string name="TswanWallpaperReset">Reset to Default</string>
+</resources>

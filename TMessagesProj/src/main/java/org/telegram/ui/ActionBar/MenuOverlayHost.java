@@ -1,0 +1,104 @@
+package org.telegram.ui.ActionBar;
+
+import android.graphics.RectF;
+import android.view.View;
+
+import androidx.annotation.Nullable;
+
+import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
+
+
+public interface MenuOverlayHost {
+
+    @Nullable
+    BlurredBackgroundDrawable createMenuGlass(View owner);
+
+    @Nullable
+    BlurredBackgroundColorProvider getMenuGlassColorProvider();
+
+
+    int getButtonsGlassBackgroundColor();
+
+
+    @Nullable
+    default BlurredBackgroundColorProvider getButtonsGlassColorProvider() {
+        return null;
+    }
+
+    boolean hasMenuGlassStroke();
+
+
+    void setMenuGlassFrostedProgress(float progress);
+
+
+    boolean getMenuItemGlassRect(ActionBarMenuItem item, RectF out);
+
+
+    View getMenuView();
+
+
+    void setMenuOverlay(@Nullable SimpleActionBarMenuOverlay overlay, @Nullable ActionBarMenuItem item);
+
+
+    @Nullable
+    SimpleActionBarMenuOverlay getOpenMenuOverlay();
+
+    @Nullable
+    Theme.ResourcesProvider getMenuResourcesProvider();
+
+
+    default View getMenuHostView() {
+        return (View) this;
+    }
+
+
+    default boolean isMenuFromPillBelow() {
+        return false;
+    }
+
+
+    default boolean isMenuAlignedStart() {
+        return false;
+    }
+
+
+    default boolean isMenuCentered() {
+        return false;
+    }
+
+
+    default boolean hasButtonGlass() {
+        return true;
+    }
+
+
+    default int getMenuExtraBelow() {
+        return 0;
+    }
+
+
+    default int getMenuMaxHeight() {
+        return 0;
+    }
+
+
+    default int getMenuAnchorTint() {
+        return 0;
+    }
+
+
+    default int getMenuDimAlpha() {
+        return -1;
+    }
+
+
+    default int getMenuRise() {
+        return 0;
+    }
+
+
+    default boolean isMenuContentFadeByShape() {
+        return false;
+    }
+}

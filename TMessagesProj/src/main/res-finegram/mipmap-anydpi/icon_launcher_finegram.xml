@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/tswan_v2_bg_obsidian_core" />
+    <item android:drawable="@drawable/tswan_v2_fg_obsidian_core" />
+</layer-list>

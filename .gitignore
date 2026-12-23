@@ -1,0 +1,53 @@
+.idea/
+.gradle/
+.cxx/
+afat/
+build/
+obj/
+*.iml
+local.properties
+private.properties
+TMessagesProj/.cxx/
+TMessagesProj/jniLibs/
+TMessagesProj/jniRes/
+**/.DS_Store
+TMessagesProj/afat/
+TMessagesProj_AppStandalone/afat/
+TMessagesProj/jni/ffmpeg/build_android
+*.jks
+*.keystore
+google-services.json
+actions-runner
+dist/
+
+__pycache__/
+*.pyc
+
+.kotlin/
+wheels/
+
+# Release artifacts & archives
+*.apk
+*.aab
+*.zip
+**/build/
+
+# Signing keys, credentials & environment files
+keystore.properties
+release.properties
+signing*.properties
+signing*.jks
+signing*.keystore
+/signing*
+.env
+.env.*
+!.env.example
+
+# Local agent instructions
+AGENTS.md
+
+# Explicitly keep GitHub showcase assets
+!assets/
+!assets/github/
+!assets/github/**
+
