@@ -940,7 +940,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         contentColumn.addView(createProfileBrightnessSliderCard(context, profilePreviewUpdater),
                 LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 14));
 
-        // 6. Иконка приложения (стандартная TswanFine + 15 премиальных неоновых/хромовых иконок бесплатно)
+        // 6. Иконка приложения (36 адаптивных иконок TswanFine бесплатно)
         addSectionHeader(context, "ИКОНКА ПРИЛОЖЕНИЯ");
         addAppIconPickerSection(context);
 
@@ -1731,7 +1731,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         headerCard.addView(defBtn, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
         contentColumn.addView(headerCard, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 8));
 
-        // 4x4 symmetrical grid showcasing ALL 16 red-black adaptive icons
+        // 4-column symmetrical grid showcasing ALL TswanFine adaptive icons (9x4 = 36)
         final int cols = 4;
         for (int i = 0; i < icons.size(); i += cols) {
             LinearLayout row = new LinearLayout(context);
@@ -1741,7 +1741,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
                 if (idx < icons.size()) {
                     LauncherIconController.LauncherIcon ic = icons.get(idx);
                     View tile = createAppIconGridTile(context, ic, ic == activeIcon);
-                    row.addView(tile, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f,
+                    row.addView(tile, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f,
                             c == 0 ? 0 : 3, 0, c == cols - 1 ? 0 : 3, 0));
                 } else {
                     row.addView(new View(context), LayoutHelper.createLinear(0, 1, 1f,
@@ -1757,7 +1757,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         LinearLayout tile = new LinearLayout(context);
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setGravity(Gravity.CENTER_HORIZONTAL);
-        tile.setPadding(dp(4), dp(8), dp(4), dp(7));
+        tile.setPadding(dp(4), dp(9), dp(4), dp(12));
 
         GradientDrawable tileBg = new GradientDrawable();
         tileBg.setCornerRadius(dp(15));
@@ -1799,9 +1799,11 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         label.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.2f);
         label.setTextColor(selected ? palette.getAccent() : palette.getHubTitle());
         label.setGravity(Gravity.CENTER);
+        label.setIncludeFontPadding(false);
+        label.setLineSpacing(dp(1.5f), 1f);
         label.setMaxLines(2);
         label.setEllipsize(TextUtils.TruncateAt.END);
-        tile.addView(label, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        tile.addView(label, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 1, 0, 1));
 
         tile.setOnClickListener(v -> selectLauncherIcon(context, icon));
         return tile;

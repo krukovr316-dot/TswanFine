@@ -1310,4 +1310,14 @@
     <string name="TswanAppIcon_BlackGold">Чёрный и золото</string>
     <string name="TswanAppIcon_StealthGraphite">Стелс графит</string>
     <string name="TswanAppIcon_MidnightViolet">Полночный фиолет</string>
+    <string name="TswanAppIcon_MidnightOrange">Полночный оранжевый</string>
+    <string name="TswanAppIcon_MidnightYellow">Полночный жёлтый</string>
+    <string name="TswanAppIcon_MidnightLime">Полночный лайм</string>
+    <string name="TswanAppIcon_MidnightEmerald">Полночный изумруд</string>
+    <string name="TswanAppIcon_MidnightTurquoise">Полночная бирюза</string>
+    <string name="TswanAppIcon_MidnightCyan">Полночный циан</string>
+    <string name="TswanAppIcon_MidnightBlue">Полночный синий</string>
+    <string name="TswanAppIcon_MidnightMagenta">Полночная маджента</string>
+    <string name="TswanAppIcon_MidnightCoral">Полночный коралл</string>
+    <string name="TswanAppIcon_MidnightIce">Полночный лёд</string>
 </resources>

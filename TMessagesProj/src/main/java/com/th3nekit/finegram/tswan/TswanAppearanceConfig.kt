@@ -47,13 +47,32 @@ object TswanAppearanceConfig {
     @JvmStatic var perTrackMusicSpeedEnabled by prefs.boolean("TSWAN_PerTrackMusicSpeed", true)
     @JvmStatic var protectMusicCache by prefs.boolean("TSWAN_ProtectMusicCache", true)
     @JvmStatic var unlimitedLocalPinsEnabled by prefs.boolean("TSWAN_UnlimitedLocalPins", true)
-    @JvmStatic var chatGlassBubblesEnabled by prefs.boolean("TSWAN_ChatGlassBubbles", true)
+    @JvmStatic var chatGlassBubblesEnabled by prefs.boolean("TSWAN_ChatGlassBubbles", false)
     @JvmStatic var christmasTreeEnabled by prefs.boolean("TSWAN_ChristmasTree", false)
     @JvmStatic var auroraEffectEnabled by prefs.boolean("TSWAN_AuroraEffect", false)
     @JvmStatic var neonSparksEnabled by prefs.boolean("TSWAN_NeonSparks", false)
     @JvmStatic var frostCrystalsEnabled by prefs.boolean("TSWAN_FrostCrystals", false)
     @JvmStatic var festiveParticlesStyle by prefs.int("TSWAN_FestiveParticlesStyle", 0)
     @JvmStatic var effectsIntensity by prefs.int("TSWAN_EffectsIntensity", 70)
+
+    private const val LIQUID_GLASS_DEFAULT_OFF_MIGRATION_KEY = "tswan_liquid_glass_default_off_v2"
+
+    init {
+        migrateLiquidGlassDefaultOff()
+    }
+
+    private fun migrateLiquidGlassDefaultOff() {
+        try {
+            if (!prefs.getBoolean(LIQUID_GLASS_DEFAULT_OFF_MIGRATION_KEY, false)) {
+                prefs.edit()
+                    .putBoolean("TSWAN_ChatGlassBubbles", false)
+                    .putBoolean(LIQUID_GLASS_DEFAULT_OFF_MIGRATION_KEY, true)
+                    .apply()
+                chatGlassBubblesEnabled = false
+            }
+        } catch (_: Throwable) {
+        }
+    }
 
     data class AccentOption(
         val id: String,

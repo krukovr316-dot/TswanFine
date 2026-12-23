@@ -5,13 +5,13 @@
 <br />
 <br />
 
-<a href="https://github.com/krukovr316-dot/TswanFine/releases/tag/v1.0.1"><img src="https://img.shields.io/badge/Версия-v1.0.1-E11D48?style=for-the-badge&labelColor=0D0D12" alt="Версия v1.0.1" /></a>
+<a href="https://github.com/krukovr316-dot/TswanFine/releases/tag/v1.0.2"><img src="https://img.shields.io/badge/Версия-v1.0.2-E11D48?style=for-the-badge&labelColor=0D0D12" alt="Версия v1.0.2" /></a>
 <a href="https://github.com/krukovr316-dot/TswanFine"><img src="https://img.shields.io/badge/База-Telegram%2013.4.6-E11D48?style=for-the-badge&labelColor=0D0D12" alt="База Telegram 13.4.6" /></a>
 <a href="https://github.com/krukovr316-dot/TswanFine"><img src="https://img.shields.io/badge/Android-arm64--v8a-E11D48?style=for-the-badge&labelColor=0D0D12" alt="Android arm64-v8a" /></a>
 <a href="https://t.me/TswanFine"><img src="https://img.shields.io/badge/Канал-@TswanFine-E11D48?style=for-the-badge&logo=telegram&logoColor=white&labelColor=0D0D12" alt="Канал @TswanFine" /></a>
 
 <h3>
-  <a href="https://github.com/krukovr316-dot/TswanFine/releases/download/v1.0.1/TswanFine.apk">⬇️ Скачать TswanFine.apk v1.0.1 (Releases)</a>
+  <a href="https://github.com/krukovr316-dot/TswanFine/releases/download/v1.0.2/TswanFine.apk">⬇️ Скачать TswanFine.apk v1.0.2 (Releases)</a>
   &nbsp;&nbsp;•&nbsp;&nbsp;
   <a href="SECURITY.md">🛡️ Политика безопасности</a>
   &nbsp;&nbsp;•&nbsp;&nbsp;
@@ -47,19 +47,19 @@
     <td align="center" width="33%"><img src="assets/github/screens/showcase_09.png" width="290" alt="Встроенные шрифты с кириллицей" /><br /><sub><b>Встроенные шрифты с кириллицей</b></sub></td>
   </tr>
   <tr>
-    <td align="center" width="33%"><img src="assets/github/screens/showcase_10.png" width="290" alt="Иконки приложения" /><br /><sub><b>Коллекция из 26 иконок</b></sub></td>
+    <td align="center" width="33%"><img src="assets/github/screens/showcase_10.png" width="290" alt="Иконки приложения" /><br /><sub><b>Коллекция из 36 иконок</b></sub></td>
     <td align="center" width="33%"><img src="assets/github/screens/showcase_11.png" width="290" alt="Карточки и подсветка закрепов" /><br /><sub><b>Карточки и подсветка закрепов</b></sub></td>
-    <td align="center" width="33%"><br /><sub><b>26 иконок · 29 акцентов · 14 шрифтов</b><br /><a href="https://t.me/TswanFine">Новости обновлений в @TswanFine →</a></sub></td>
+    <td align="center" width="33%"><br /><sub><b>36 иконок · 29 акцентов · 14 шрифтов</b><br /><a href="https://t.me/TswanFine">Новости обновлений в @TswanFine →</a></sub></td>
   </tr>
 </table>
 </div>
 
-### Витрина всех 26 иконок приложения
+### Витрина всех 36 иконок приложения
 
-В клиент встроены **26 адаптивных иконок** (16 классических + 10 новых вариаций строго в том же фирменном геометрическом стиле). Переключение выполняется прямо из **«Твой TswanFine → Дизайн → Иконка приложения»** без переустановки клиента.
+В клиент встроены **36 адаптивных иконок** (16 классических + 10 вариаций + 10 новых неоновых в стиле `Midnight Violet`). Переключение выполняется прямо из **«Твой TswanFine → Дизайн → Иконка приложения»** без переустановки клиента.
 
 <div align="center">
-  <img src="assets/github/icons_showcase.png" alt="26 фирменных иконок TswanFine" width="100%" />
+  <img src="assets/github/icons_showcase.png" alt="36 фирменных иконок TswanFine" width="100%" />
 </div>
 
 > Фирменный визуальный язык дополняют **9 стилей поверхностей** (1 светлая и 8 тёмных), **29 акцентных цветов**, **21 стиль пузырей сообщений**, **15 пресетов обоев** с регулировкой яркости и затемнения, **18 цветов профиля и ника**, карточки Material 3 в списке чатов и боковой шторке, а также обновлённый экран профиля.
@@ -96,10 +96,10 @@
 
 ### 🎨 Дизайн и хаб настроек «Твой TswanFine»
 Центральный экран `TswanFineSettingsHubActivity` с плавающей нижней навигацией на 4 вкладки (**Главная**, **Удалённые**, **Дизайн**, **Архив**):
-- **26 иконок приложения** — 16 классических + 10 новых вариаций (`AMOLED Crimson`, `Inverted Scarlet`, `Dark Ruby Gloss`, `Carbon Neon`, `Blood Velvet`, `Crimson Silver`, `Obsidian Neon`, `Black & Gold`, `Stealth Graphite`, `Midnight Violet`).
+- **36 иконок приложения** — 16 классических + 10 вариаций (`AMOLED Crimson`, `Inverted Scarlet`, `Dark Ruby Gloss`, `Carbon Neon`, `Blood Velvet`, `Crimson Silver`, `Obsidian Neon`, `Black & Gold`, `Stealth Graphite`, `Midnight Violet`) + **10 новых неоновых Midnight** (`Midnight Orange`, `Midnight Yellow`, `Midnight Lime`, `Midnight Emerald`, `Midnight Turquoise`, `Midnight Cyan`, `Midnight Blue`, `Midnight Magenta`, `Midnight Coral`, `Midnight Ice`).
 - **9 стилей поверхностей** и **29 акцентных цветов** (живое обновление палитры Material 3).
 - **14 шрифтов интерфейса с проверенной кириллицей** (`TswanFonts`): `Стандартный (Roboto)`, `Inter`, `Manrope`, `Nunito`, `Montserrat`, `Onest`, `Rubik`, `JetBrains Mono`, `Golos Text`, `Tektur`, `Exo 2`, `Wix Madefor Display`, `Geologica`, `Playfair Display`.
-- **21 стиль исходящих пузырей** — 1 под акцент темы, 8 чёрных с цветной обводкой и 12 сочных заливок/градиентов + стеклянные пузыри.
+- **21 стиль исходящих пузырей** — 1 под акцент темы, 8 чёрных с цветной обводкой и 12 сочных заливок/градиентов + опциональные пузыри Liquid Glass (по умолчанию **выключены**, без фоновой нагрузки).
 - **15 пресетов неоновых обоев** (`TswanWallpaperPresets`) по категориям (`Crimson`: 4, `Classic`: 8, `Extra`: 3) с ползунками яркости узора и затемнения фона.
 - **18 локальных цветов профиля и ника** + ползунок яркости.
 - **Стиль карточек и подсветка закрепов** — скруглённые плитки бокового меню и списка чатов, ползунок насыщенности закрепов, неоновое свечение и глянцевый блик Liquid Glass.
@@ -121,7 +121,7 @@
 | Своя скорость для каждого трека | ❌ | ✅ `0.2x–10.0x` (LRU до 1000 треков) |
 | Быстрый реконнект Wi-Fi ↔ LTE ↔ VPN | Стандартный | ✅ Debounce 350 мс для всех аккаунтов |
 | Скрытие рекламы Telegram Ads | Только Premium | ✅ Встроенный переключатель |
-| Иконки приложения | Несколько (часть Premium) | **26 адаптивных иконок бесплатно** |
+| Иконки приложения | Несколько (часть Premium) | **36 адаптивных иконок бесплатно** |
 | Шрифты с кириллицей | 1 (Roboto) | **14 (13 встроенных + Roboto)** |
 | Стили поверхностей / акценты / пузыри | Базовые | **9 / 29 / 21** + 15 обоев |
 | Переключение аккаунтов | 3 (до 4 с Premium) | **До 50** |
@@ -135,14 +135,14 @@
 - **Весь добавленный код открыт — можно проверить каждую строчку:** [TMessagesProj/src/main/java/com/th3nekit/finegram/tswan/](https://github.com/krukovr316-dot/TswanFine/tree/main/TMessagesProj/src/main/java/com/th3nekit/finegram/tswan)
 - **Подробная политика безопасности и разбор каждого модуля:** [SECURITY.md](SECURITY.md)
 
-### Проверка актуального `TswanFine.apk` v1.0.1
+### Проверка актуального `TswanFine.apk` v1.0.2
 
 | Проверка | Значение |
 | :--- | :--- |
-| **SHA-256 файла** | `89748DEC35E136F1A769B59D56CEF7B44CC2541053186A328E5A0D7123ACA960` |
+| **SHA-256 файла** | `A53C3E855850C89D2FD1C6F4CC3F1C77DF03CBB1A541F3517DBAE6772E9258B3` |
 | **Отпечаток сертификата подписи (SHA-256, публичный)** | `F5:60:33:06:23:CE:C7:BE:7C:DF:13:32:B4:BF:09:81:EC:67:48:2F:26:AE:40:FF:8A:5F:BD:9F:C3:A6:63:36` |
-| **VirusTotal (независимая проверка по SHA-256)** | [Открыть отчёт на VirusTotal →](https://www.virustotal.com/gui/file/89748dec35e136f1a769b59d56cef7b44cc2541053186a328e5a0d7123aca960) |
-| **Файл контрольной суммы** | [`TswanFine.apk.sha256` (в релизе v1.0.1)](https://github.com/krukovr316-dot/TswanFine/releases/download/v1.0.1/TswanFine.apk.sha256) |
+| **VirusTotal (независимая проверка по SHA-256)** | [Открыть отчёт на VirusTotal →](https://www.virustotal.com/gui/file/a53c3e855850c89d2fd1c6f4cc3f1c77df03cbb1a541f3517dbae6772e9258b3) |
+| **Файл контрольной суммы** | [`TswanFine.apk.sha256` (в релизе v1.0.2)](https://github.com/krukovr316-dot/TswanFine/releases/download/v1.0.2/TswanFine.apk.sha256) |
 
 > По ссылке на VirusTotal выше вы в любой момент можете проверить хэш `TswanFine.apk` результатами десятков антивирусов.
 
@@ -158,12 +158,12 @@
 ## Установка и сборка из исходного кода
 
 ### Установка готового APK
-1. Скачайте **`TswanFine.apk`** (и при желании **`TswanFine.apk.sha256`**) со страницы [Releases v1.0.1](https://github.com/krukovr316-dot/TswanFine/releases/tag/v1.0.1).
+1. Скачайте **`TswanFine.apk`** (и при желании **`TswanFine.apk.sha256`**) со страницы [Releases v1.0.2](https://github.com/krukovr316-dot/TswanFine/releases/tag/v1.0.2).
 2. Убедитесь, что устройство поддерживает архитектуру **`arm64-v8a`**.
 3. Разрешите установку из неизвестных источников для вашего браузера/файлового менеджера и установите APK.
    - Пакет: `com.tswan.fine` (устанавливается отдельно от официального Telegram)
-   - Размер файла: **119 532 493 байт (114.00 МБ)**
-   - SHA-256: `89748DEC35E136F1A769B59D56CEF7B44CC2541053186A328E5A0D7123ACA960`
+   - Размер файла: **120 682 719 байт (115.09 МБ)**
+   - SHA-256: `A53C3E855850C89D2FD1C6F4CC3F1C77DF03CBB1A541F3517DBAE6772E9258B3`
    - Локальный краш-лог (для баг-репортов, без отправки в сеть): `Android/data/com.tswan.fine/files/tswanfine_last_crash.txt` (`TswanCrashLogger`)
 
 ### Сборка из исходного кода

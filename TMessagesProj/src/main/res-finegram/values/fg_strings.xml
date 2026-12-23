@@ -1310,4 +1310,14 @@ Add it to the proxy list?</string>
     <string name="TswanAppIcon_BlackGold">Black &amp; Gold</string>
     <string name="TswanAppIcon_StealthGraphite">Stealth Graphite</string>
     <string name="TswanAppIcon_MidnightViolet">Midnight Violet</string>
+    <string name="TswanAppIcon_MidnightOrange">Midnight Orange</string>
+    <string name="TswanAppIcon_MidnightYellow">Midnight Yellow</string>
+    <string name="TswanAppIcon_MidnightLime">Midnight Lime</string>
+    <string name="TswanAppIcon_MidnightEmerald">Midnight Emerald</string>
+    <string name="TswanAppIcon_MidnightTurquoise">Midnight Turquoise</string>
+    <string name="TswanAppIcon_MidnightCyan">Midnight Cyan</string>
+    <string name="TswanAppIcon_MidnightBlue">Midnight Blue</string>
+    <string name="TswanAppIcon_MidnightMagenta">Midnight Magenta</string>
+    <string name="TswanAppIcon_MidnightCoral">Midnight Coral</string>
+    <string name="TswanAppIcon_MidnightIce">Midnight Ice</string>
 </resources>
