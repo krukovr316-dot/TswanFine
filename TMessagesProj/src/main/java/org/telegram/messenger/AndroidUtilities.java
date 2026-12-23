@@ -272,17 +272,32 @@ public class AndroidUtilities {
 
     public static Typeface bold() {
         if (mediumTypeface == null) {
-            final Typeface custom = com.th3nekit.finegram.helpers.ui.FGCustomFont.typeface(500, false);
-            final Typeface tswan = custom == null && com.th3nekit.finegram.tswan.TswanFonts.isCustomUiFontActive()
-                    ? com.th3nekit.finegram.tswan.TswanFonts.getTypeface(600, false) : null;
+            Typeface custom = null;
+            Typeface tswan = null;
+            try {
+                custom = com.th3nekit.finegram.helpers.ui.FGCustomFont.typeface(500, false);
+            } catch (Throwable ignored) {
+            }
+            try {
+                tswan = custom == null && com.th3nekit.finegram.tswan.TswanFonts.isCustomUiFontActive()
+                        ? com.th3nekit.finegram.tswan.TswanFonts.getTypeface(600, false) : null;
+            } catch (Throwable ignored) {
+            }
             if (custom != null) {
                 mediumTypeface = custom;
             } else if (tswan != null) {
                 mediumTypeface = tswan;
             } else if (SharedConfig.useSystemBoldFont && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                mediumTypeface = Typeface.create(null, 500, false);
+                try {
+                    mediumTypeface = Typeface.create(null, 500, false);
+                } catch (Throwable ignored) {
+                    mediumTypeface = Typeface.DEFAULT_BOLD;
+                }
             } else {
                 mediumTypeface = getTypeface(TYPEFACE_ROBOTO_MEDIUM);
+            }
+            if (mediumTypeface == null) {
+                mediumTypeface = Typeface.DEFAULT_BOLD != null ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT;
             }
         }
         return mediumTypeface;
@@ -2540,7 +2555,11 @@ public class AndroidUtilities {
                             t = Typeface.createFromAsset(ApplicationLoader.applicationContext.getAssets(), assetPath);
                         }
                     }
-                    typefaceCache.put(assetPath, t);
+                    if (t != null) {
+                        typefaceCache.put(assetPath, t);
+                    } else {
+                        return Typeface.DEFAULT;
+                    }
                 } catch (Throwable e) {
                     if (BuildVars.LOGS_ENABLED) {
                         FileLog.e("Could not get typeface '" + assetPath + "' because " + e.getMessage());
@@ -2548,7 +2567,8 @@ public class AndroidUtilities {
                     return Typeface.DEFAULT;
                 }
             }
-            return typefaceCache.get(assetPath);
+            Typeface cached = typefaceCache.get(assetPath);
+            return cached != null ? cached : Typeface.DEFAULT;
         }
     }
 
@@ -2625,13 +2645,13 @@ public class AndroidUtilities {
     }
 
     public static boolean showKeyboard(View view) {
-        if (view == null) {
+        if (view == null || view.getContext() == null) {
             return false;
         }
         try {
             InputMethodManager inputManager = (InputMethodManager) view.getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
-            return inputManager.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT);
-        } catch (Exception e) {
+            return inputManager != null && inputManager.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT);
+        } catch (Throwable e) {
             FileLog.e(e);
         }
         return false;
@@ -3900,9 +3920,20 @@ public class AndroidUtilities {
     }
 
     public static boolean isSimAvailable() {
-        TelephonyManager tm = (TelephonyManager) ApplicationLoader.applicationContext.getSystemService(Context.TELEPHONY_SERVICE);
-        int state = tm.getSimState();
-        return state != TelephonyManager.SIM_STATE_ABSENT && state != TelephonyManager.SIM_STATE_UNKNOWN && tm.getPhoneType() != TelephonyManager.PHONE_TYPE_NONE && !isAirplaneModeOn();
+        try {
+            if (ApplicationLoader.applicationContext == null) {
+                return false;
+            }
+            TelephonyManager tm = (TelephonyManager) ApplicationLoader.applicationContext.getSystemService(Context.TELEPHONY_SERVICE);
+            if (tm == null) {
+                return false;
+            }
+            int state = tm.getSimState();
+            return state != TelephonyManager.SIM_STATE_ABSENT && state != TelephonyManager.SIM_STATE_UNKNOWN && tm.getPhoneType() != TelephonyManager.PHONE_TYPE_NONE && !isAirplaneModeOn();
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return false;
+        }
     }
 
     public static boolean isAirplaneModeOn() {

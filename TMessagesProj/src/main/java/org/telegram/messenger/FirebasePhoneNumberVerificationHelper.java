@@ -29,6 +29,7 @@ import androidx.credentials.exceptions.NoCredentialException;
 import com.google.android.gms.tasks.CancellationToken;
 import com.google.android.gms.tasks.Task;
 import com.google.android.gms.tasks.TaskCompletionSource;
+import com.google.firebase.FirebaseApp;
 import com.google.firebase.pnv.FirebasePhoneNumberVerification;
 import com.google.firebase.pnv.VerificationSupportResult;
 
@@ -46,11 +47,32 @@ import java.util.concurrent.CancellationException;
 public class FirebasePhoneNumberVerificationHelper {
     private static FirebasePhoneNumberVerification instance;
 
-    private static FirebasePhoneNumberVerification getFpnvInstance() {
-        if (instance == null) {
-            instance = FirebasePhoneNumberVerification.getInstance();
+    private static boolean hasInitializedFirebaseApp(Context context) {
+        try {
+            Context ctx = context != null ? context : ApplicationLoader.applicationContext;
+            if (ctx == null) {
+                return false;
+            }
+            return !FirebaseApp.getApps(ctx).isEmpty();
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return false;
         }
-        return instance;
+    }
+
+    private static FirebasePhoneNumberVerification getFpnvInstance() {
+        try {
+            if (instance == null) {
+                if (!hasInitializedFirebaseApp(ApplicationLoader.applicationContext)) {
+                    return null;
+                }
+                instance = FirebasePhoneNumberVerification.getInstance();
+            }
+            return instance;
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return null;
+        }
     }
 
     private FirebasePhoneNumberVerificationHelper() {
@@ -161,20 +183,32 @@ public class FirebasePhoneNumberVerificationHelper {
             return;
         }
 
-        getFpnvInstance().getVerificationSupportInfo()
-            .addOnSuccessListener(AndroidUtilities::runOnUIThread, results -> {
-                final ArrayList<VerificationSupportResult> supportedResults = new ArrayList<>();
-                for (VerificationSupportResult result : results) {
-                    if (result.isSupported()) {
-                        supportedResults.add(result);
-                    }
-                }
-                callback.run(supportedResults);
-            })
-            .addOnFailureListener(AndroidUtilities::runOnUIThread, error -> {
-                FileLog.e(error);
+        try {
+            final FirebasePhoneNumberVerification fpnv = getFpnvInstance();
+            if (fpnv == null) {
                 callback.run(Collections.emptyList());
-            });
+                return;
+            }
+            fpnv.getVerificationSupportInfo()
+                .addOnSuccessListener(AndroidUtilities::runOnUIThread, results -> {
+                    final ArrayList<VerificationSupportResult> supportedResults = new ArrayList<>();
+                    if (results != null) {
+                        for (VerificationSupportResult result : results) {
+                            if (result != null && result.isSupported()) {
+                                supportedResults.add(result);
+                            }
+                        }
+                    }
+                    callback.run(supportedResults);
+                })
+                .addOnFailureListener(AndroidUtilities::runOnUIThread, error -> {
+                    FileLog.e(error);
+                    callback.run(Collections.emptyList());
+                });
+        } catch (Throwable e) {
+            FileLog.e(e);
+            callback.run(Collections.emptyList());
+        }
     }
 
     @OptIn(markerClass = ExperimentalDigitalCredentialApi.class)
@@ -185,7 +219,18 @@ public class FirebasePhoneNumberVerificationHelper {
         @Nullable Runnable onVerifying
     ) {
         final TaskCompletionSource<TLRPC.auth_Authorization> taskSource = new TaskCompletionSource<>(cancellationToken);
-        final CredentialManager credentialManager = CredentialManager.create(context);
+        if (context == null || !hasInitializedFirebaseApp(context)) {
+            taskSource.trySetException(new IllegalStateException("FirebaseApp is not initialized"));
+            return taskSource.getTask();
+        }
+        final CredentialManager credentialManager;
+        try {
+            credentialManager = CredentialManager.create(context);
+        } catch (Throwable e) {
+            FileLog.e(e);
+            taskSource.trySetException(e instanceof Exception ? (Exception) e : new RuntimeException(e));
+            return taskSource.getTask();
+        }
         final Runnable[] cancel = new Runnable[1];
 
         cancellationToken.onCanceledRequested(() -> {

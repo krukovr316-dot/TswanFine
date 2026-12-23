@@ -5,13 +5,15 @@
 <br />
 <br />
 
-<a href="https://github.com/krukovr316-dot/TswanFine/releases/tag/v1.0.0"><img src="https://img.shields.io/badge/Версия-v1.0.0-E11D48?style=for-the-badge&labelColor=0D0D12" alt="Версия v1.0.0" /></a>
+<a href="https://github.com/krukovr316-dot/TswanFine/releases/tag/v1.0.1"><img src="https://img.shields.io/badge/Версия-v1.0.1-E11D48?style=for-the-badge&labelColor=0D0D12" alt="Версия v1.0.1" /></a>
 <a href="https://github.com/krukovr316-dot/TswanFine"><img src="https://img.shields.io/badge/База-Telegram%2013.4.6-E11D48?style=for-the-badge&labelColor=0D0D12" alt="База Telegram 13.4.6" /></a>
 <a href="https://github.com/krukovr316-dot/TswanFine"><img src="https://img.shields.io/badge/Android-arm64--v8a-E11D48?style=for-the-badge&labelColor=0D0D12" alt="Android arm64-v8a" /></a>
 <a href="https://t.me/TswanFine"><img src="https://img.shields.io/badge/Канал-@TswanFine-E11D48?style=for-the-badge&logo=telegram&logoColor=white&labelColor=0D0D12" alt="Канал @TswanFine" /></a>
 
 <h3>
-  <a href="https://github.com/krukovr316-dot/TswanFine/releases/download/v1.0.0/TswanFine.apk">⬇️ Скачать TswanFine.apk (Releases)</a>
+  <a href="https://github.com/krukovr316-dot/TswanFine/releases/download/v1.0.1/TswanFine.apk">⬇️ Скачать TswanFine.apk v1.0.1 (Releases)</a>
+  &nbsp;&nbsp;•&nbsp;&nbsp;
+  <a href="SECURITY.md">🛡️ Политика безопасности</a>
   &nbsp;&nbsp;•&nbsp;&nbsp;
   <a href="https://t.me/TswanFine">📢 Официальный Telegram-канал (@TswanFine)</a>
 </h3>
@@ -126,15 +128,43 @@
 
 ---
 
+## 🛡️ Безопасность, прозрачность и проверка на вирусы
+
+**TswanFine — на 100% открытый проект.** В клиенте нет стиллеров сессий, скрытой телеметрии, майнеров, трекеров и сторонних серверов: соединение идёт напрямую к официальным серверам Telegram (MTProto).
+
+- **Весь добавленный код открыт — можно проверить каждую строчку:** [TMessagesProj/src/main/java/com/th3nekit/finegram/tswan/](https://github.com/krukovr316-dot/TswanFine/tree/main/TMessagesProj/src/main/java/com/th3nekit/finegram/tswan)
+- **Подробная политика безопасности и разбор каждого модуля:** [SECURITY.md](SECURITY.md)
+
+### Проверка актуального `TswanFine.apk` v1.0.1
+
+| Проверка | Значение |
+| :--- | :--- |
+| **SHA-256 файла** | `89748DEC35E136F1A769B59D56CEF7B44CC2541053186A328E5A0D7123ACA960` |
+| **Отпечаток сертификата подписи (SHA-256, публичный)** | `F5:60:33:06:23:CE:C7:BE:7C:DF:13:32:B4:BF:09:81:EC:67:48:2F:26:AE:40:FF:8A:5F:BD:9F:C3:A6:63:36` |
+| **VirusTotal (независимая проверка по SHA-256)** | [Открыть отчёт на VirusTotal →](https://www.virustotal.com/gui/file/89748dec35e136f1a769b59d56cef7b44cc2541053186a328e5a0d7123aca960) |
+| **Файл контрольной суммы** | [`TswanFine.apk.sha256` (в релизе v1.0.1)](https://github.com/krukovr316-dot/TswanFine/releases/download/v1.0.1/TswanFine.apk.sha256) |
+
+> По ссылке на VirusTotal выше вы в любой момент можете проверить хэш `TswanFine.apk` результатами десятков антивирусов.
+
+**Команды самостоятельной проверки хэша:**
+- Windows: `certutil -hashfile TswanFine.apk SHA256`
+- Linux / Termux: `sha256sum TswanFine.apk`
+
+**Почему Android / Play Protect предупреждает при установке?**
+При установке любых сторонних APK вне Google Play система Android и Google Play Protect показывают стандартное предупреждение о неизвестном разработчике. Это нормально и **не означает наличие вирусов**: TswanFine распространяется через GitHub Releases, а не через Google Play, поскольку функции расширенной приватности (анти-удаление, сохранение одноразовых медиа, Режим Призрака) не допускаются правилами магазина для неофициальных клиентов Telegram — так же, как и у других открытых модов.
+
+---
+
 ## Установка и сборка из исходного кода
 
 ### Установка готового APK
-1. Скачайте **`TswanFine.apk`** со страницы [Releases v1.0.0](https://github.com/krukovr316-dot/TswanFine/releases/tag/v1.0.0).
+1. Скачайте **`TswanFine.apk`** (и при желании **`TswanFine.apk.sha256`**) со страницы [Releases v1.0.1](https://github.com/krukovr316-dot/TswanFine/releases/tag/v1.0.1).
 2. Убедитесь, что устройство поддерживает архитектуру **`arm64-v8a`**.
 3. Разрешите установку из неизвестных источников для вашего браузера/файлового менеджера и установите APK.
    - Пакет: `com.tswan.fine` (устанавливается отдельно от официального Telegram)
-   - Размер файла: **119 529 733 байт (113.99 МБ)**
-   - SHA-256: `3DB0683ECAED370E8D3A511C638B671F27BC4CF8AC3C142645342E0CDB7BF888`
+   - Размер файла: **119 532 493 байт (114.00 МБ)**
+   - SHA-256: `89748DEC35E136F1A769B59D56CEF7B44CC2541053186A328E5A0D7123ACA960`
+   - Локальный краш-лог (для баг-репортов, без отправки в сеть): `Android/data/com.tswan.fine/files/tswanfine_last_crash.txt` (`TswanCrashLogger`)
 
 ### Сборка из исходного кода
 1. Склонируйте репозиторий и инициализируйте необходимые сабмодули/NDK-окружение (JDK 17, Android SDK/NDK).

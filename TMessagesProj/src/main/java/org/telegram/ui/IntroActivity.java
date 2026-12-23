@@ -862,20 +862,26 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
                 lastDrawFrame = current;
 
                 if (maxRefreshRate == 0) {
-                    WindowManager wm = (WindowManager) ApplicationLoader.applicationContext.getSystemService(Context.WINDOW_SERVICE);
-                    Display display = wm.getDefaultDisplay();
-                    float[] rates = display.getSupportedRefreshRates();
-                    float maxRate = 0;
-                    for (float rate : rates) {
-                        if (rate > maxRate) {
-                            maxRate = rate;
+                    try {
+                        WindowManager wm = (WindowManager) ApplicationLoader.applicationContext.getSystemService(Context.WINDOW_SERVICE);
+                        Display display = wm != null ? wm.getDefaultDisplay() : null;
+                        float[] rates = display != null ? display.getSupportedRefreshRates() : null;
+                        float maxRate = 0;
+                        if (rates != null) {
+                            for (float rate : rates) {
+                                if (rate > maxRate) {
+                                    maxRate = rate;
+                                }
+                            }
                         }
+                        maxRefreshRate = maxRate > 0 ? maxRate : 60f;
+                    } catch (Throwable ignored) {
+                        maxRefreshRate = 60f;
                     }
-                    maxRefreshRate = maxRate;
                 }
 
                 long drawMs = System.currentTimeMillis() - current;
-                postRunnable(drawRunnable, Math.max((long) (1000 / maxRefreshRate) - drawMs, 0));
+                postRunnable(drawRunnable, Math.max((long) (1000 / Math.max(maxRefreshRate, 1f)) - drawMs, 0));
             }
         };
 
@@ -1062,15 +1068,25 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
                 return;
             }
             glTexturesColor = color;
-            eglThread.postRunnable(() -> {
-                eglThread.loadTexture(R.drawable.intro_powerful_mask, 17, color, true);
-                eglThread.updatePowerfulTextures();
+            if (eglThread != null && eglThread.isAlive()) {
+                try {
+                    eglThread.postRunnable(() -> {
+                        try {
+                            eglThread.loadTexture(R.drawable.intro_powerful_mask, 17, color, true);
+                            eglThread.updatePowerfulTextures();
 
-                eglThread.loadTexture(eglThread.telegramMaskProvider, 23, true);
-                eglThread.updateTelegramTextures();
+                            eglThread.loadTexture(eglThread.telegramMaskProvider, 23, true);
+                            eglThread.updateTelegramTextures();
 
-                Intro.setBackgroundColor(color);
-            });
+                            Intro.setBackgroundColor(color);
+                        } catch (Throwable e) {
+                            FileLog.e(e);
+                        }
+                    });
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                }
+            }
         } catch (Exception e) {
             FileLog.e(e);
         }

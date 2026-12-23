@@ -640,11 +640,13 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         });
         frameLayout.addView(tswanEffectsOverlay = new com.th3nekit.finegram.tswan.TswanEffectsOverlay(this),
                 LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        tswanEffectsOverlay.setSuppressed(isTswanEffectsSuppressed());
         setupActionBarLayout();
         drawerLayoutContainer.setParentActionBarLayout(actionBarLayout);
         actionBarLayout.setDrawerLayoutContainer(drawerLayoutContainer);
         actionBarLayout.setFragmentStack(mainFragmentsStack);
         actionBarLayout.setFragmentStackChangedListener(() -> {
+            updateTswanEffectsSuppression();
             checkSystemBarColors(true, false);
             scheduleFeatureLink();
             if (getLastFragment() != null && getLastFragment().getLastStoryViewer() != null) {
@@ -1262,9 +1264,30 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         return fireworksOverlay;
     }
 
+    private boolean isTswanEffectsSuppressed() {
+        try {
+            if (!UserConfig.getInstance(currentAccount).isClientActivated()) {
+                return true;
+            }
+            BaseFragment last = !mainFragmentsStack.isEmpty() ? mainFragmentsStack.get(mainFragmentsStack.size() - 1) : null;
+            return last instanceof IntroActivity || last instanceof LoginActivity;
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    private void updateTswanEffectsSuppression() {
+        if (tswanEffectsOverlay != null) {
+            tswanEffectsOverlay.setSuppressed(isTswanEffectsSuppressed());
+        }
+    }
+
     public void refreshTswanEffects() {
         if (tswanEffectsOverlay != null) {
-            tswanEffectsOverlay.refreshState();
+            tswanEffectsOverlay.setSuppressed(isTswanEffectsSuppressed());
+            if (!isTswanEffectsSuppressed()) {
+                tswanEffectsOverlay.refreshState();
+            }
         }
         if (fgDrawerView != null) {
             fgDrawerView.updateColors();
@@ -7866,6 +7889,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
         StoryRecorder.onResume();
         if (tswanEffectsOverlay != null) {
+            tswanEffectsOverlay.setSuppressed(isTswanEffectsSuppressed());
             tswanEffectsOverlay.setPaused(false);
         }
         if (UserConfig.getInstance(UserConfig.selectedAccount).unacceptedTermsOfService != null) {
@@ -10228,6 +10252,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     private void processFeats() {
         Thread.setDefaultUncaughtExceptionHandler(new CrashLogs());
+        com.th3nekit.finegram.tswan.TswanCrashLogger.install(this);
         CrashLogs.updateOOMReserve();
 
         FinegramCoreConfig.INSTANCE.init();

@@ -92,8 +92,10 @@ public class TswanEffectsOverlay extends View {
     private boolean frostCrystalsEnabled;
     private int festiveStyle;
     private float intensityScale = 0.7f;
+    private boolean cachedAccentInitialized = false;
     private int cachedAccentColor = 0xFF3B82F6;
     private boolean appPaused = false;
+    private boolean suppressed = false;
 
     public TswanEffectsOverlay(Context context) {
         super(context);
@@ -119,24 +121,45 @@ public class TswanEffectsOverlay extends View {
         }
         this.appPaused = paused;
         lastFrameMs = 0L;
-        if (!paused && isAnyActive() && isAttachedToWindow() && getWindowVisibility() == VISIBLE) {
+        if (!paused && !suppressed && isAnyActive() && isAttachedToWindow() && getWindowVisibility() == VISIBLE) {
             postInvalidateOnAnimation();
         }
     }
 
+    public void setSuppressed(boolean suppressed) {
+        if (this.suppressed == suppressed) {
+            return;
+        }
+        this.suppressed = suppressed;
+        lastFrameMs = 0L;
+        if (suppressed) {
+            setVisibility(GONE);
+        } else {
+            refreshState();
+        }
+    }
+
     private boolean isAnyActive() {
-        return snowEnabled || garlandEnabled || auroraEnabled || neonSparksEnabled || frostCrystalsEnabled || festiveStyle != 0;
+        return !suppressed && (snowEnabled || garlandEnabled || auroraEnabled || neonSparksEnabled || frostCrystalsEnabled || festiveStyle != 0);
     }
 
     public void refreshState() {
-        snowEnabled = TswanAppearanceConfig.getFallingSnowEnabled();
-        garlandEnabled = TswanAppearanceConfig.getGarlandEnabled();
-        auroraEnabled = TswanAppearanceConfig.getAuroraEffectEnabled();
-        neonSparksEnabled = TswanAppearanceConfig.getNeonSparksEnabled();
-        frostCrystalsEnabled = TswanAppearanceConfig.getFrostCrystalsEnabled();
-        festiveStyle = TswanAppearanceConfig.getFestiveParticlesStyle();
-        intensityScale = Math.max(0.15f, Math.min(1f, TswanAppearanceConfig.getEffectsIntensity() / 100f));
-        cachedAccentColor = TswanAppearanceConfig.resolvePalette(null).getAccent();
+        try {
+            snowEnabled = TswanAppearanceConfig.getFallingSnowEnabled();
+            garlandEnabled = TswanAppearanceConfig.getGarlandEnabled();
+            auroraEnabled = TswanAppearanceConfig.getAuroraEffectEnabled();
+            neonSparksEnabled = TswanAppearanceConfig.getNeonSparksEnabled();
+            frostCrystalsEnabled = TswanAppearanceConfig.getFrostCrystalsEnabled();
+            festiveStyle = TswanAppearanceConfig.getFestiveParticlesStyle();
+            intensityScale = Math.max(0.15f, Math.min(1f, TswanAppearanceConfig.getEffectsIntensity() / 100f));
+            if (isAnyActive() || !cachedAccentInitialized) {
+                cachedAccentColor = TswanAppearanceConfig.resolvePalette(null).getAccent();
+                cachedAccentInitialized = true;
+            }
+        } catch (Throwable ignored) {
+            setVisibility(GONE);
+            return;
+        }
 
         final boolean enabled = isAnyActive();
         if (snowEnabled) ensureSnowInitialized();
@@ -281,43 +304,47 @@ public class TswanEffectsOverlay extends View {
         final int h = getHeight();
         if (w <= 0 || h <= 0) return;
 
-        final boolean animationsOn = SharedConfig.animationsEnabled() && !LiteMode.isPowerSaverApplied() && !appPaused;
-        final long now = SystemClock.uptimeMillis();
-        final float dt = (!animationsOn || lastFrameMs == 0L)
-                ? 0f
-                : Math.min(0.05f, Math.max(0f, (now - lastFrameMs) / 1000f));
-        lastFrameMs = now;
-        final float t = now / 1000f;
+        try {
+            final boolean animationsOn = SharedConfig.animationsEnabled() && !LiteMode.isPowerSaverApplied() && !appPaused;
+            final long now = SystemClock.uptimeMillis();
+            final float dt = (!animationsOn || lastFrameMs == 0L)
+                    ? 0f
+                    : Math.min(0.05f, Math.max(0f, (now - lastFrameMs) / 1000f));
+            lastFrameMs = now;
+            final float t = now / 1000f;
 
-        if (frostCrystalsEnabled) {
-            drawFrostCrystals(canvas, w, h, t);
-        }
+            if (frostCrystalsEnabled) {
+                drawFrostCrystals(canvas, w, h, t);
+            }
 
-        if (auroraEnabled) {
-            drawAurora(canvas, w, t);
-        }
+            if (auroraEnabled) {
+                drawAurora(canvas, w, t);
+            }
 
-        if (garlandEnabled) {
-            ensureGarlandInitialized();
-            final float top = Math.max(AndroidUtilities.dp(4), AndroidUtilities.statusBarHeight * 0.42f);
-            drawGarlandStrip(canvas, AndroidUtilities.dp(8), w - AndroidUtilities.dp(8), top, now,
-                    wirePaint, glowPaint, bulbPaint, wirePath, bulbGlows, AndroidUtilities.dpf2(7f));
-        }
+            if (garlandEnabled) {
+                ensureGarlandInitialized();
+                final float top = Math.max(AndroidUtilities.dp(4), AndroidUtilities.statusBarHeight * 0.42f);
+                drawGarlandStrip(canvas, AndroidUtilities.dp(8), w - AndroidUtilities.dp(8), top, now,
+                        wirePaint, glowPaint, bulbPaint, wirePath, bulbGlows, AndroidUtilities.dpf2(7f));
+            }
 
-        if (neonSparksEnabled) {
-            drawSparks(canvas, w, h, t, dt);
-        }
+            if (neonSparksEnabled) {
+                drawSparks(canvas, w, h, t, dt);
+            }
 
-        if (snowEnabled) {
-            drawSnow(canvas, w, h, t, dt);
-        }
+            if (snowEnabled) {
+                drawSnow(canvas, w, h, t, dt);
+            }
 
-        if (festiveStyle != 0) {
-            drawFestiveParticles(canvas, w, h, t, dt);
-        }
+            if (festiveStyle != 0) {
+                drawFestiveParticles(canvas, w, h, t, dt);
+            }
 
-        if (animationsOn && isAttachedToWindow() && getWindowVisibility() == VISIBLE && isShown()) {
-            postInvalidateOnAnimation();
+            if (animationsOn && isAttachedToWindow() && getWindowVisibility() == VISIBLE && isShown()) {
+                postInvalidateOnAnimation();
+            }
+        } catch (Throwable ignored) {
+            setVisibility(GONE);
         }
     }
 

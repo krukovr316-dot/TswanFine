@@ -378,6 +378,8 @@ public class ApplicationLoader extends Application {
             return;
         }
 
+        com.th3nekit.finegram.tswan.TswanCrashLogger.install(applicationContext);
+
 
         com.th3nekit.finegram.helpers.ui.FGCustomFont.apply();
         try {

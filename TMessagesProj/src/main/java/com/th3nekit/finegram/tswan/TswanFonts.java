@@ -120,19 +120,27 @@ public final class TswanFonts {
     }
 
     public static boolean isCustomUiFontActive() {
-        if (FGCustomFont.isActive()) {
+        try {
+            if (FGCustomFont.isActive()) {
+                return false;
+            }
+            final FontOption opt = currentOption();
+            return opt != null && !FONT_DEFAULT.equals(opt.id) && !TextUtils.isEmpty(opt.assetPath);
+        } catch (Throwable e) {
             return false;
         }
-        final FontOption opt = currentOption();
-        return opt != null && !FONT_DEFAULT.equals(opt.id) && !TextUtils.isEmpty(opt.assetPath);
     }
 
     public static Typeface getTypeface(int weight, boolean italic) {
-        final FontOption opt = currentOption();
-        if (opt == null || FONT_DEFAULT.equals(opt.id) || TextUtils.isEmpty(opt.assetPath)) {
+        try {
+            final FontOption opt = currentOption();
+            if (opt == null || FONT_DEFAULT.equals(opt.id) || TextUtils.isEmpty(opt.assetPath)) {
+                return null;
+            }
+            return getOptionTypeface(opt.id, weight, italic);
+        } catch (Throwable e) {
             return null;
         }
-        return getOptionTypeface(opt.id, weight, italic);
     }
 
     public static Typeface getPreviewTypeface(String fontId, int weight) {
@@ -160,7 +168,13 @@ public final class TswanFonts {
             return cached;
         }
         try {
+            if (ApplicationLoader.applicationContext == null) {
+                return null;
+            }
             final AssetManager assets = ApplicationLoader.applicationContext.getAssets();
+            if (assets == null) {
+                return null;
+            }
             Typeface built = null;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 try {
