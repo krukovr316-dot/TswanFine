@@ -24,7 +24,7 @@
 | [`TswanAppearanceConfig.kt`](https://github.com/krukovr316-dot/TswanFine/blob/main/TMessagesProj/src/main/java/com/th3nekit/finegram/tswan/TswanAppearanceConfig.kt) | Хранение и применение акцентов, поверхностей, стилей пузырей, цветов профиля и параметров интерфейса в `SharedPreferences` |
 | [`TswanCrashLogger.java`](https://github.com/krukovr316-dot/TswanFine/blob/main/TMessagesProj/src/main/java/com/th3nekit/finegram/tswan/TswanCrashLogger.java) | Лёгкий локальный обработчик падений, записывающий `tswanfine_last_crash.txt` в папку приложения без сетевых запросов и лишних разрешений |
 | [`TswanEffectsOverlay.java`](https://github.com/krukovr316-dot/TswanFine/blob/main/TMessagesProj/src/main/java/com/th3nekit/finegram/tswan/TswanEffectsOverlay.java) | Необязательные визуальные эффекты (снег, гирлянда, ёлка, сияние, искры, иней, частицы); автоматически отключены на экранах входа |
-| [`TswanFineSettingsHubActivity.java`](https://github.com/krukovr316-dot/TswanFine/blob/main/TMessagesProj/src/main/java/com/th3nekit/finegram/tswan/TswanFineSettingsHubActivity.java) | Центральный хаб настроек «Твой TswanFine» (Главная, Удалённые, Дизайн, Архив) |
+| [`TswanFineSettingsHubActivity.java`](https://github.com/krukovr316-dot/TswanFine/blob/main/TMessagesProj/src/main/java/com/th3nekit/finegram/tswan/TswanFineSettingsHubActivity.java) | Центральный хаб настроек «Твой TswanFine» (Главная, Дизайн, Архив) |
 | [`TswanFonts.java`](https://github.com/krukovr316-dot/TswanFine/blob/main/TMessagesProj/src/main/java/com/th3nekit/finegram/tswan/TswanFonts.java) | Загрузка и переключение встроенных шрифтов с проверенной кириллицей и безопасным откатом на системный шрифт |
 | [`TswanLocalPinsManager.java`](https://github.com/krukovr316-dot/TswanFine/blob/main/TMessagesProj/src/main/java/com/th3nekit/finegram/tswan/TswanLocalPinsManager.java) | Локальное хранение до 50 закреплённых чатов сверх серверного лимита Telegram |
 | [`TswanMusicCacheGuard.java`](https://github.com/krukovr316-dot/TswanFine/blob/main/TMessagesProj/src/main/java/com/th3nekit/finegram/tswan/TswanMusicCacheGuard.java) | Защита скачанных музыкальных треков от случайного удаления при ручной и автоматической очистке кэша |
@@ -37,15 +37,15 @@
 
 ## Проверка подлинности APK перед установкой
 
-Актуальный релиз: **[v1.0.2](https://github.com/krukovr316-dot/TswanFine/releases/tag/v1.0.2)** (`arm64-v8a`, `com.tswan.fine`)
+Актуальный релиз: **[v1.0.3](https://github.com/krukovr316-dot/TswanFine/releases/tag/v1.0.3)** (`arm64-v8a`, `com.tswan.fine`)
 
 | Параметр | Значение |
 | :--- | :--- |
 | Файл | `TswanFine.apk` (также публикуется файл контрольной суммы `TswanFine.apk.sha256`) |
-| Размер | **120 682 719 байт (115.09 МБ)** |
-| SHA-256 файла | `A53C3E855850C89D2FD1C6F4CC3F1C77DF03CBB1A541F3517DBAE6772E9258B3` |
+| Размер | **120 681 215 байт (115.09 МБ)** |
+| SHA-256 файла | `DF2F79301A188D2EFBA978C07A556645F42B012A31B407D8ABDE3A8491DF1D02` |
 | SHA-256 отпечаток сертификата подписи (публичный) | `F5:60:33:06:23:CE:C7:BE:7C:DF:13:32:B4:BF:09:81:EC:67:48:2F:26:AE:40:FF:8A:5F:BD:9F:C3:A6:63:36` |
-| Проверка в VirusTotal | [`virustotal.com/gui/file/a53c3e85...`](https://www.virustotal.com/gui/file/a53c3e855850c89d2fd1c6f4cc3f1c77df03cbb1a541f3517dbae6772e9258b3) |
+| Проверка в VirusTotal | [`virustotal.com/gui/file/df2f7930...`](https://www.virustotal.com/gui/file/df2f79301a188d2efba978c07a556645f42b012a31b407d8abde3a8491df1d02) |
 
 ### Как сверить контрольную сумму файла
 

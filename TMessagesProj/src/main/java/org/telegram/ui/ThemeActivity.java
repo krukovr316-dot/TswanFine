@@ -223,6 +223,8 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
     private int swipeGestureHeaderRow;
     private int swipeGestureRow;
     private int swipeGestureInfoRow;
+    private int foldersRow;
+    private int foldersSectionRow;
 
     private int selectThemeHeaderRow;
     private int themePreviewRow;
@@ -711,6 +713,8 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
         swipeGestureHeaderRow = -1;
         swipeGestureRow = -1;
         swipeGestureInfoRow = -1;
+        foldersRow = -1;
+        foldersSectionRow = -1;
 
         selectThemeHeaderRow = -1;
         themePreviewRow = -1;
@@ -782,6 +786,9 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
             chatListHeaderRow = rowCount++;
             chatListRow = rowCount++;
             chatListInfoRow = rowCount++;
+
+            foldersRow = rowCount++;
+            foldersSectionRow = rowCount++;
 
             swipeGestureHeaderRow = rowCount++;
             swipeGestureRow = rowCount++;
@@ -1231,6 +1238,10 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                 }
             } else if (position == backgroundRow) {
                 presentFragment(new WallpapersListActivity(WallpapersListActivity.TYPE_ALL));
+            } else if (position == foldersRow) {
+                FiltersSetupActivity fragment = new FiltersSetupActivity();
+                fragment.setCurrentAccount(currentAccount);
+                presentFragment(fragment);
             } else if (position == tswanWallpapersRow) {
                 TswanWallpaperPresets.showPicker(this);
             } else if (position == changeUserColor) {
@@ -2807,6 +2818,13 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                         cell.offsetFromImage = 64;
                         cell.heightDp = 60;
                         cell.imageLeft = 20;
+                    } else if (position == foldersRow) {
+                        cell.setColors(Theme.key_dialogIcon, Theme.key_windowBackgroundWhiteBlackText);
+                        cell.setTextAndIcon(getString(R.string.SettingsFolders), R.drawable.msg_folders, false);
+                        cell.setSubtitle("Все чаты, Личные, Новые и создание папок");
+                        cell.offsetFromImage = 64;
+                        cell.heightDp = 60;
+                        cell.imageLeft = 20;
                     } else if (position == speechRow) {
                         cell.setColors(Theme.key_dialogIcon, Theme.key_windowBackgroundWhiteBlackText);
 
@@ -2860,7 +2878,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
             } else if (position == themeInfoRow || position == nightTypeInfoRow || position == scheduleFromToInfoRow ||
                     position == settings2Row || position == newThemeInfoRow || position == chatListInfoRow || position == bubbleRadiusInfoRow ||
                     position == saveToGallerySectionRow || position == appIconShadowRow || position == lastShadowRow || position == stickersSectionRow ||
-                    position == mediaSoundSectionRow || position == otherSectionRow) {
+                    position == mediaSoundSectionRow || position == otherSectionRow || position == foldersSectionRow) {
                 return TYPE_SHADOW;
             } else if (position == nightDisabledRow || position == nightScheduledRow || position == nightAutomaticRow || position == nightSystemDefaultRow) {
                 return TYPE_THEME_TYPE;
@@ -2889,7 +2907,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
             } else if (position == bubbleRadiusRow) {
                 return TYPE_BUBBLE_RADIUS;
             } else if (position == backgroundRow || position == tswanWallpapersRow || position == editThemeRow || position == createNewThemeRow ||
-                        position == liteModeRow || position == stickersRow || position == speechRow) {
+                        position == liteModeRow || position == stickersRow || position == speechRow || position == foldersRow) {
                 return TYPE_TEXT_PREFERENCE;
             } else if (position == swipeGestureRow) {
                 return TYPE_SWIPE_GESTURE;

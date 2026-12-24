@@ -83,8 +83,6 @@ public class SavedMessagesPreferencesEntry extends BaseCGPreferencesEntry {
         items.add(UItem.asShadow(null));
 
         if (on) {
-            items.add(UItem.asButton(logRow, R.drawable.msg_viewchats,
-                    getString(R.string.FG_Saved_Log), String.valueOf(FGDeletedStore.count(currentAccount))));
             items.add(UItem.asButton(keepDaysRow, R.drawable.msg_autodelete,
                     getString(R.string.FG_Saved_KeepFor), keepTitle(FinegramPrivacyConfig.INSTANCE.getSavedDeletedDays()))
                     .slug("keepDeletedFor"));
@@ -171,11 +169,6 @@ public class SavedMessagesPreferencesEntry extends BaseCGPreferencesEntry {
         } else if (item.id == editsRow) {
             FinegramPrivacyConfig.INSTANCE.setKeepEdits(!FinegramPrivacyConfig.INSTANCE.getKeepEdits());
             SettingsHelper.updateCheckState(view, FinegramPrivacyConfig.INSTANCE.getKeepEdits());
-        } else if (item.id == logRow) {
-            final com.th3nekit.finegram.privacy.ui.FGDeletedLogFragment fragment =
-                    new com.th3nekit.finegram.privacy.ui.FGDeletedLogFragment();
-            fragment.setCurrentAccount(currentAccount);
-            presentFragment(fragment);
         } else if (item.id == exceptionsRow) {
             final com.th3nekit.finegram.privacy.ui.FGDeletedExclusionsFragment fragment =
                     new com.th3nekit.finegram.privacy.ui.FGDeletedExclusionsFragment();

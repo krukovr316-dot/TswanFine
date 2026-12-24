@@ -4204,7 +4204,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                                 showDoneItem(true);
                             })
                             .add(R.drawable.msg_edit, defaultTab ? LocaleController.getString(R.string.FilterEditAll) : LocaleController.getString(R.string.FilterEdit), () -> {
-                                presentFragment(defaultTab ? new FiltersSetupActivity() : new FilterCreateActivity(dialogFilter));
+                                BaseFragment fragment = defaultTab ? new FiltersSetupActivity() : new FilterCreateActivity(dialogFilter);
+                                fragment.setCurrentAccount(currentAccount);
+                                presentFragment(fragment);
                             })
                             .addIf(dialogFilter != null && !dialogs.isEmpty(), muteAll ? R.drawable.msg_mute : R.drawable.msg_unmute, muteAll ? LocaleController.getString(R.string.FilterMuteAll) : LocaleController.getString(R.string.FilterUnmuteAll), () -> {
                                 int count = 0;
@@ -5606,6 +5608,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         if (filterTabsView != null) {
+            filterTabsView.setCurrentAccount(currentAccount);
             filterTabsView.setGlassSelector(iBlur3FactoryLiquidGlass.createWithoutEngine(filterTabsView, BlurredBackgroundProviderImpl.folderSelection(resourceProvider)));
             if (FoldersHelper.INSTANCE.moveFoldersToBottom()) {
                 FoldersHelper.INSTANCE.setupFilterTabs(
@@ -7643,6 +7646,22 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 for (int a = 0; a < viewPages.length; a++) {
                     viewPages[a].dialogsAdapter.notifyDataSetChanged();
                 }
+            }
+        }
+        if (!onlySelect && folderId == 0 && communityId == 0 && filterTabsView != null && !searchIsShowed && !inPreviewMode) {
+            final ArrayList<MessagesController.DialogFilter> curFilters = getMessagesController().getDialogFilters();
+            int expectedTabs = 0;
+            if (curFilters.size() > 1) {
+                final boolean hideAll = FinegramAppearanceConfig.INSTANCE.getTabsHideAllChats();
+                for (int i = 0; i < curFilters.size(); i++) {
+                    if (hideAll && curFilters.get(i).isDefault()) {
+                        continue;
+                    }
+                    expectedTabs++;
+                }
+            }
+            if (filterTabsView.getTabsCount() != expectedTabs || (expectedTabs > 0 && filterTabsView.getVisibility() != View.VISIBLE)) {
+                updateFilterTabs(true, false);
             }
         }
         updateUnreadOnlyBanner(false);
@@ -12246,7 +12265,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         AndroidUtilities.runOnUIThread(() -> {
             UndoView undoView = getUndoView();
             if (undoView != null) {
-                undoView.showWithAction(0, UndoView.ACTION_FILTERS_AVAILABLE, null, () -> presentFragment(new FiltersSetupActivity()));
+                undoView.showWithAction(0, UndoView.ACTION_FILTERS_AVAILABLE, null, () -> {
+                    FiltersSetupActivity fragment = new FiltersSetupActivity();
+                    fragment.setCurrentAccount(currentAccount);
+                    presentFragment(fragment);
+                });
             }
         }, 1000);
     }

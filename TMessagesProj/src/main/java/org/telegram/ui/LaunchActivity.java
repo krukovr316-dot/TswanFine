@@ -1418,6 +1418,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         UserConfig.getInstance(0).saveConfig(false);
 
         checkCurrentAccount();
+        if (UserConfig.getInstance(account).isClientActivated()) {
+            MessagesController.getInstance(account).loadRemoteFilters(true);
+            MessagesController.getInstance(account).loadSuggestedFilters();
+        }
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.activeAccountChanged, account);
         if (AndroidUtilities.isTablet()) {
             layersActionBarLayout.removeAllFragments();

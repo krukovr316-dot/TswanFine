@@ -30,7 +30,6 @@ import com.th3nekit.finegram.privacy.FGDeletedStore;
 import com.th3nekit.finegram.privacy.FGGhost;
 import com.th3nekit.finegram.privacy.FGGhostExceptions;
 import com.th3nekit.finegram.privacy.FGShadowbanStore;
-import com.th3nekit.finegram.tswan.TswanFineSettingsHubActivity;
 import org.telegram.messenger.FlagSecureReason;
 import org.telegram.ui.PhotoViewer;
 import org.telegram.ui.SecretMediaViewer;
@@ -54,7 +53,6 @@ public class AnonymityPreferencesEntry extends BaseCGPreferencesEntry {
     private final int unlockRow = 13;
     private final int bypassScreenshotsCopyRow = 14;
     private final int hideSponsoredRow = 15;
-    private final int openDeletedViewerRow = 16;
     private final int stealthStoriesStandaloneRow = 17;
 
     @Override
@@ -107,8 +105,6 @@ public class AnonymityPreferencesEntry extends BaseCGPreferencesEntry {
                 getString(R.string.FG_Saved_Settings), savedValue()));
         items.add(UItem.asShadow(getString(R.string.FG_Saved_Desc)));
 
-        items.add(UItem.asButton(openDeletedViewerRow, R.drawable.msg_delete,
-                "Удалённые и правки", savedValue()));
         items.add(UItem.asButton(hiddenRow, R.drawable.msg_block,
                 getString(R.string.FG_Shadowban), hiddenValue()));
         items.add(SettingsHelper.asSwitchCG(bypassScreenshotsCopyRow,
@@ -174,8 +170,6 @@ public class AnonymityPreferencesEntry extends BaseCGPreferencesEntry {
             final SavedMessagesPreferencesEntry fragment = new SavedMessagesPreferencesEntry();
             fragment.setCurrentAccount(currentAccount);
             presentFragment(fragment);
-        } else if (item.id == openDeletedViewerRow) {
-            presentFragment(new TswanFineSettingsHubActivity(TswanFineSettingsHubActivity.TAB_DELETED));
         } else if (item.id == stealthStoriesStandaloneRow) {
             FinegramPrivacyConfig.INSTANCE.setStealthStoryView(!FinegramPrivacyConfig.INSTANCE.getStealthStoryView());
             SettingsHelper.updateCheckState(view, FinegramPrivacyConfig.INSTANCE.getStealthStoryView());

@@ -41,10 +41,7 @@ import com.th3nekit.finegram.preferences.AppearancePreferencesEntry;
 import com.th3nekit.finegram.preferences.FGPreferencesEntry;
 import com.th3nekit.finegram.preferences.anonymity.HiddenPeoplePreferencesEntry;
 import com.th3nekit.finegram.preferences.anonymity.SavedMessagesPreferencesEntry;
-import com.th3nekit.finegram.privacy.FGDeletedStore;
-import com.th3nekit.finegram.privacy.FGEditHistory;
 import com.th3nekit.finegram.privacy.FGGhost;
-import com.th3nekit.finegram.privacy.ui.FGDeletedLogFragment;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BuildVars;
@@ -52,7 +49,6 @@ import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.FlagSecureReason;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
-import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.UserConfig;
@@ -75,25 +71,20 @@ import org.telegram.ui.PhotoViewer;
 import org.telegram.ui.SecretMediaViewer;
 import org.telegram.ui.TswanWallpaperPresets;
 
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Material 3 Expressive hub "Твой TswanFine" with in-screen floating pill bottom navigation
- * across Home, Deleted/Edited SQLite Viewer, Appearance, and Archive.
+ * across Home, Appearance, and Archive.
  */
 public class TswanFineSettingsHubActivity extends BaseFragment {
 
     public static final int TAB_HOME = 0;
-    public static final int TAB_DELETED = 1;
-    public static final int TAB_APPEARANCE = 2;
-    public static final int TAB_ARCHIVE = 3;
+    public static final int TAB_APPEARANCE = 1;
+    public static final int TAB_ARCHIVE = 2;
 
     private int activeTab;
-    private int deletedFilter = 0; // 0 = All, 1 = Deleted, 2 = Edited
     private int wallpaperCategoryFilter = TswanWallpaperPresets.CATEGORY_ALL;
 
     private FrameLayout rootLayout;
@@ -105,41 +96,20 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
     private LinearLayout contentColumn;
     private LinearLayout bottomPillBar;
 
-    private final View[] navTabContainers = new View[4];
-    private final ImageView[] navTabIcons = new ImageView[4];
-    private final TextView[] navTabLabels = new TextView[4];
+    private final View[] navTabContainers = new View[3];
+    private final ImageView[] navTabIcons = new ImageView[3];
+    private final TextView[] navTabLabels = new TextView[3];
 
     private int insetTop = AndroidUtilities.statusBarHeight;
     private int insetBottom = AndroidUtilities.navigationBarHeight;
     private TswanAppearanceConfig.Palette palette;
-
-    private boolean logLoading = false;
-    private final ArrayList<LogEntry> loadedLogs = new ArrayList<>();
-
-    private static final class LogEntry {
-        final boolean isEdit;
-        final long dialogId;
-        final int messageId;
-        final long atMs;
-        final String text;
-        final String extra;
-
-        LogEntry(boolean isEdit, long dialogId, int messageId, long atMs, String text, String extra) {
-            this.isEdit = isEdit;
-            this.dialogId = dialogId;
-            this.messageId = messageId;
-            this.atMs = atMs;
-            this.text = text;
-            this.extra = extra;
-        }
-    }
 
     public TswanFineSettingsHubActivity() {
         this(TAB_HOME);
     }
 
     public TswanFineSettingsHubActivity(int initialTab) {
-        this.activeTab = Math.max(0, Math.min(3, initialTab));
+        this.activeTab = Math.max(0, Math.min(2, initialTab));
     }
 
     @Override
@@ -214,12 +184,11 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
 
         final int[] icons = {
                 R.drawable.msg_home,
-                R.drawable.msg_delete,
                 R.drawable.settings_palette_filled_solar,
                 R.drawable.msg_archive
         };
-        final String[] titles = {"Главная", "Удалённые", "Дизайн", "Архив"};
-        for (int i = 0; i < 4; i++) {
+        final String[] titles = {"Главная", "Дизайн", "Архив"};
+        for (int i = 0; i < 3; i++) {
             final int tabIndex = i;
             LinearLayout tab = new LinearLayout(context);
             tab.setOrientation(LinearLayout.VERTICAL);
@@ -259,9 +228,6 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
 
         applyThemeColors();
         renderActiveTab();
-        if (activeTab == TAB_DELETED) {
-            loadDeletedAndEditedAsync();
-        }
         return fragmentView = rootLayout;
     }
 
@@ -283,13 +249,10 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
             scrollView.smoothScrollTo(0, 0);
             return;
         }
-        this.activeTab = tab;
+        this.activeTab = Math.max(0, Math.min(2, tab));
         scrollView.scrollTo(0, 0);
         applyThemeColors();
         renderActiveTab();
-        if (tab == TAB_DELETED && loadedLogs.isEmpty() && !logLoading) {
-            loadDeletedAndEditedAsync();
-        }
     }
 
     private void refreshPaletteAndRender() {
@@ -335,7 +298,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         pillBg.setStroke(dp(1.1f), palette.getHubPillStroke());
         bottomPillBar.setBackground(pillBg);
 
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 3; i++) {
             boolean selected = i == activeTab;
             int fg = selected ? palette.getAccent() : palette.getHubSubtitle();
             navTabIcons[i].setColorFilter(new PorterDuffColorFilter(fg, PorterDuff.Mode.SRC_IN));
@@ -356,8 +319,6 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
 
     private String titleForTab(int tab) {
         switch (tab) {
-            case TAB_DELETED:
-                return "Удалённые и правки";
             case TAB_APPEARANCE:
                 return "Дизайн";
             case TAB_ARCHIVE:
@@ -371,9 +332,6 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         if (contentColumn == null || getContext() == null) return;
         contentColumn.removeAllViews();
         switch (activeTab) {
-            case TAB_DELETED:
-                buildDeletedTab(getContext());
-                break;
             case TAB_APPEARANCE:
                 buildAppearanceTab(getContext());
                 break;
@@ -436,13 +394,10 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         contentColumn.addView(hero, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
 
         addSectionHeader(context, "ФИЧИ И ПЛАГИНЫ");
-        LinearLayout row1 = new LinearLayout(context);
-        row1.setOrientation(LinearLayout.HORIZONTAL);
-        row1.addView(createGridTile(context, R.drawable.msg_delete, "Удалённые", "Всё, что стёрли и правили",
-                () -> switchTab(TAB_DELETED)), LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 6, 0));
-        row1.addView(createGridTile(context, R.drawable.fg_plugin_puzzle, "Плагины", "Подключения и расширения",
-                () -> presentFragment(new com.exteragram.messenger.plugins.ui.PluginsActivity())), LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 6, 0, 0, 0));
-        contentColumn.addView(row1, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
+        contentColumn.addView(createActionRowCard(context, R.drawable.fg_plugin_puzzle, "Плагины",
+                "Подключения и расширения",
+                () -> presentFragment(new com.exteragram.messenger.plugins.ui.PluginsActivity())),
+                LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
 
         addSectionHeader(context, "ПРИВАТНОСТЬ И ПРИЗРАК");
 
@@ -464,11 +419,21 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
                 checked -> FinegramPrivacyConfig.INSTANCE.setStealthStoryView(checked));
 
         addSwitchCard(context, R.drawable.msg_delete, "Анти-удаление сообщений",
-                "Сохраняет удалённые сообщения и историю правок в базе",
+                "Сохраняет удалённые сообщения и историю правок внутри чатов",
                 FinegramPrivacyConfig.INSTANCE.getSaveDeleted(), checked -> {
                     FinegramPrivacyConfig.INSTANCE.setSaveDeleted(checked);
                     FinegramPrivacyConfig.INSTANCE.setKeepEdits(checked);
                 });
+
+        contentColumn.addView(createActionRowCard(context, R.drawable.msg_settings,
+                "Сроки хранения и исключения",
+                "Срок хранения, пометка удаления и исключения по чатам",
+                () -> {
+                    SavedMessagesPreferencesEntry f = new SavedMessagesPreferencesEntry();
+                    f.setCurrentAccount(currentAccount);
+                    presentFragment(f);
+                }),
+                LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 10));
 
         final boolean bypassInitial = FinegramPrivacyConfig.INSTANCE.getPseudoForward()
                 && FinegramPrivacyConfig.INSTANCE.getAllowScreenshots();
@@ -545,229 +510,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
                 });
     }
 
-    // ==================== TAB 1: DELETED & EDITED VIEWER ("УДАЛЁННЫЕ") ====================
-
-    private void buildDeletedTab(Context context) {
-        LinearLayout topActions = new LinearLayout(context);
-        topActions.setOrientation(LinearLayout.HORIZONTAL);
-        topActions.setGravity(Gravity.CENTER_VERTICAL);
-
-        final String[] labels = {"Все", "Удалённые", "Правки"};
-        for (int i = 0; i < 3; i++) {
-            final int filterIdx = i;
-            TextView chip = new TextView(context);
-            chip.setText(labels[i]);
-            chip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-            chip.setTypeface(AndroidUtilities.bold());
-            boolean sel = deletedFilter == i;
-            chip.setTextColor(sel ? palette.getOnAccent() : palette.getHubTitle());
-            chip.setPadding(dp(14), dp(8), dp(14), dp(8));
-            GradientDrawable bg = new GradientDrawable();
-            bg.setCornerRadius(dp(16));
-            bg.setColor(sel ? palette.getAccent() : palette.getHubCardBg());
-            bg.setStroke(dp(1), sel ? palette.getAccent() : palette.getHubCardStroke());
-            chip.setBackground(bg);
-            chip.setOnClickListener(v -> {
-                deletedFilter = filterIdx;
-                renderActiveTab();
-            });
-            topActions.addView(chip, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 8, 0));
-        }
-
-        View spacer = new View(context);
-        topActions.addView(spacer, LayoutHelper.createLinear(0, 1, 1f));
-
-        TextView clearBtn = new TextView(context);
-        clearBtn.setText("Очистить");
-        clearBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
-        clearBtn.setTypeface(AndroidUtilities.bold());
-        clearBtn.setTextColor(0xFFFF5A79);
-        clearBtn.setPadding(dp(10), dp(8), dp(10), dp(8));
-        clearBtn.setOnClickListener(v -> confirmClearLogs(context));
-        topActions.addView(clearBtn);
-        contentColumn.addView(topActions, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
-
-        // Quick tools row
-        LinearLayout toolsRow = new LinearLayout(context);
-        toolsRow.setOrientation(LinearLayout.HORIZONTAL);
-        toolsRow.addView(createGridTile(context, R.drawable.msg_message, "По чатам", "Журнал по диалогам",
-                () -> {
-                    FGDeletedLogFragment f = new FGDeletedLogFragment();
-                    f.setCurrentAccount(currentAccount);
-                    presentFragment(f);
-                }), LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 6, 0));
-        toolsRow.addView(createGridTile(context, R.drawable.msg_settings, "Настройки", "Сроки и исключения",
-                () -> {
-                    SavedMessagesPreferencesEntry f = new SavedMessagesPreferencesEntry();
-                    f.setCurrentAccount(currentAccount);
-                    presentFragment(f);
-                }), LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 6, 0, 0, 0));
-        contentColumn.addView(toolsRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 14));
-
-        if (logLoading) {
-            LinearLayout card = createCard(context, false);
-            TextView tv = new TextView(context);
-            tv.setText("Загрузка из локальной SQLite-базы...");
-            tv.setTextColor(palette.getHubSubtitle());
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-            card.addView(tv);
-            contentColumn.addView(card, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-            return;
-        }
-
-        ArrayList<LogEntry> filtered = new ArrayList<>();
-        for (LogEntry e : loadedLogs) {
-            if (deletedFilter == 1 && e.isEdit) continue;
-            if (deletedFilter == 2 && !e.isEdit) continue;
-            filtered.add(e);
-        }
-
-        if (filtered.isEmpty()) {
-            LinearLayout emptyCard = createCard(context, false);
-            TextView title = new TextView(context);
-            title.setText("Сохранённых записей пока нет");
-            title.setTypeface(AndroidUtilities.bold());
-            title.setTextColor(palette.getHubTitle());
-            title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15.5f);
-            emptyCard.addView(title);
-
-            TextView hint = new TextView(context);
-            hint.setText("Включите «Анти-удаление сообщений» и «Хранить историю правок» — все удалённые и изменённые сообщения появятся здесь.");
-            hint.setTextColor(palette.getHubSubtitle());
-            hint.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-            emptyCard.addView(hint, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 6, 0, 0));
-            contentColumn.addView(emptyCard, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-            return;
-        }
-
-        final SimpleDateFormat sdf = new SimpleDateFormat("dd.MM HH:mm", Locale.getDefault());
-        for (LogEntry entry : filtered) {
-            LinearLayout card = createCard(context, false);
-            card.setPadding(dp(14), dp(12), dp(14), dp(12));
-
-            LinearLayout topLine = new LinearLayout(context);
-            topLine.setOrientation(LinearLayout.HORIZONTAL);
-            topLine.setGravity(Gravity.CENTER_VERTICAL);
-
-            TextView badge = new TextView(context);
-            badge.setText(entry.isEdit ? "ИЗМЕНЕНО" : "УДАЛЕНО");
-            badge.setTypeface(AndroidUtilities.bold());
-            badge.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.5f);
-            final int badgeColor = entry.isEdit ? palette.getAccent() : 0xFFE11D48;
-            badge.setTextColor(Color.WHITE);
-            badge.setPadding(dp(8), dp(2.5f), dp(8), dp(2.5f));
-            GradientDrawable badgeBg = new GradientDrawable();
-            badgeBg.setColor(badgeColor);
-            badgeBg.setCornerRadius(dp(8));
-            badge.setBackground(badgeBg);
-            topLine.addView(badge, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 8, 0));
-
-            TextView chatTitleTv = new TextView(context);
-            chatTitleTv.setText(resolveDialogName(entry.dialogId));
-            chatTitleTv.setTypeface(AndroidUtilities.bold());
-            chatTitleTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-            chatTitleTv.setTextColor(palette.getHubTitle());
-            chatTitleTv.setSingleLine(true);
-            chatTitleTv.setEllipsize(TextUtils.TruncateAt.END);
-            topLine.addView(chatTitleTv, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
-
-            TextView dateTv = new TextView(context);
-            dateTv.setText(entry.atMs > 0 ? sdf.format(new Date(entry.atMs)) : "");
-            dateTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
-            dateTv.setTextColor(palette.getHubSubtitle());
-            topLine.addView(dateTv, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 6, 0, 0, 0));
-
-            card.addView(topLine, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 6));
-
-            TextView bodyTv = new TextView(context);
-            bodyTv.setText(!TextUtils.isEmpty(entry.text) ? entry.text : "[Медиа или сообщение #" + entry.messageId + "]");
-            bodyTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
-            bodyTv.setTextColor(palette.getHubTitle());
-            bodyTv.setMaxLines(4);
-            bodyTv.setEllipsize(TextUtils.TruncateAt.END);
-            card.addView(bodyTv);
-
-            if (!TextUtils.isEmpty(entry.extra)) {
-                TextView extraTv = new TextView(context);
-                extraTv.setText(entry.extra);
-                extraTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
-                extraTv.setTextColor(palette.getHubSubtitle());
-                extraTv.setMaxLines(2);
-                extraTv.setEllipsize(TextUtils.TruncateAt.END);
-                card.addView(extraTv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 0));
-            }
-
-            card.setOnClickListener(v -> openChatMessage(entry.dialogId, entry.messageId));
-            contentColumn.addView(card, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 8));
-        }
-    }
-
-    private void loadDeletedAndEditedAsync() {
-        logLoading = true;
-        final int account = currentAccount;
-        MessagesStorage.getInstance(account).getStorageQueue().postRunnable(() -> {
-            final ArrayList<LogEntry> result = new ArrayList<>();
-            try {
-                final ArrayList<long[]> deletedDialogs = FGDeletedStore.dialogs(account);
-                for (long[] row : deletedDialogs) {
-                    if (result.size() >= 60) break;
-                    long did = row[0];
-                    if (did == 0) continue;
-                    long lastAt = row.length > 2 ? row[2] : 0L;
-                    ArrayList<Integer> msgIds = FGDeletedStore.inDialog(account, did, 10);
-                    for (Integer mid : msgIds) {
-                        if (mid == null || result.size() >= 60) break;
-                        TLRPC.Message msg = MessagesStorage.getInstance(account).getMessageOnQueue(did, mid);
-                        String text = "";
-                        long msgAt = lastAt;
-                        if (msg != null) {
-                            if (msg.date > 0) msgAt = msg.date * 1000L;
-                            if (!TextUtils.isEmpty(msg.message)) {
-                                text = msg.message;
-                            } else if (msg.media != null) {
-                                text = "[Медиа-вложение]";
-                            }
-                        }
-                        result.add(new LogEntry(false, did, mid, msgAt, text, null));
-                    }
-                }
-                final List<FGEditHistory.Record> edits = FGEditHistory.recentAll(60);
-                for (FGEditHistory.Record rec : edits) {
-                    TLRPC.Message cur = MessagesStorage.getInstance(account).getMessageOnQueue(rec.dialogId, rec.messageId);
-                    String currentPreview = (cur != null && !TextUtils.isEmpty(cur.message))
-                            ? ("Сейчас: " + cur.message)
-                            : null;
-                    result.add(new LogEntry(true, rec.dialogId, rec.messageId, rec.at, "Было: " + rec.text, currentPreview));
-                }
-                result.sort((a, b) -> Long.compare(b.atMs, a.atMs));
-            } catch (Throwable ignored) {
-            }
-            AndroidUtilities.runOnUIThread(() -> {
-                logLoading = false;
-                loadedLogs.clear();
-                loadedLogs.addAll(result);
-                if (activeTab == TAB_DELETED) {
-                    renderActiveTab();
-                }
-            });
-        });
-    }
-
-    private void confirmClearLogs(Context context) {
-        AlertDialog.Builder b = new AlertDialog.Builder(context, getResourceProvider());
-        b.setTitle("Очистить журнал");
-        b.setMessage("Удалить сохранённые удалённые сообщения и историю правок из локальной базы?");
-        b.setPositiveButton("Очистить", (d, w) -> {
-            FGDeletedStore.forgetAll(currentAccount);
-            FGEditHistory.clear();
-            loadedLogs.clear();
-            renderActiveTab();
-        });
-        b.setNegativeButton(getString(R.string.Cancel), null);
-        showDialog(b.create());
-    }
-
-    // ==================== TAB 2: DESIGN ("ДИЗАЙН") ====================
+    // ==================== TAB 1: DESIGN ("ДИЗАЙН") ====================
 
     private void buildAppearanceTab(Context context) {
         // 1. Тема и акцентные цвета интерфейса
@@ -1503,7 +1246,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         return row;
     }
 
-    // ==================== TAB 3: ARCHIVE ("АРХИВ") ====================
+    // ==================== TAB 2: ARCHIVE ("АРХИВ") ====================
 
     private void buildArchiveTab(Context context) {
         final ArrayList<TLRPC.Dialog> archived = MessagesController.getInstance(currentAccount).getDialogs(1);
