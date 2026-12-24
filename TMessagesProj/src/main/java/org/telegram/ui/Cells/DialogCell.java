@@ -4551,7 +4551,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             drawTswanLiquidGlassCard(canvas, tswanCardRect, cardRadius,
                     pinnedCard ? tswanPalette.getPinnedCardBg() : tswanPalette.getChatCardBg(),
                     pinnedCard ? tswanPalette.getPinnedCardStroke() : tswanPalette.getChatCardStroke(),
-                    tswanPalette.getAccent(), pinnedCard);
+                    pinnedCard ? tswanPalette.getPinnedAccent() : tswanPalette.getAccent(), pinnedCard);
 
             if (pinnedCard) {
                 tswanPinnedStripePaint.setColor(tswanPalette.getPinnedStripe());

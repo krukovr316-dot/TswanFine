@@ -28,6 +28,7 @@ object TswanAppearanceConfig {
     @JvmStatic var topicsSidebarCompactMode = false
     @JvmStatic var pinnedHighlightEnabled by prefs.boolean("TSWAN_PinnedHighlight", true)
     @JvmStatic var pinnedIntensity by prefs.int("TSWAN_PinnedIntensity", 55)
+    @JvmStatic var pinnedColorId by prefs.string("TSWAN_PinnedColorId", "accent")
     @JvmStatic var profileBrightness by prefs.int("TSWAN_ProfileBrightness", 100)
     @JvmStatic var accentId by prefs.string("TSWAN_AccentId", "red")
     @JvmStatic var surfaceStyleId by prefs.string("TSWAN_SurfaceStyleId", "dark")
@@ -35,6 +36,12 @@ object TswanAppearanceConfig {
     @JvmStatic var uiFontId by prefs.string("TSWAN_UiFontId", "default")
     @JvmStatic var fallingSnowEnabled by prefs.boolean("TSWAN_FallingSnow", false)
     @JvmStatic var garlandEnabled by prefs.boolean("TSWAN_Garland", false)
+    @JvmStatic var garlandPaletteId by prefs.string("TSWAN_GarlandPaletteId", "classic")
+    @JvmStatic var garlandDensity by prefs.int("TSWAN_GarlandDensity", 1)
+    @JvmStatic var garlandGlowBrightness by prefs.int("TSWAN_GarlandGlowBrightness", 65)
+    @JvmStatic var garlandAnimationMode by prefs.int("TSWAN_GarlandAnimationMode", 1)
+    @JvmStatic var cornerDecorEnabled by prefs.boolean("TSWAN_CornerDecorEnabled", false)
+    @JvmStatic var antiBurnInEnabled by prefs.boolean("TSWAN_AntiBurnIn", false)
     @JvmStatic var neonGlowEnabled by prefs.boolean("TSWAN_NeonGlowEnabled", true)
     @JvmStatic var glassSpecularEnabled by prefs.boolean("TSWAN_GlassSpecularEnabled", true)
     @JvmStatic var chatWallpaperPresetId by prefs.string("TSWAN_ChatWallpaperPresetId", "")
@@ -111,8 +118,21 @@ object TswanAppearanceConfig {
         val secondaryColor: Int = 0
     )
 
+    data class PinnedColorOption(
+        val id: String,
+        val title: String,
+        val color: Int
+    )
+
+    data class GarlandPaletteOption(
+        val id: String,
+        val title: String,
+        val colors: IntArray
+    )
+
     data class Palette(
         val accent: Int,
+        val pinnedAccent: Int,
         val onAccent: Int,
         val accentChipTint: Int,
         val hubDark: Boolean,
@@ -181,7 +201,10 @@ object TswanAppearanceConfig {
         SurfaceOption("ocean", "Океан", true, 0xFF06121C.toInt(), 0xFF0D2131.toInt(), 0xFF1A3F5B.toInt(), 0xF50B1B28.toInt(), 0xFF0D283A.toInt()),
         SurfaceOption("sunset", "Закат", true, 0xFF140B10.toInt(), 0xFF23131B.toInt(), 0xFF422232.toInt(), 0xF51D1017.toInt(), 0xFF2D1722.toInt()),
         SurfaceOption("neon", "Неон", true, 0xFF080614.toInt(), 0xFF130F28.toInt(), 0xFF332668.toInt(), 0xF5110E25.toInt(), 0xFF191336.toInt()),
-        SurfaceOption("glass", "Мягкий глянец", true, 0xFF0B101A.toInt(), 0xFF141A27.toInt(), 0xFF2B3548.toInt(), 0xF0131926.toInt(), 0xFF1A2436.toInt())
+        SurfaceOption("glass", "Мягкий глянец", true, 0xFF0B101A.toInt(), 0xFF141A27.toInt(), 0xFF2B3548.toInt(), 0xF0131926.toInt(), 0xFF1A2436.toInt()),
+        SurfaceOption("obsidian_neon", "Обсидиан Неон", true, 0xFF04040A.toInt(), 0xFF0D1020.toInt(), 0xFF323978.toInt(), 0xF7090B16.toInt(), 0xFF1B1F4A.toInt()),
+        SurfaceOption("northern_lights", "Северное сияние", true, 0xFF040E10.toInt(), 0xFF0A1D21.toInt(), 0xFF184A4E.toInt(), 0xF508181B.toInt(), 0xFF0F353A.toInt()),
+        SurfaceOption("dark_amber", "Тёмный янтарь", true, 0xFF100B06.toInt(), 0xFF1E150C.toInt(), 0xFF52391C.toInt(), 0xF518110A.toInt(), 0xFF3A2611.toInt())
     )
 
     @JvmField
@@ -210,8 +233,87 @@ object TswanAppearanceConfig {
         BubbleStyleOption("fill_cyan", "Циан / неон", 0xFF0891B2.toInt(), 0xFF155E75.toInt()),
         BubbleStyleOption("fill_sakura", "Сакура", 0xFFEC4899.toInt(), 0xFFBE185D.toInt()),
         BubbleStyleOption("fill_indigo", "Космический индиго", 0xFF4F46E5.toInt(), 0xFF312E81.toInt()),
-        BubbleStyleOption("fill_ruby", "Рубиновый неон", 0xFFFF1E56.toInt(), 0xFF9B0937.toInt())
+        BubbleStyleOption("fill_ruby", "Рубиновый неон", 0xFFFF1E56.toInt(), 0xFF9B0937.toInt()),
+        // 8 new v1.1.0 vibrant solid/gradient fills
+        BubbleStyleOption("fill_gold_amber", "Золотой янтарь", 0xFFD97706.toInt(), 0xFF92400E.toInt()),
+        BubbleStyleOption("fill_mint_neon", "Мятный неон", 0xFF2EE6A6.toInt(), 0xFF0FB57D.toInt()),
+        BubbleStyleOption("fill_electric_blue", "Электрик-синий", 0xFF2962FF.toInt(), 0xFF1435B8.toInt()),
+        BubbleStyleOption("fill_deep_teal", "Глубокая бирюза", 0xFF0F766E.toInt(), 0xFF0A4744.toInt()),
+        BubbleStyleOption("fill_neon_fuchsia", "Неоновая фуксия", 0xFFD926A9.toInt(), 0xFF86198F.toInt()),
+        BubbleStyleOption("fill_coral", "Коралл", 0xFFE5504B.toInt(), 0xFFB32D3A.toInt()),
+        BubbleStyleOption("fill_lavender", "Лаванда", 0xFF8F6EE8.toInt(), 0xFF623DC2.toInt()),
+        BubbleStyleOption("fill_ice_platinum", "Ледяная платина", 0xFFD8E4F0.toInt(), 0xFFAABCCF.toInt())
     )
+
+    @JvmField
+    val PINNED_COLORS: List<PinnedColorOption> = listOf(
+        PinnedColorOption("accent", "В цвет акцента темы", 0),
+        PinnedColorOption("red", "Красный", 0xFFEF233C.toInt()),
+        PinnedColorOption("scarlet_neon", "Алый неон", 0xFFFF1E42.toInt()),
+        PinnedColorOption("orange", "Оранжевый", 0xFFFF6D00.toInt()),
+        PinnedColorOption("gold_amber", "Золотой янтарь", 0xFFF59E0B.toInt()),
+        PinnedColorOption("lime", "Лайм", 0xFF84CC16.toInt()),
+        PinnedColorOption("emerald", "Изумруд", 0xFF10B981.toInt()),
+        PinnedColorOption("teal", "Бирюза", 0xFF14B8A6.toInt()),
+        PinnedColorOption("cyan", "Циан", 0xFF00D2FF.toInt()),
+        PinnedColorOption("electric_blue", "Электрик-синий", 0xFF2563EB.toInt()),
+        PinnedColorOption("violet", "Фиолетовый", 0xFF8B5CF6.toInt()),
+        PinnedColorOption("sakura", "Сакура / Розовый", 0xFFF472B6.toInt()),
+        PinnedColorOption("ice_white", "Ледяной белый", 0xFFE2E8F0.toInt())
+    )
+
+    @JvmField
+    val GARLAND_PALETTES: List<GarlandPaletteOption> = listOf(
+        GarlandPaletteOption("classic", "Классическая", intArrayOf(0xFFFF4D6D.toInt(), 0xFFFFC857.toInt(), 0xFF2EE59D.toInt(), 0xFF4CC9F0.toInt(), 0xFFB5179E.toInt())),
+        GarlandPaletteOption("theme_accent", "В цвет акцента темы", intArrayOf()),
+        GarlandPaletteOption("warm_gold", "Тёплое золото", intArrayOf(0xFFFFD166.toInt(), 0xFFFFB703.toInt(), 0xFFFFEAA7.toInt(), 0xFFFB8500.toInt(), 0xFFFFF3B0.toInt())),
+        GarlandPaletteOption("ice_neon", "Ледяной неон", intArrayOf(0xFF38BDF8.toInt(), 0xFF22D3EE.toInt(), 0xFFE0F2FE.toInt(), 0xFF60A5FA.toInt(), 0xFF818CF8.toInt())),
+        GarlandPaletteOption("cyberpunk", "Киберпанк", intArrayOf(0xFFFF007F.toInt(), 0xFF00F5FF.toInt(), 0xFFA855F7.toInt(), 0xFFFEE440.toInt(), 0xFFFF2A85.toInt()))
+    )
+
+    @JvmStatic
+    fun resolveGarlandColors(themeAccent: Int): IntArray {
+        val id = garlandPaletteId
+        if (id == "theme_accent") {
+            val c1 = themeAccent or (0xFF shl 24)
+            val c2 = ColorUtils.blendARGB(c1, Color.WHITE, 0.32f)
+            val c3 = ColorUtils.blendARGB(c1, 0xFF00E5FF.toInt(), 0.28f)
+            val c4 = ColorUtils.blendARGB(c1, 0xFFFFD166.toInt(), 0.22f)
+            val c5 = ColorUtils.blendARGB(c1, 0xFFA855F7.toInt(), 0.26f)
+            return intArrayOf(c1, c2, c3, c4, c5)
+        }
+        return GARLAND_PALETTES.firstOrNull { it.id == id }?.colors?.takeIf { it.isNotEmpty() }
+            ?: GARLAND_PALETTES[0].colors
+    }
+
+    @JvmStatic
+    fun resolvePinnedAccentColor(effectiveAccent: Int, appDark: Boolean): Int {
+        val id = pinnedColorId
+        if (id == "accent" || id.isEmpty()) {
+            return if (currentAccent().id == "white") {
+                if (appDark) 0xFFE2E8F0.toInt() else 0xFF334155.toInt()
+            } else {
+                effectiveAccent
+            }
+        }
+        val opt = PINNED_COLORS.firstOrNull { it.id == id } ?: return effectiveAccent
+        if (opt.id == "ice_white") {
+            return if (appDark) 0xFFE2E8F0.toInt() else 0xFF334155.toInt()
+        }
+        if (!appDark && ColorUtils.calculateLuminance(opt.color) > 0.72) {
+            return ColorUtils.blendARGB(opt.color, 0xFF0F172A.toInt(), 0.36f)
+        }
+        return opt.color
+    }
+
+    @JvmStatic
+    fun pickReadableTextColor(topColor: Int, bottomColor: Int): Int {
+        val avg = ColorUtils.blendARGB(topColor, bottomColor, 0.5f)
+        val whiteContrast = ColorUtils.calculateContrast(Color.WHITE, avg)
+        val darkInk = 0xFF0B1220.toInt()
+        val darkContrast = ColorUtils.calculateContrast(darkInk, avg)
+        return if (darkContrast > whiteContrast * 1.15) darkInk else Color.WHITE
+    }
 
     @JvmField
     val PROFILE_COLORS: List<ProfileColorOption> = listOf(
@@ -321,6 +423,9 @@ object TswanAppearanceConfig {
         "neon" -> 0xFF8B5CF6.toInt()
         "midnight" -> 0xFF3B82F6.toInt()
         "red_black" -> 0xFFE11D48.toInt()
+        "obsidian_neon" -> 0xFF6366F1.toInt()
+        "northern_lights" -> 0xFF14B8A6.toInt()
+        "dark_amber" -> 0xFFD97706.toInt()
         else -> fallbackAccent
     }
 
@@ -513,7 +618,7 @@ object TswanAppearanceConfig {
             outFillTop = defaultOutAccent
             outFillBottom = ColorUtils.blendARGB(defaultOutAccent, Color.BLACK, 0.14f)
             outSelected = ColorUtils.blendARGB(defaultOutAccent, Color.BLACK, 0.22f)
-            outText = if (ColorUtils.calculateLuminance(defaultOutAccent) > 0.62) 0xFF111827.toInt() else Color.WHITE
+            outText = pickReadableTextColor(outFillTop, outFillBottom)
             outSecondary = ColorUtils.setAlphaComponent(outText, 215)
             outReplyHighlight = outText
         } else if (bubbleStyle.hasBorder) {
@@ -528,7 +633,7 @@ object TswanAppearanceConfig {
             outFillTop = bubbleStyle.fillColor
             outFillBottom = if (bubbleStyle.gradientBottomColor != 0) bubbleStyle.gradientBottomColor else ColorUtils.blendARGB(bubbleStyle.fillColor, Color.BLACK, 0.14f)
             outSelected = ColorUtils.blendARGB(outFillTop, Color.BLACK, 0.22f)
-            outText = if (ColorUtils.calculateLuminance(outFillTop) > 0.62) 0xFF111827.toInt() else Color.WHITE
+            outText = pickReadableTextColor(outFillTop, outFillBottom)
             outSecondary = ColorUtils.setAlphaComponent(outText, 215)
             outReplyHighlight = outText
         }
@@ -683,7 +788,7 @@ object TswanAppearanceConfig {
 
     @JvmStatic
     fun isAnyGlobalEffectEnabled(): Boolean =
-        fallingSnowEnabled || garlandEnabled || auroraEffectEnabled || neonSparksEnabled || frostCrystalsEnabled || festiveParticlesStyle != 0
+        fallingSnowEnabled || garlandEnabled || cornerDecorEnabled || auroraEffectEnabled || neonSparksEnabled || frostCrystalsEnabled || festiveParticlesStyle != 0
 
     @JvmStatic
     @JvmOverloads
@@ -715,10 +820,26 @@ object TswanAppearanceConfig {
         } else {
             val darkSurf = if (surf.isDark) surf else SURFACES[0]
             hubBg = if (isWhiteAccent) 0xFF0D1016.toInt() else darkSurf.hubBg
-            hubCardBg = ColorUtils.blendARGB(darkSurf.cardBg, effectiveAccent, if (darkSurf.id == "neon") 0.12f else 0.08f)
+            val cardTint = when (darkSurf.id) {
+                "obsidian_neon" -> 0xFF6366F1.toInt()
+                "northern_lights" -> 0xFF14B8A6.toInt()
+                "dark_amber" -> 0xFFD97706.toInt()
+                else -> effectiveAccent
+            }
+            val strokeTint = when (darkSurf.id) {
+                "obsidian_neon" -> 0xFF818CF8.toInt()
+                "northern_lights" -> 0xFF2DD4BF.toInt()
+                "dark_amber" -> 0xFFF59E0B.toInt()
+                else -> effectiveAccent
+            }
+            hubCardBg = ColorUtils.blendARGB(darkSurf.cardBg, cardTint, when (darkSurf.id) {
+                "neon", "obsidian_neon" -> 0.12f
+                "northern_lights", "dark_amber" -> 0.11f
+                else -> 0.08f
+            })
             hubCardStroke = ColorUtils.setAlphaComponent(
-                ColorUtils.blendARGB(darkSurf.cardStroke, effectiveAccent, 0.55f),
-                if (darkSurf.id == "neon") 155 else 128
+                ColorUtils.blendARGB(darkSurf.cardStroke, strokeTint, 0.55f),
+                if (darkSurf.id == "neon" || darkSurf.id == "obsidian_neon") 160 else 132
             )
             hubPillBg = darkSurf.pillBg
         }
@@ -744,7 +865,8 @@ object TswanAppearanceConfig {
         val pinnedCardBg: Int
         val pinnedCardStroke: Int
         val pinRatio = pinnedIntensity.coerceIn(0, 100) / 100f
-        val pinnedAccent = if (isWhiteAccent) {
+        val pinnedAccent = resolvePinnedAccentColor(effectiveAccent, appDark)
+        val cardBaseTint = if (isWhiteAccent) {
             if (appDark) 0xFFE2E8F0.toInt() else 0xFF334155.toInt()
         } else {
             effectiveAccent
@@ -752,18 +874,24 @@ object TswanAppearanceConfig {
 
         if (appDark) {
             val styleMatchDark = if (surf.isDark) surf else SURFACES[0]
-            chatListBase = ColorUtils.blendARGB(styleMatchDark.hubBg, effectiveAccent, 0.03f)
+            val surfaceMoodColor = when (styleMatchDark.id) {
+                "obsidian_neon" -> 0xFF6366F1.toInt()
+                "northern_lights" -> 0xFF14B8A6.toInt()
+                "dark_amber" -> 0xFFD97706.toInt()
+                else -> cardBaseTint
+            }
+            chatListBase = ColorUtils.blendARGB(styleMatchDark.hubBg, surfaceMoodColor, 0.04f)
             val tintRatio = when (styleMatchDark.id) {
-                "neon" -> 0.16f
-                "red_black" -> 0.15f
+                "neon", "obsidian_neon" -> 0.16f
+                "red_black", "northern_lights", "dark_amber" -> 0.14f
                 else -> 0.12f
             }
-            chatCardBase = ColorUtils.blendARGB(styleMatchDark.cardBg, pinnedAccent, tintRatio)
+            chatCardBase = ColorUtils.blendARGB(styleMatchDark.cardBg, surfaceMoodColor, tintRatio)
             chatStrokeBase = ColorUtils.setAlphaComponent(
-                ColorUtils.blendARGB(styleMatchDark.cardStroke, pinnedAccent, 0.55f),
+                ColorUtils.blendARGB(styleMatchDark.cardStroke, surfaceMoodColor, 0.55f),
                 128
             )
-            val pinFillBlend = 0.07f + pinRatio * 0.37f
+            val pinFillBlend = 0.08f + pinRatio * 0.37f
             val pinStrokeBase = ColorUtils.blendARGB(pinnedAccent, Color.WHITE, pinRatio * 0.18f)
             val pinStrokeAlpha = (128 + pinRatio * 120f).toInt().coerceIn(0, 255)
             pinnedCardBg = ColorUtils.blendARGB(chatCardBase, pinnedAccent, pinFillBlend)
@@ -774,10 +902,10 @@ object TswanAppearanceConfig {
             chatListBase = ColorUtils.blendARGB(0xFFF4F6FA.toInt(), surfaceTint, if (isWhiteAccent) 0.02f else 0.048f)
             chatCardBase = ColorUtils.blendARGB(Color.WHITE, lightAccentForChat, if (isWhiteAccent) 0.03f else 0.088f)
             chatStrokeBase = ColorUtils.setAlphaComponent(lightAccentForChat, if (isWhiteAccent) 72 else 118)
-            val pinFillBlend = if (isWhiteAccent) (0.04f + pinRatio * 0.11f) else (0.05f + pinRatio * 0.23f)
+            val pinFillBlend = if (pinnedColorId == "ice_white") (0.04f + pinRatio * 0.11f) else (0.06f + pinRatio * 0.24f)
             val pinStrokeAlpha = (124 + pinRatio * 124f).toInt().coerceIn(0, 255)
-            pinnedCardBg = ColorUtils.blendARGB(Color.WHITE, lightAccentForChat, pinFillBlend)
-            pinnedCardStroke = ColorUtils.setAlphaComponent(lightAccentForChat, pinStrokeAlpha)
+            pinnedCardBg = ColorUtils.blendARGB(Color.WHITE, pinnedAccent, pinFillBlend)
+            pinnedCardStroke = ColorUtils.setAlphaComponent(pinnedAccent, pinStrokeAlpha)
         }
 
         val chatTitleText = if (appDark) 0xFFF8FAFC.toInt() else 0xFF111111.toInt()
@@ -806,6 +934,7 @@ object TswanAppearanceConfig {
 
         val result = Palette(
             accent = effectiveAccent,
+            pinnedAccent = pinnedAccent,
             onAccent = onAccent,
             accentChipTint = accentChipTint,
             hubDark = hubDark,

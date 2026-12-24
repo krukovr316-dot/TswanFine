@@ -3248,20 +3248,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             protected void dispatchDraw(Canvas canvas) {
                 final float statusTop = getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0;
                 super.dispatchDraw(canvas);
-                if (newYearHeader() && com.th3nekit.finegram.newyear.NewYear.frost()) {
-                    if (newYearFrost == null) {
-                        newYearFrost = new com.th3nekit.finegram.newyear.FGFrost(this, 16,
-                                com.th3nekit.finegram.newyear.FGFrost.TOP | com.th3nekit.finegram.newyear.FGFrost.LEFT | com.th3nekit.finegram.newyear.FGFrost.RIGHT);
-                    }
-                    newYearRect.set(0, 0, getWidth(), statusTop + getCurrentActionBarHeight());
-                    newYearFrost.draw(canvas, newYearRect, 0, 0.8f);
-                }
+                // TswanFine v1.1.0: suppress duplicate Finegram garland & overlapping header frost twigs.
+                // Single configurable garland and optional non-overlapping corner decor are rendered by TswanEffectsOverlay.
                 if (newYearHeader()) {
-                    final boolean garland = com.th3nekit.finegram.newyear.NewYear.garland();
                     final boolean countdown = com.th3nekit.finegram.newyear.NewYear.countdown();
-                    if (garland || countdown) {
+                    if (countdown) {
                         if (newYearGarland == null) newYearGarland = new com.th3nekit.finegram.newyear.FGGarland(this);
-                        newYearGarland.draw(canvas, dp(6), getWidth() - dp(6), statusTop + dp(1), 1f, garland, countdown);
+                        newYearGarland.draw(canvas, dp(6), getWidth() - dp(6), statusTop + dp(1), 1f, false, true);
                     }
                 }
             }
@@ -3271,17 +3264,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 if (fragmentSearchField != null && fragmentSearchField.getAlpha() > 0 && animatorSearchVisible.getValue()) {
                     return false;
                 }
-                if (newYearHeader()) {
-                    final int action = ev.getActionMasked();
-                    if (action == MotionEvent.ACTION_DOWN && newYearGarland != null && com.th3nekit.finegram.newyear.NewYear.garland()) {
-                        newYearGarland.touch(ev.getX(), ev.getY());
-                    }
-                    if (newYearFrost != null && com.th3nekit.finegram.newyear.NewYear.frost()) {
-                        if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) newYearFrost.melt(ev.getX(), ev.getY());
-                        else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) newYearFrost.release();
-                    }
-                }
-
                 return super.dispatchTouchEvent(ev);
             }
 

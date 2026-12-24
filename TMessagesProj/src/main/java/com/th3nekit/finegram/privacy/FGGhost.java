@@ -24,6 +24,24 @@ public final class FGGhost {
 
     private static final Set<TLObject> attentionReads = Collections.synchronizedSet(
             Collections.newSetFromMap(new WeakHashMap<>()));
+    private static final Set<TLObject> replyReads = Collections.synchronizedSet(
+            Collections.newSetFromMap(new WeakHashMap<>()));
+    private static final long[] lastOfflineAfterSendAt = new long[org.telegram.messenger.UserConfig.MAX_ACCOUNT_COUNT];
+    private static final long[] lastEnsureOfflineAt = new long[org.telegram.messenger.UserConfig.MAX_ACCOUNT_COUNT];
+
+    public static final class SendContext {
+        public final long dialogId;
+        public final long replyTopMsgId;
+        public final boolean isSendingAction;
+        public final boolean isReplyCandidate;
+
+        SendContext(long dialogId, long replyTopMsgId, boolean isSendingAction, boolean isReplyCandidate) {
+            this.dialogId = dialogId;
+            this.replyTopMsgId = replyTopMsgId;
+            this.isSendingAction = isSendingAction;
+            this.isReplyCandidate = isReplyCandidate;
+        }
+    }
 
     private FGGhost() {
     }
@@ -46,7 +64,11 @@ public final class FGGhost {
 
     public static void setEnabled(int account, boolean enable) {
         FinegramPrivacyConfig.INSTANCE.setGhostMode(enable);
-        final boolean hideOnline = enable && FinegramPrivacyConfig.INSTANCE.getGhostHideOnline();
+        syncAllAccountsOnlineState();
+    }
+
+    public static void syncAllAccountsOnlineState() {
+        final boolean hideOnline = shouldHideOnline();
         Utilities.globalQueue.postRunnable(() -> {
             for (int a = 0; a < org.telegram.messenger.UserConfig.MAX_ACCOUNT_COUNT; a++) {
                 try {
@@ -55,9 +77,7 @@ public final class FGGhost {
                     }
                     org.telegram.messenger.MessagesController.getInstance(a).syncGhostOnlineState(hideOnline);
                     if (hideOnline) {
-                        final TL_account.updateStatus offline = new TL_account.updateStatus();
-                        offline.offline = true;
-                        ConnectionsManager.getInstance(a).sendRequest(offline, (response, error) -> {});
+                        sendOfflineStatus(a);
                     }
                 } catch (Throwable ignored) {
                 }
@@ -73,6 +93,55 @@ public final class FGGhost {
             } catch (Throwable ignored) {
             }
         });
+    }
+
+    public static void ensureOfflineAllIfNeeded() {
+        if (!shouldHideOnline()) {
+            return;
+        }
+        for (int a = 0; a < org.telegram.messenger.UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            try {
+                if (org.telegram.messenger.UserConfig.getInstance(a).isClientActivated()) {
+                    ensureOfflineIfNeeded(a);
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    public static void ensureOfflineIfNeeded(int account) {
+        if (account < 0 || account >= org.telegram.messenger.UserConfig.MAX_ACCOUNT_COUNT) {
+            return;
+        }
+        if (!shouldHideOnline()) {
+            return;
+        }
+        final long now = android.os.SystemClock.elapsedRealtime();
+        synchronized (lastEnsureOfflineAt) {
+            if (now - lastEnsureOfflineAt[account] < 3000L) {
+                return;
+            }
+            lastEnsureOfflineAt[account] = now;
+        }
+        Utilities.globalQueue.postRunnable(() -> {
+            try {
+                if (!org.telegram.messenger.UserConfig.getInstance(account).isClientActivated()) {
+                    return;
+                }
+                org.telegram.messenger.MessagesController.getInstance(account).syncGhostOnlineState(true);
+                sendOfflineStatus(account);
+            } catch (Throwable ignored) {
+            }
+        });
+    }
+
+    private static void sendOfflineStatus(int account) {
+        try {
+            final TL_account.updateStatus offline = new TL_account.updateStatus();
+            offline.offline = true;
+            ConnectionsManager.getInstance(account).sendRequest(offline, (response, error) -> {});
+        } catch (Throwable ignored) {
+        }
     }
 
     public static boolean onLaunchIntent(android.content.Intent intent) {
@@ -98,13 +167,30 @@ public final class FGGhost {
         return FinegramPrivacyConfig.INSTANCE.getGhostMode();
     }
 
+    public static boolean isMasterEnabled() {
+        return on();
+    }
+
     public static boolean shouldHideOnline() {
         return on() && FinegramPrivacyConfig.INSTANCE.getGhostHideOnline();
+    }
+
+    public static boolean shouldHideReadingFor(long dialogId) {
+        return on() && FinegramPrivacyConfig.INSTANCE.getGhostHideReading()
+                && (FGGhostExceptions.empty() || !FGGhostExceptions.excluded(dialogId));
     }
 
     public static boolean shouldHideTypingFor(long dialogId) {
         return on() && FinegramPrivacyConfig.INSTANCE.getGhostHideTyping()
                 && (FGGhostExceptions.empty() || !FGGhostExceptions.excluded(dialogId));
+    }
+
+    public static boolean shouldOfflineAfterSend() {
+        return on() && FinegramPrivacyConfig.INSTANCE.getGhostOfflineAfterSend();
+    }
+
+    public static boolean shouldReadOnReply() {
+        return on() && FinegramPrivacyConfig.INSTANCE.getGhostReadOnReply();
     }
 
     public static boolean isStealthStoriesActive() {
@@ -136,6 +222,7 @@ public final class FGGhost {
 
     public static int decide(TLObject request) {
         if (attentionReads.remove(request)) return PASS;
+        if (replyReads.remove(request)) return PASS;
         if (request == null) return PASS;
 
         if (isStoryView(request)) {
@@ -181,6 +268,12 @@ public final class FGGhost {
         }
     }
 
+    public static void allowReplyRead(TLObject request) {
+        if (request != null) {
+            replyReads.add(request);
+        }
+    }
+
     public static void amend(TLObject request) {
         if (request == null || !on()) return;
         if (FinegramPrivacyConfig.INSTANCE.getGhostHideOnline()
@@ -217,18 +310,164 @@ public final class FGGhost {
         return null;
     }
 
-    public static void afterSend(int account, TLObject request) {
-        if (request == null || !on()) return;
-        if (!FinegramPrivacyConfig.INSTANCE.getGhostOfflineAfterSend()) return;
-        if (!isSending(request)) return;
-        Utilities.globalQueue.postRunnable(() -> {
-            try {
-                final TL_account.updateStatus offline = new TL_account.updateStatus();
-                offline.offline = true;
-                ConnectionsManager.getInstance(account).sendRequest(offline, (response, error) -> {});
-            } catch (Throwable ignored) {
+    public static SendContext captureSendContext(TLObject request) {
+        if (request == null || !isSending(request)) {
+            return null;
+        }
+        long dialogId = 0;
+        long topMsgId = 0;
+        boolean replyCandidate = false;
+        try {
+            if (request instanceof TLRPC.TL_messages_sendMessage) {
+                TLRPC.TL_messages_sendMessage r = (TLRPC.TL_messages_sendMessage) request;
+                dialogId = peerId(r.peer);
+                topMsgId = extractTopMsgId(r.reply_to);
+                replyCandidate = r.schedule_date == 0;
+            } else if (request instanceof TLRPC.TL_messages_sendMedia) {
+                TLRPC.TL_messages_sendMedia r = (TLRPC.TL_messages_sendMedia) request;
+                dialogId = peerId(r.peer);
+                topMsgId = extractTopMsgId(r.reply_to);
+                replyCandidate = r.schedule_date == 0;
+            } else if (request instanceof TLRPC.TL_messages_sendMultiMedia) {
+                TLRPC.TL_messages_sendMultiMedia r = (TLRPC.TL_messages_sendMultiMedia) request;
+                dialogId = peerId(r.peer);
+                topMsgId = extractTopMsgId(r.reply_to);
+                replyCandidate = r.schedule_date == 0;
+            } else if (request instanceof TLRPC.TL_messages_forwardMessages) {
+                TLRPC.TL_messages_forwardMessages r = (TLRPC.TL_messages_forwardMessages) request;
+                dialogId = peerId(r.to_peer);
+                topMsgId = r.top_msg_id != 0 ? r.top_msg_id : extractTopMsgId(r.reply_to);
+                replyCandidate = r.schedule_date == 0;
+            } else if (request instanceof TLRPC.TL_messages_sendInlineBotResult) {
+                TLRPC.TL_messages_sendInlineBotResult r = (TLRPC.TL_messages_sendInlineBotResult) request;
+                dialogId = peerId(r.peer);
+                topMsgId = extractTopMsgId(r.reply_to);
+                replyCandidate = r.schedule_date == 0;
+            } else if (request instanceof TLRPC.TL_messages_sendQuickReplyMessages) {
+                TLRPC.TL_messages_sendQuickReplyMessages r = (TLRPC.TL_messages_sendQuickReplyMessages) request;
+                dialogId = peerId(r.peer);
+                replyCandidate = true;
+            } else if (request instanceof TLRPC.TL_messages_sendEncrypted) {
+                TLRPC.TL_messages_sendEncrypted r = (TLRPC.TL_messages_sendEncrypted) request;
+                if (r.peer != null) {
+                    dialogId = org.telegram.messenger.DialogObject.makeEncryptedDialogId(r.peer.chat_id);
+                }
+                replyCandidate = true;
+            } else if (request instanceof TLRPC.TL_messages_sendEncryptedFile) {
+                TLRPC.TL_messages_sendEncryptedFile r = (TLRPC.TL_messages_sendEncryptedFile) request;
+                if (r.peer != null) {
+                    dialogId = org.telegram.messenger.DialogObject.makeEncryptedDialogId(r.peer.chat_id);
+                }
+                replyCandidate = true;
+            } else if (request instanceof TLRPC.TL_messages_sendEncryptedMultiMedia) {
+                replyCandidate = false;
             }
-        });
+        } catch (Throwable ignored) {
+        }
+        return new SendContext(dialogId, topMsgId, true, replyCandidate);
+    }
+
+    private static long extractTopMsgId(TLRPC.InputReplyTo replyTo) {
+        if (replyTo instanceof TLRPC.TL_inputReplyToMessage) {
+            return ((TLRPC.TL_inputReplyToMessage) replyTo).top_msg_id;
+        }
+        return 0;
+    }
+
+    public static void afterSend(int account, TLObject request) {
+        afterSend(account, request, captureSendContext(request));
+    }
+
+    public static void afterSend(int account, TLObject request, SendContext ctx) {
+        if (!on()) return;
+        if (account < 0 || account >= org.telegram.messenger.UserConfig.MAX_ACCOUNT_COUNT) return;
+        final boolean sending = (ctx != null && ctx.isSendingAction) || isSending(request);
+        if (!sending) return;
+
+        if (shouldReadOnReply() && ctx != null && ctx.isReplyCandidate && ctx.dialogId != 0
+                && shouldHideReadingFor(ctx.dialogId)) {
+            org.telegram.messenger.AndroidUtilities.runOnUIThread(() -> sendReplyRead(account, ctx.dialogId, ctx.replyTopMsgId));
+        }
+
+        if (shouldOfflineAfterSend()) {
+            final long now = android.os.SystemClock.elapsedRealtime();
+            boolean shouldFire;
+            synchronized (lastOfflineAfterSendAt) {
+                shouldFire = (now - lastOfflineAfterSendAt[account]) >= 250L;
+                if (shouldFire) {
+                    lastOfflineAfterSendAt[account] = now;
+                }
+            }
+            if (shouldFire) {
+                Utilities.globalQueue.postRunnable(() -> {
+                    try {
+                        if (shouldHideOnline()) {
+                            org.telegram.messenger.MessagesController.getInstance(account).syncGhostOnlineState(true);
+                        }
+                        sendOfflineStatus(account);
+                    } catch (Throwable ignored) {
+                    }
+                });
+            }
+        }
+    }
+
+    private static void sendReplyRead(int account, long dialogId, long topMsgId) {
+        try {
+            if (!org.telegram.messenger.UserConfig.getInstance(account).isClientActivated()) {
+                return;
+            }
+            final org.telegram.messenger.MessagesController mc =
+                    org.telegram.messenger.MessagesController.getInstance(account);
+            if (org.telegram.messenger.DialogObject.isEncryptedDialog(dialogId)) {
+                TLRPC.EncryptedChat chat = mc.getEncryptedChat(org.telegram.messenger.DialogObject.getEncryptedChatId(dialogId));
+                if (chat instanceof TLRPC.TL_encryptedChat && chat.auth_key != null && chat.auth_key.length > 1) {
+                    TLRPC.TL_messages_readEncryptedHistory req = new TLRPC.TL_messages_readEncryptedHistory();
+                    req.peer = new TLRPC.TL_inputEncryptedChat();
+                    req.peer.chat_id = chat.id;
+                    req.peer.access_hash = chat.access_hash;
+                    req.max_date = ConnectionsManager.getInstance(account).getCurrentTime();
+                    allowReplyRead(req);
+                    ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> {});
+                }
+                return;
+            }
+            final TLRPC.InputPeer inputPeer = mc.getInputPeer(dialogId);
+            if (inputPeer == null) {
+                return;
+            }
+            final TLRPC.Dialog dialog = mc.dialogs_dict.get(dialogId);
+            final int maxId = dialog != null && dialog.top_message > 0 ? dialog.top_message : 0;
+            final TLObject req;
+            if (topMsgId != 0 && !mc.isForum(dialogId)) {
+                TLRPC.TL_messages_readDiscussion d = new TLRPC.TL_messages_readDiscussion();
+                d.peer = inputPeer;
+                d.msg_id = (int) topMsgId;
+                d.read_max_id = maxId;
+                req = d;
+            } else if (inputPeer instanceof TLRPC.TL_inputPeerChannel) {
+                TLRPC.TL_channels_readHistory ch = new TLRPC.TL_channels_readHistory();
+                ch.channel = mc.getInputChannel(-dialogId);
+                if (ch.channel == null) {
+                    return;
+                }
+                ch.max_id = maxId;
+                req = ch;
+            } else {
+                TLRPC.TL_messages_readHistory rh = new TLRPC.TL_messages_readHistory();
+                rh.peer = inputPeer;
+                rh.max_id = maxId;
+                req = rh;
+            }
+            allowReplyRead(req);
+            ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> {
+                if (error == null && response instanceof TLRPC.TL_messages_affectedMessages) {
+                    TLRPC.TL_messages_affectedMessages res = (TLRPC.TL_messages_affectedMessages) response;
+                    mc.processNewDifferenceParams(-1, res.pts, -1, res.pts_count);
+                }
+            });
+        } catch (Throwable ignored) {
+        }
     }
 
     private static long peerOf(TLObject request) {
@@ -328,6 +567,9 @@ public final class FGGhost {
                 || request instanceof TLRPC.TL_messages_sendScheduledMessages
                 || request instanceof TLRPC.TL_messages_sendEncrypted
                 || request instanceof TLRPC.TL_messages_sendEncryptedFile
-                || request instanceof TLRPC.TL_messages_sendEncryptedMultiMedia;
+                || request instanceof TLRPC.TL_messages_sendEncryptedMultiMedia
+                || request instanceof TLRPC.TL_messages_sendVote
+                || request instanceof TLRPC.TL_messages_sendQuickReplyMessages
+                || request instanceof TLRPC.TL_messages_sendWebViewData;
     }
 }

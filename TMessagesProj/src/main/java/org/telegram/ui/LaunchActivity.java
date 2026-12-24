@@ -1289,8 +1289,32 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 tswanEffectsOverlay.refreshState();
             }
         }
+        applyTswanAntiBurnIn();
         if (fgDrawerView != null) {
             fgDrawerView.updateColors();
+        }
+    }
+
+    public void applyTswanAntiBurnIn() {
+        try {
+            android.view.Window window = getWindow();
+            if (window == null) {
+                return;
+            }
+            View decorView = window.getDecorView();
+            androidx.core.view.WindowInsetsControllerCompat controller =
+                    androidx.core.view.WindowCompat.getInsetsController(window, decorView);
+            if (controller == null) {
+                return;
+            }
+            if (com.th3nekit.finegram.tswan.TswanAppearanceConfig.getAntiBurnInEnabled()) {
+                controller.setSystemBarsBehavior(
+                        androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                controller.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars());
+            } else {
+                controller.show(androidx.core.view.WindowInsetsCompat.Type.statusBars());
+            }
+        } catch (Throwable ignored) {
         }
     }
 
@@ -7475,6 +7499,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         com.th3nekit.finegram.multichat.ChatModes.onActivityVisibilityChanged(this, isResumed, hasFocus);
+        if (hasFocus) {
+            applyTswanAntiBurnIn();
+            com.th3nekit.finegram.privacy.FGGhost.ensureOfflineAllIfNeeded();
+        }
     }
 
     @Override
@@ -7896,6 +7924,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             tswanEffectsOverlay.setSuppressed(isTswanEffectsSuppressed());
             tswanEffectsOverlay.setPaused(false);
         }
+        applyTswanAntiBurnIn();
+        com.th3nekit.finegram.privacy.FGGhost.ensureOfflineAllIfNeeded();
         if (UserConfig.getInstance(UserConfig.selectedAccount).unacceptedTermsOfService != null) {
             showTosActivity(UserConfig.selectedAccount, UserConfig.getInstance(UserConfig.selectedAccount).unacceptedTermsOfService);
         }

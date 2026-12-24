@@ -9880,7 +9880,7 @@ public class MessagesController extends BaseController implements NotificationCe
         if (com.th3nekit.finegram.privacy.FGGhost.shouldHideTypingFor(dialogId)) {
             return false;
         }
-        final long selfId = UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId();
+        final long selfId = getUserConfig().getClientUserId();
         if (dialogId == selfId) {
             return false;
         }
@@ -13063,7 +13063,8 @@ public class MessagesController extends BaseController implements NotificationCe
         if (com.th3nekit.finegram.tswan.TswanViewOnceManager.isPreserveEnabled()) {
             createDeleteTask = false;
         }
-        if (com.th3nekit.finegram.tswan.TswanViewOnceManager.shouldSuppressReadContents(dialogId)) {
+        if (com.th3nekit.finegram.tswan.TswanViewOnceManager.shouldSuppressReadContents(dialogId)
+                || com.th3nekit.finegram.privacy.FGGhost.shouldHideReadingFor(dialogId)) {
             if (taskId != 0) {
                 getMessagesStorage().removePendingTask(taskId);
             }

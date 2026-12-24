@@ -11,8 +11,8 @@ object FinegramNewYearConfig {
 
     var enabled by sharedPreferences.boolean("FG_NY_Enabled", true)
     var seasonOnly by sharedPreferences.boolean("FG_NY_SeasonOnly", true)
-    var garland by sharedPreferences.boolean("FG_NY_Garland", true)
-    var frost by sharedPreferences.boolean("FG_NY_Frost", true)
+    var garland by sharedPreferences.boolean("FG_NY_Garland", false)
+    var frost by sharedPreferences.boolean("FG_NY_Frost", false)
     var tiltSnow by sharedPreferences.boolean("FG_NY_TiltSnow", true)
     var onlineStar by sharedPreferences.boolean("FG_NY_OnlineStar", true)
     var countdown by sharedPreferences.boolean("FG_NY_Countdown", true)
