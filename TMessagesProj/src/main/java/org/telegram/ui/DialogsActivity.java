@@ -3248,13 +3248,21 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             protected void dispatchDraw(Canvas canvas) {
                 final float statusTop = getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0;
                 super.dispatchDraw(canvas);
-                // TswanFine v1.1.0: suppress duplicate Finegram garland & overlapping header frost twigs.
-                // Single configurable garland and optional non-overlapping corner decor are rendered by TswanEffectsOverlay.
+                final boolean doubleGarland = com.th3nekit.finegram.tswan.TswanAppearanceConfig.getGarlandEnabled()
+                        && com.th3nekit.finegram.tswan.TswanAppearanceConfig.getGarlandDoubleMode();
+                if (newYearHeader() && doubleGarland) {
+                    if (newYearFrost == null) {
+                        newYearFrost = new com.th3nekit.finegram.newyear.FGFrost(this, 16,
+                                com.th3nekit.finegram.newyear.FGFrost.TOP | com.th3nekit.finegram.newyear.FGFrost.LEFT | com.th3nekit.finegram.newyear.FGFrost.RIGHT);
+                    }
+                    newYearRect.set(0, 0, getWidth(), statusTop + getCurrentActionBarHeight());
+                    newYearFrost.draw(canvas, newYearRect, 0, 0.8f);
+                }
                 if (newYearHeader()) {
                     final boolean countdown = com.th3nekit.finegram.newyear.NewYear.countdown();
-                    if (countdown) {
+                    if (doubleGarland || countdown) {
                         if (newYearGarland == null) newYearGarland = new com.th3nekit.finegram.newyear.FGGarland(this);
-                        newYearGarland.draw(canvas, dp(6), getWidth() - dp(6), statusTop + dp(1), 1f, false, true);
+                        newYearGarland.draw(canvas, dp(6), getWidth() - dp(6), statusTop + dp(1), 1f, doubleGarland, countdown);
                     }
                 }
             }
@@ -3263,6 +3271,18 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             public boolean dispatchTouchEvent(MotionEvent ev) {
                 if (fragmentSearchField != null && fragmentSearchField.getAlpha() > 0 && animatorSearchVisible.getValue()) {
                     return false;
+                }
+                final boolean doubleGarland = com.th3nekit.finegram.tswan.TswanAppearanceConfig.getGarlandEnabled()
+                        && com.th3nekit.finegram.tswan.TswanAppearanceConfig.getGarlandDoubleMode();
+                if (newYearHeader() && doubleGarland) {
+                    final int action = ev.getActionMasked();
+                    if (action == MotionEvent.ACTION_DOWN && newYearGarland != null) {
+                        newYearGarland.touch(ev.getX(), ev.getY());
+                    }
+                    if (newYearFrost != null) {
+                        if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) newYearFrost.melt(ev.getX(), ev.getY());
+                        else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) newYearFrost.release();
+                    }
                 }
                 return super.dispatchTouchEvent(ev);
             }

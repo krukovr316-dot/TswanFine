@@ -1293,6 +1293,22 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         if (fgDrawerView != null) {
             fgDrawerView.updateColors();
         }
+        try {
+            if (actionBarLayout != null && actionBarLayout.getView() != null) {
+                actionBarLayout.getView().invalidate();
+            }
+            if (actionBarLayout != null && actionBarLayout.getFragmentStack() != null) {
+                for (BaseFragment f : actionBarLayout.getFragmentStack()) {
+                    if (f != null && f.getActionBar() != null) {
+                        f.getActionBar().invalidate();
+                    }
+                    if (f != null && f.getFragmentView() != null) {
+                        f.getFragmentView().invalidate();
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     public void applyTswanAntiBurnIn() {

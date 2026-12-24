@@ -87,6 +87,7 @@ public class TswanEffectsOverlay extends View {
 
     private boolean snowEnabled;
     private boolean garlandEnabled;
+    private boolean garlandDoubleMode;
     private String garlandPaletteId = "classic";
     private int garlandDensity = 1;
     private int garlandGlowBrightness = 65;
@@ -164,6 +165,7 @@ public class TswanEffectsOverlay extends View {
         try {
             snowEnabled = TswanAppearanceConfig.getFallingSnowEnabled();
             garlandEnabled = TswanAppearanceConfig.getGarlandEnabled();
+            garlandDoubleMode = TswanAppearanceConfig.getGarlandDoubleMode();
             garlandPaletteId = TswanAppearanceConfig.getGarlandPaletteId();
             garlandDensity = Math.max(0, Math.min(2, TswanAppearanceConfig.getGarlandDensity()));
             garlandGlowBrightness = Math.max(20, Math.min(100, TswanAppearanceConfig.getGarlandGlowBrightness()));
@@ -360,15 +362,27 @@ public class TswanEffectsOverlay extends View {
 
             if (garlandEnabled) {
                 ensureGarlandInitialized();
-                // Single clean garland tucked neatly below the status bar and above ActionBar title/buttons
-                final float safeTop = Math.max(AndroidUtilities.dp(2), AndroidUtilities.statusBarHeight + AndroidUtilities.dp(1));
-                final float sidePad = AndroidUtilities.dp(12);
-                drawGarlandStripConfigured(
-                        canvas, sidePad, w - sidePad, safeTop, now,
-                        wirePaint, glowPaint, bulbPaint, wirePath, bulbGlows,
-                        garlandColors, garlandDensity, garlandGlowBrightness / 100f,
-                        animationsOn ? garlandAnimMode : 0, AndroidUtilities.dpf2(4.5f)
-                );
+                if (garlandDoubleMode) {
+                    // Double (classic pre-v1.1.0) mode: upper row across status bar + lower curved garland/frost in DialogsActivity
+                    final float top = Math.max(AndroidUtilities.dp(4), AndroidUtilities.statusBarHeight * 0.42f);
+                    final float sidePad = AndroidUtilities.dp(8);
+                    drawGarlandStripConfigured(
+                            canvas, sidePad, w - sidePad, top, now,
+                            wirePaint, glowPaint, bulbPaint, wirePath, bulbGlows,
+                            garlandColors, garlandDensity, garlandGlowBrightness / 100f,
+                            animationsOn ? garlandAnimMode : 0, AndroidUtilities.dpf2(7f)
+                    );
+                } else {
+                    // Single clean garland tucked neatly below the status bar and above ActionBar title/buttons
+                    final float safeTop = Math.max(AndroidUtilities.dp(2), AndroidUtilities.statusBarHeight + AndroidUtilities.dp(1));
+                    final float sidePad = AndroidUtilities.dp(12);
+                    drawGarlandStripConfigured(
+                            canvas, sidePad, w - sidePad, safeTop, now,
+                            wirePaint, glowPaint, bulbPaint, wirePath, bulbGlows,
+                            garlandColors, garlandDensity, garlandGlowBrightness / 100f,
+                            animationsOn ? garlandAnimMode : 0, AndroidUtilities.dpf2(4.5f)
+                    );
+                }
             }
 
             if (neonSparksEnabled) {

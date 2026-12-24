@@ -2543,7 +2543,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
 
     private void addGarlandSettingsSection(Context context) {
         addSwitchCard(context, R.drawable.msg_premium_liststar, "Гирлянда в шапке",
-                "Одна чистая нить огоньков ниже строки состояния, не перекрывает кнопки",
+                "Одинарная чистая нить или двойная с ветками, как раньше",
                 TswanAppearanceConfig.getGarlandEnabled(), checked -> {
                     TswanAppearanceConfig.setGarlandEnabled(checked);
                     notifyEffectsHost();
@@ -2552,6 +2552,44 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
 
         LinearLayout card = createCard(context, false);
         card.setPadding(dp(14), dp(12), dp(14), dp(12));
+
+        // 0. Режим гирлянды: Одинарная / Двойная (как раньше)
+        TextView modeLabel = new TextView(context);
+        modeLabel.setText("Режим гирлянды");
+        modeLabel.setTypeface(AndroidUtilities.bold());
+        modeLabel.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
+        modeLabel.setTextColor(palette.getHubTitle());
+        card.addView(modeLabel, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 7));
+
+        final boolean isDouble = TswanAppearanceConfig.getGarlandDoubleMode();
+        final String[] modeLabels = {"Одинарная", "Двойная (как раньше)"};
+        LinearLayout modeRow = new LinearLayout(context);
+        modeRow.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < 2; i++) {
+            final boolean targetDouble = (i == 1);
+            boolean sel = (isDouble == targetDouble);
+            TextView btn = new TextView(context);
+            btn.setText(modeLabels[i]);
+            btn.setGravity(Gravity.CENTER);
+            btn.setMaxLines(2);
+            btn.setTypeface(sel ? AndroidUtilities.bold() : null);
+            btn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.8f);
+            btn.setPadding(dp(6), dp(9), dp(6), dp(9));
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(dp(12));
+            bg.setColor(sel ? palette.getAccent() : palette.getHubBg());
+            bg.setStroke(dp(1), sel ? palette.getAccent() : palette.getHubCardStroke());
+            btn.setBackground(bg);
+            btn.setTextColor(sel ? palette.getOnAccent() : palette.getHubTitle());
+            btn.setOnClickListener(v -> {
+                TswanAppearanceConfig.setGarlandDoubleMode(targetDouble);
+                notifyEffectsHost();
+                refreshPaletteAndRender();
+            });
+            modeRow.addView(btn, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f,
+                    i == 0 ? 0 : 4, 0, i == 1 ? 0 : 4, 0));
+        }
+        card.addView(modeRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
 
         // 1. Палитра огней
         TextView palLabel = new TextView(context);

@@ -36,6 +36,7 @@ object TswanAppearanceConfig {
     @JvmStatic var uiFontId by prefs.string("TSWAN_UiFontId", "default")
     @JvmStatic var fallingSnowEnabled by prefs.boolean("TSWAN_FallingSnow", false)
     @JvmStatic var garlandEnabled by prefs.boolean("TSWAN_Garland", false)
+    @JvmStatic var garlandDoubleMode by prefs.boolean("TSWAN_GarlandDoubleMode", false)
     @JvmStatic var garlandPaletteId by prefs.string("TSWAN_GarlandPaletteId", "classic")
     @JvmStatic var garlandDensity by prefs.int("TSWAN_GarlandDensity", 1)
     @JvmStatic var garlandGlowBrightness by prefs.int("TSWAN_GarlandGlowBrightness", 65)
