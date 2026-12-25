@@ -3941,11 +3941,18 @@ public class MessagesController extends BaseController implements NotificationCe
         TLRPC.InputUser inputUser;
         if (user.id == getUserConfig().getClientUserId()) {
             inputUser = new TLRPC.TL_inputUserSelf();
-        } else if (user.access_hash == 0 && user.fromMessageDialogId != 0 && user.fromMessageId != 0) {
-            inputUser = new TLRPC.TL_inputUserFromMessage();
-            inputUser.user_id = user.id;
-            ((TLRPC.TL_inputUserFromMessage) inputUser).peer = getInputPeer(user.fromMessageDialogId);
-            ((TLRPC.TL_inputUserFromMessage) inputUser).msg_id = user.fromMessageId;
+        } else if (user.access_hash == 0 && user.fromMessageDialogId != 0 && user.fromMessageDialogId != user.id && user.fromMessageId > 0) {
+            TLRPC.InputPeer parentPeer = getInputPeerInternal(user.fromMessageDialogId, 1);
+            if (isValidFromMessageParentPeer(parentPeer)) {
+                inputUser = new TLRPC.TL_inputUserFromMessage();
+                inputUser.user_id = user.id;
+                ((TLRPC.TL_inputUserFromMessage) inputUser).peer = parentPeer;
+                ((TLRPC.TL_inputUserFromMessage) inputUser).msg_id = user.fromMessageId;
+            } else {
+                inputUser = new TLRPC.TL_inputUser();
+                inputUser.user_id = user.id;
+                inputUser.access_hash = user.access_hash;
+            }
         } else {
             inputUser = new TLRPC.TL_inputUser();
             inputUser.user_id = user.id;
@@ -3963,12 +3970,15 @@ public class MessagesController extends BaseController implements NotificationCe
         }
         if (peer.access_hash == 0) {
             final TLRPC.User user = getUser(peer.user_id);
-            if (user.access_hash == 0 && user.fromMessageDialogId != 0 && user.fromMessageId != 0) {
-                final TLRPC.TL_inputUserFromMessage inputUser = new TLRPC.TL_inputUserFromMessage();
-                inputUser.user_id = peer.user_id;
-                inputUser.peer = getInputPeer(user.fromMessageDialogId);
-                inputUser.msg_id = user.fromMessageId;
-                return inputUser;
+            if (user != null && user.access_hash == 0 && user.fromMessageDialogId != 0 && user.fromMessageDialogId != peer.user_id && user.fromMessageId > 0) {
+                TLRPC.InputPeer parentPeer = getInputPeerInternal(user.fromMessageDialogId, 1);
+                if (isValidFromMessageParentPeer(parentPeer)) {
+                    final TLRPC.TL_inputUserFromMessage inputUser = new TLRPC.TL_inputUserFromMessage();
+                    inputUser.user_id = peer.user_id;
+                    inputUser.peer = parentPeer;
+                    inputUser.msg_id = user.fromMessageId;
+                    return inputUser;
+                }
             }
         }
         final TLRPC.TL_inputUser inputUser = new TLRPC.TL_inputUser();
@@ -4023,93 +4033,143 @@ public class MessagesController extends BaseController implements NotificationCe
 
     public TLRPC.InputPeer getInputPeer(TLRPC.Peer peer) {
         TLRPC.InputPeer inputPeer;
+        if (peer == null) {
+            return new TLRPC.TL_inputPeerEmpty();
+        }
         if (peer instanceof TLRPC.TL_peerChat) {
             inputPeer = new TLRPC.TL_inputPeerChat();
             inputPeer.chat_id = peer.chat_id;
         } else if (peer instanceof TLRPC.TL_peerChannel) {
             final TLRPC.Chat chat = getChat(peer.channel_id);
-            if (chat != null && chat.access_hash == 0 && chat.fromMessageDialogId != 0 && chat.fromMessageDialogId != peer.channel_id && chat.fromMessageId != 0) {
-                inputPeer = new TLRPC.TL_inputPeerChannelFromMessage();
-                inputPeer.channel_id = peer.channel_id;
-                inputPeer.peer = getInputPeer(chat.fromMessageDialogId);
-                inputPeer.msg_id = chat.fromMessageId;
-            } else {
-                inputPeer = new TLRPC.TL_inputPeerChannel();
-                inputPeer.channel_id = peer.channel_id;
-                if (chat != null) {
-                    inputPeer.access_hash = chat.access_hash;
+            if (chat != null && chat.access_hash == 0 && chat.fromMessageDialogId != 0 && chat.fromMessageDialogId != -peer.channel_id && chat.fromMessageDialogId != peer.channel_id && chat.fromMessageId > 0) {
+                TLRPC.InputPeer parentPeer = getInputPeerInternal(chat.fromMessageDialogId, 1);
+                if (isValidFromMessageParentPeer(parentPeer)) {
+                    inputPeer = new TLRPC.TL_inputPeerChannelFromMessage();
+                    inputPeer.channel_id = peer.channel_id;
+                    inputPeer.peer = parentPeer;
+                    inputPeer.msg_id = chat.fromMessageId;
+                    return inputPeer;
                 }
+            }
+            inputPeer = new TLRPC.TL_inputPeerChannel();
+            inputPeer.channel_id = peer.channel_id;
+            if (chat != null) {
+                inputPeer.access_hash = chat.access_hash;
             }
         } else {
             final TLRPC.User user = getUser(peer.user_id);
-            if (user != null && user.access_hash == 0 && user.fromMessageDialogId != 0 && user.fromMessageId != 0) {
-                inputPeer = new TLRPC.TL_inputPeerUserFromMessage();
-                inputPeer.user_id = peer.user_id;
-                inputPeer.peer = getInputPeer(user.fromMessageDialogId);
-                inputPeer.msg_id = user.fromMessageId;
-            } else {
-                inputPeer = new TLRPC.TL_inputPeerUser();
-                inputPeer.user_id = peer.user_id;
-                if (user != null) {
-                    inputPeer.access_hash = user.access_hash;
+            if (user != null && user.access_hash == 0 && user.fromMessageDialogId != 0 && user.fromMessageDialogId != peer.user_id && user.fromMessageId > 0) {
+                TLRPC.InputPeer parentPeer = getInputPeerInternal(user.fromMessageDialogId, 1);
+                if (isValidFromMessageParentPeer(parentPeer)) {
+                    inputPeer = new TLRPC.TL_inputPeerUserFromMessage();
+                    inputPeer.user_id = peer.user_id;
+                    inputPeer.peer = parentPeer;
+                    inputPeer.msg_id = user.fromMessageId;
+                    return inputPeer;
                 }
+            }
+            inputPeer = new TLRPC.TL_inputPeerUser();
+            inputPeer.user_id = peer.user_id;
+            if (user != null) {
+                inputPeer.access_hash = user.access_hash;
             }
         }
         return inputPeer;
     }
 
     public TLRPC.InputPeer getInputPeer(long id) {
+        return getInputPeerInternal(id, 0);
+    }
+
+    private TLRPC.InputPeer getInputPeerInternal(long id, int depth) {
         TLRPC.InputPeer inputPeer;
         if (id == getUserConfig().getClientUserId()) {
             inputPeer = new TLRPC.TL_inputPeerSelf();
         } else if (id < 0) {
             TLRPC.Chat chat = getChat(-id);
             if (ChatObject.isChannel(chat)) {
-                if (chat != null && chat.access_hash == 0 && chat.fromMessageDialogId != 0 && chat.fromMessageDialogId != id && chat.fromMessageId != 0) {
-                    inputPeer = new TLRPC.TL_inputPeerChannelFromMessage();
-                    inputPeer.channel_id = -id;
-                    inputPeer.peer = getInputPeer(chat.fromMessageDialogId);
-                    inputPeer.msg_id = chat.fromMessageId;
-                } else {
-                    inputPeer = new TLRPC.TL_inputPeerChannel();
-                    inputPeer.channel_id = -id;
-                    inputPeer.access_hash = chat.access_hash;
+                if (depth == 0 && chat.access_hash == 0 && chat.fromMessageDialogId != 0 && chat.fromMessageDialogId != id && chat.fromMessageId > 0) {
+                    TLRPC.InputPeer parentPeer = getInputPeerInternal(chat.fromMessageDialogId, depth + 1);
+                    if (isValidFromMessageParentPeer(parentPeer)) {
+                        inputPeer = new TLRPC.TL_inputPeerChannelFromMessage();
+                        inputPeer.channel_id = -id;
+                        inputPeer.peer = parentPeer;
+                        inputPeer.msg_id = chat.fromMessageId;
+                        return inputPeer;
+                    }
                 }
+                inputPeer = new TLRPC.TL_inputPeerChannel();
+                inputPeer.channel_id = -id;
+                inputPeer.access_hash = chat.access_hash;
             } else {
                 inputPeer = new TLRPC.TL_inputPeerChat();
                 inputPeer.chat_id = -id;
             }
         } else {
             TLRPC.User user = getUser(id);
-            if (user != null && user.access_hash == 0 && user.fromMessageDialogId != 0 && user.fromMessageDialogId != id && user.fromMessageId != 0) {
-                inputPeer = new TLRPC.TL_inputPeerUserFromMessage();
-                inputPeer.user_id = id;
-                inputPeer.peer = getInputPeer(user.fromMessageDialogId);
-                inputPeer.msg_id = user.fromMessageId;
-            } else {
-                inputPeer = new TLRPC.TL_inputPeerUser();
-                inputPeer.user_id = id;
-                if (user != null) {
-                    inputPeer.access_hash = user.access_hash;
+            if (depth == 0 && user != null && user.access_hash == 0 && user.fromMessageDialogId != 0 && user.fromMessageDialogId != id && user.fromMessageId > 0) {
+                TLRPC.InputPeer parentPeer = getInputPeerInternal(user.fromMessageDialogId, depth + 1);
+                if (isValidFromMessageParentPeer(parentPeer)) {
+                    inputPeer = new TLRPC.TL_inputPeerUserFromMessage();
+                    inputPeer.user_id = id;
+                    inputPeer.peer = parentPeer;
+                    inputPeer.msg_id = user.fromMessageId;
+                    return inputPeer;
                 }
             }
+            inputPeer = new TLRPC.TL_inputPeerUser();
+            inputPeer.user_id = id;
+            if (user != null) {
+                inputPeer.access_hash = user.access_hash;
+            }
         }
+        return inputPeer;
+    }
+
+    private static boolean isValidFromMessageParentPeer(TLRPC.InputPeer parentPeer) {
+        if (parentPeer == null
+                || parentPeer instanceof TLRPC.TL_inputPeerEmpty
+                || parentPeer instanceof TLRPC.TL_inputPeerUserFromMessage
+                || parentPeer instanceof TLRPC.TL_inputPeerChannelFromMessage) {
+            return false;
+        }
+        if (parentPeer instanceof TLRPC.TL_inputPeerChannel || parentPeer instanceof TLRPC.TL_inputPeerUser) {
+            return parentPeer.access_hash != 0;
+        }
+        return true;
+    }
+
+    private TLRPC.InputPeer buildInputPeerUserFromMessage(TLRPC.User user) {
+        if (user == null || user.id == 0 || user.fromMessageDialogId == 0 || user.fromMessageDialogId == user.id || user.fromMessageId <= 0) {
+            return null;
+        }
+        TLRPC.InputPeer parentPeer = getInputPeerInternal(user.fromMessageDialogId, 1);
+        if (!isValidFromMessageParentPeer(parentPeer)) {
+            return null;
+        }
+        TLRPC.TL_inputPeerUserFromMessage inputPeer = new TLRPC.TL_inputPeerUserFromMessage();
+        inputPeer.user_id = user.id;
+        inputPeer.peer = parentPeer;
+        inputPeer.msg_id = user.fromMessageId;
         return inputPeer;
     }
 
     public static TLRPC.InputPeer getInputPeer(TLRPC.Chat chat) {
         TLRPC.InputPeer inputPeer;
         if (ChatObject.isChannel(chat)) {
-            if (chat != null && chat.access_hash == 0 && chat.fromMessageDialogId != 0 && chat.fromMessageId != 0) {
-                inputPeer = new TLRPC.TL_inputPeerChannelFromMessage();
-                inputPeer.channel_id = chat.id;
-                inputPeer.peer = MessagesController.getInstance(UserConfig.selectedAccount).getInputPeer(chat.fromMessageDialogId);
-                inputPeer.msg_id = chat.fromMessageId;
-            } else {
-                inputPeer = new TLRPC.TL_inputPeerChannel();
-                inputPeer.channel_id = chat.id;
-                inputPeer.access_hash = chat.access_hash;
+            if (chat.access_hash == 0 && chat.fromMessageDialogId != 0 && chat.fromMessageDialogId != -chat.id && chat.fromMessageId > 0) {
+                TLRPC.InputPeer parentPeer = MessagesController.getInstance(UserConfig.selectedAccount).getInputPeerInternal(chat.fromMessageDialogId, 1);
+                if (isValidFromMessageParentPeer(parentPeer)) {
+                    inputPeer = new TLRPC.TL_inputPeerChannelFromMessage();
+                    inputPeer.channel_id = chat.id;
+                    inputPeer.peer = parentPeer;
+                    inputPeer.msg_id = chat.fromMessageId;
+                    return inputPeer;
+                }
             }
+            inputPeer = new TLRPC.TL_inputPeerChannel();
+            inputPeer.channel_id = chat.id;
+            inputPeer.access_hash = chat.access_hash;
         } else {
             inputPeer = new TLRPC.TL_inputPeerChat();
             inputPeer.chat_id = chat.id;
@@ -4119,16 +4179,19 @@ public class MessagesController extends BaseController implements NotificationCe
 
     public static TLRPC.InputPeer getInputPeer(TLRPC.User user) {
         TLRPC.InputPeer inputPeer;
-        if (user != null && user.access_hash == 0 && user.fromMessageDialogId != 0 && user.fromMessageId != 0) {
-            inputPeer = new TLRPC.TL_inputPeerUserFromMessage();
-            inputPeer.user_id = user.id;
-            inputPeer.peer = MessagesController.getInstance(UserConfig.selectedAccount).getInputPeer(user.fromMessageDialogId);
-            inputPeer.msg_id = user.fromMessageId;
-        } else {
-            inputPeer = new TLRPC.TL_inputPeerUser();
-            inputPeer.user_id = user.id;
-            inputPeer.access_hash = user.access_hash;
+        if (user != null && user.access_hash == 0 && user.fromMessageDialogId != 0 && user.fromMessageDialogId != user.id && user.fromMessageId > 0) {
+            TLRPC.InputPeer parentPeer = MessagesController.getInstance(UserConfig.selectedAccount).getInputPeerInternal(user.fromMessageDialogId, 1);
+            if (isValidFromMessageParentPeer(parentPeer)) {
+                inputPeer = new TLRPC.TL_inputPeerUserFromMessage();
+                inputPeer.user_id = user.id;
+                inputPeer.peer = parentPeer;
+                inputPeer.msg_id = user.fromMessageId;
+                return inputPeer;
+            }
         }
+        inputPeer = new TLRPC.TL_inputPeerUser();
+        inputPeer.user_id = user.id;
+        inputPeer.access_hash = user.access_hash;
         return inputPeer;
     }
 
@@ -5013,9 +5076,17 @@ public class MessagesController extends BaseController implements NotificationCe
             }
         }
         updateEmojiStatusUntilUpdate(user.id, user.emoji_status);
-        if (oldUser != null && oldUser.access_hash == 0 && user.fromMessageDialogId != 0 && user.fromMessageId != 0) {
-            oldUser.fromMessageDialogId = user.fromMessageDialogId;
-            oldUser.fromMessageId = user.fromMessageId;
+        if (oldUser != null) {
+            if ((oldUser.access_hash == 0 || oldUser.min) && user.fromMessageDialogId != 0 && user.fromMessageId > 0
+                    && (oldUser.fromMessageDialogId == 0 || oldUser.access_hash == 0)) {
+                oldUser.fromMessageDialogId = user.fromMessageDialogId;
+                oldUser.fromMessageId = user.fromMessageId;
+            }
+            if ((user.access_hash == 0 || user.min) && user.fromMessageDialogId == 0
+                    && oldUser.fromMessageDialogId != 0 && oldUser.fromMessageId > 0) {
+                user.fromMessageDialogId = oldUser.fromMessageDialogId;
+                user.fromMessageId = oldUser.fromMessageId;
+            }
         }
         if (user.min) {
             if (oldUser != null) {
@@ -10049,6 +10120,8 @@ public class MessagesController extends BaseController implements NotificationCe
                             result.messages.add(EphemeralMessagesHelper.convertEphemeralToFakeDefault(message));
                         }
                         processLoadedMessages(result, result.messages.size(), dialogId, mergeDialogId, count, max_id, offset_date, false, classGuid, first_unread, last_message_id, unread_count, last_date, load_type, false, mode, threadMessageId, loadIndex, queryFromServer, mentionsCount, processMessages, isTopic, null);
+                    } else {
+                        notifyLoadingMessagesFailed(dialogId, classGuid, req, error, loadIndex, mode, threadMessageId);
                     }
                 });
                 getConnectionsManager().bindRequestToGuid(reqId, classGuid);
@@ -10063,10 +10136,10 @@ public class MessagesController extends BaseController implements NotificationCe
                             return;
                         }
                         processLoadedMessages(res, res.messages.size(), dialogId, mergeDialogId, count, max_id, offset_date, false, classGuid, first_unread, last_message_id, unread_count, last_date, load_type, false, mode, threadMessageId, loadIndex, queryFromServer, mentionsCount, processMessages, isTopic, null);
-                    } else if (error != null) {
-                        if ("SHORTCUT_INVALID".equals(error.text)) {
-                            processLoadedMessages(new TLRPC.TL_messages_messages(), 0, dialogId, mergeDialogId, count, max_id, offset_date, false, classGuid, first_unread, last_message_id, unread_count, last_date, load_type, false, mode, threadMessageId, loadIndex, queryFromServer, mentionsCount, processMessages, isTopic, null);
-                        }
+                    } else if (error != null && "SHORTCUT_INVALID".equals(error.text)) {
+                        processLoadedMessages(new TLRPC.TL_messages_messages(), 0, dialogId, mergeDialogId, count, max_id, offset_date, false, classGuid, first_unread, last_message_id, unread_count, last_date, load_type, false, mode, threadMessageId, loadIndex, queryFromServer, mentionsCount, processMessages, isTopic, null);
+                    } else {
+                        notifyLoadingMessagesFailed(dialogId, classGuid, req, error, loadIndex, mode, threadMessageId);
                     }
                 });
                 getConnectionsManager().bindRequestToGuid(reqId, classGuid);
@@ -10116,7 +10189,7 @@ public class MessagesController extends BaseController implements NotificationCe
                             }
                             processLoadedMessages(res, res.messages.size(), dialogId, mergeDialogId, count, mid, offset_date, false, classGuid, first_unread, last_message_id, unread_count, last_date, load_type, false, mode, threadMessageId, loadIndex, queryFromServer, mentionsCount, processMessages, isTopic, null);
                         } else {
-                            AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.loadingMessagesFailed, classGuid, req, error));
+                            notifyLoadingMessagesFailed(dialogId, classGuid, req, error, loadIndex, mode, threadMessageId);
                         }
                     });
                     getConnectionsManager().bindRequestToGuid(reqId, classGuid);
@@ -10186,9 +10259,7 @@ public class MessagesController extends BaseController implements NotificationCe
                         }
                         processLoadedMessages(res, res.messages.size(), dialogId, mergeDialogId, count, mid, offset_date, false, classGuid, fnid, last_message_id, unread_count, last_date, load_type, false, mode, threadMessageId, loadIndex, queryFromServer, mentionsCount, processMessages, isTopic, null);
                     } else {
-                        AndroidUtilities.runOnUIThread(() -> {
-                            getNotificationCenter().postNotificationName(NotificationCenter.loadingMessagesFailed, classGuid, req, error);
-                        });
+                        notifyLoadingMessagesFailed(dialogId, classGuid, req, error, loadIndex, mode, threadMessageId);
                     }
                 });
                 getConnectionsManager().bindRequestToGuid(reqId, classGuid);
@@ -10215,6 +10286,8 @@ public class MessagesController extends BaseController implements NotificationCe
                             }
                         }
                         processLoadedMessages(res, res.messages.size(), dialogId, mergeDialogId, count, mid, offset_date, false, classGuid, first_unread, last_message_id, unread_count, last_date, load_type, false, mode, threadMessageId, loadIndex, queryFromServer, mentionsCount, processMessages, isTopic, null);
+                    } else {
+                        notifyLoadingMessagesFailed(dialogId, classGuid, req, error, loadIndex, mode, threadMessageId);
                     }
                 });
                 getConnectionsManager().bindRequestToGuid(reqId, classGuid);
@@ -10227,8 +10300,8 @@ public class MessagesController extends BaseController implements NotificationCe
                     inputDialogPeer.peer = inputPeer;
                     req.peers.add(inputDialogPeer);
 
-                    getConnectionsManager().sendRequest(req, (response, error) -> {
-                        if (response != null) {
+                    int reqId = getConnectionsManager().sendRequest(req, (response, error) -> {
+                        if (response instanceof TLRPC.TL_messages_peerDialogs) {
                             TLRPC.TL_messages_peerDialogs res = (TLRPC.TL_messages_peerDialogs) response;
                             if (!res.dialogs.isEmpty()) {
                                 TLRPC.Dialog dialog = res.dialogs.get(0);
@@ -10252,14 +10325,19 @@ public class MessagesController extends BaseController implements NotificationCe
                                     getMessagesStorage().putDialogs(dialogs, 2);
                                 }
 
-                                loadMessagesInternal(dialogId, mergeDialogId, loadInfo, count, offsetId, offset_date, false, minDate, classGuid, load_type, dialog.top_message, 0, threadMessageId, loadIndex, firstUnread, dialog.unread_count, last_date, queryFromServer && !fullyRead, dialog.unread_mentions_count, false, processMessages, isTopic, null, 0L);
+                                final int finalOffsetId = offsetId;
+                                final int finalFirstUnread = firstUnread;
+                                AndroidUtilities.runOnUIThread(() -> loadMessagesInternal(dialogId, mergeDialogId, loadInfo, count, finalOffsetId, offset_date, false, minDate, classGuid, load_type, dialog.top_message, 0, threadMessageId, loadIndex, finalFirstUnread, dialog.unread_count, last_date, queryFromServer && !fullyRead, dialog.unread_mentions_count, false, processMessages, isTopic, null, 0L));
+                            } else {
+                                AndroidUtilities.runOnUIThread(() -> loadMessagesInternal(dialogId, mergeDialogId, loadInfo, count, max_id, offset_date, false, minDate, classGuid, load_type, last_message_id, 0, threadMessageId, loadIndex, first_unread, unread_count, last_date, queryFromServer, mentionsCount, false, processMessages, isTopic, null, 0L));
                             }
+                        } else if (isPeerInvalidError(error)) {
+                            AndroidUtilities.runOnUIThread(() -> loadMessagesInternal(dialogId, mergeDialogId, loadInfo, count, max_id, offset_date, false, minDate, classGuid, load_type, last_message_id, 0, threadMessageId, loadIndex, first_unread, unread_count, last_date, queryFromServer, mentionsCount, false, processMessages, isTopic, null, 0L));
                         } else {
-                            AndroidUtilities.runOnUIThread(() -> {
-                                getNotificationCenter().postNotificationName(NotificationCenter.loadingMessagesFailed, classGuid, req, error);
-                            });
+                            notifyLoadingMessagesFailed(dialogId, classGuid, req, error, loadIndex, mode, threadMessageId);
                         }
                     });
+                    getConnectionsManager().bindRequestToGuid(reqId, classGuid);
                     return;
                 }
                 TLRPC.TL_messages_getHistory req = new TLRPC.TL_messages_getHistory();
@@ -10284,32 +10362,70 @@ public class MessagesController extends BaseController implements NotificationCe
                 req.offset_id = max_id;
                 req.offset_date = offset_date;
 
-                int reqId = getConnectionsManager().sendRequest(req, (response, error) -> {
-                    if (response != null) {
-                        TLRPC.messages_Messages res = (TLRPC.messages_Messages) response;
-                        removeDeletedMessagesFromArray(dialogId, res.messages);
-                        if (res.messages.size() > count) {
-                            res.messages.remove(0);
-                        }
-                        int mid = max_id;
-                        if (offset_date != 0 && !res.messages.isEmpty()) {
-                            mid = res.messages.get(res.messages.size() - 1).id;
-                            for (int a = res.messages.size() - 1; a >= 0; a--) {
-                                TLRPC.Message message = res.messages.get(a);
-                                if (message.date > offset_date) {
-                                    mid = message.id;
-                                    break;
-                                }
-                            }
-                        }
-                        processLoadedMessages(res, res.messages.size(), dialogId, mergeDialogId, count, mid, offset_date, false, classGuid, first_unread, last_message_id, unread_count, last_date, load_type, false, mode, threadMessageId, loadIndex, queryFromServer, mentionsCount, processMessages, isTopic, null);
-                    } else {
-                        AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.loadingMessagesFailed, classGuid, req, error));
-                    }
-                });
-                getConnectionsManager().bindRequestToGuid(reqId, classGuid);
+                sendGetHistoryRequest(req, dialogId, mergeDialogId, count, max_id, offset_date, classGuid, load_type, last_message_id, mode, threadMessageId, loadIndex, first_unread, unread_count, last_date, queryFromServer, mentionsCount, processMessages, isTopic, false);
             }
         }
+    }
+
+    private static boolean isPeerInvalidError(TLRPC.TL_error error) {
+        return error != null && ("PEER_ID_INVALID".equals(error.text) || "USER_ID_INVALID".equals(error.text));
+    }
+
+    private void notifyLoadingMessagesFailed(long dialogId, int classGuid, TLObject req, TLRPC.TL_error error, int loadIndex, int mode, long threadMessageId) {
+        AndroidUtilities.runOnUIThread(() -> {
+            if (mode == ChatActivity.MODE_DEFAULT && threadMessageId == 0) {
+                lastServerQueryTime.remove(dialogId);
+            } else if (mode == ChatActivity.MODE_SCHEDULED) {
+                lastScheduledServerQueryTime.remove(dialogId);
+            } else if (mode == ChatActivity.MODE_SAVED) {
+                lastSavedServerQueryTime.remove(threadMessageId);
+            } else if (mode == ChatActivity.MODE_QUICK_REPLIES) {
+                lastQuickReplyServerQueryTime.remove(threadMessageId);
+            } else if (mode == ChatActivity.MODE_WELCOME_MESSAGES) {
+                lastWelcomeMessagesServerQueryTime.remove(dialogId);
+            }
+            getNotificationCenter().postNotificationName(NotificationCenter.loadingMessagesFailed, classGuid, req, error, loadIndex, mode);
+        });
+    }
+
+    private void sendGetHistoryRequest(TLRPC.TL_messages_getHistory req, long dialogId, long mergeDialogId, int count, int max_id, int offset_date, int classGuid, int load_type, int last_message_id, int mode, long threadMessageId, int loadIndex, int first_unread, int unread_count, int last_date, boolean queryFromServer, int mentionsCount, boolean processMessages, boolean isTopic, boolean fallbackAttempted) {
+        int reqId = getConnectionsManager().sendRequest(req, (response, error) -> {
+            if (response instanceof TLRPC.messages_Messages) {
+                TLRPC.messages_Messages res = (TLRPC.messages_Messages) response;
+                removeDeletedMessagesFromArray(dialogId, res.messages);
+                if (res.messages.size() > count) {
+                    res.messages.remove(0);
+                }
+                int mid = max_id;
+                if (offset_date != 0 && !res.messages.isEmpty()) {
+                    mid = res.messages.get(res.messages.size() - 1).id;
+                    for (int a = res.messages.size() - 1; a >= 0; a--) {
+                        TLRPC.Message message = res.messages.get(a);
+                        if (message.date > offset_date) {
+                            mid = message.id;
+                            break;
+                        }
+                    }
+                }
+                processLoadedMessages(res, res.messages.size(), dialogId, mergeDialogId, count, mid, offset_date, false, classGuid, first_unread, last_message_id, unread_count, last_date, load_type, false, mode, threadMessageId, loadIndex, queryFromServer, mentionsCount, processMessages, isTopic, null);
+            } else {
+                if (!fallbackAttempted && dialogId > 0 && isPeerInvalidError(error) && !(req.peer instanceof TLRPC.TL_inputPeerUserFromMessage)) {
+                    TLRPC.InputPeer fallbackPeer = buildInputPeerUserFromMessage(getUser(dialogId));
+                    if (fallbackPeer != null) {
+                        TLRPC.TL_messages_getHistory fallbackReq = new TLRPC.TL_messages_getHistory();
+                        fallbackReq.peer = fallbackPeer;
+                        fallbackReq.add_offset = req.add_offset;
+                        fallbackReq.limit = req.limit;
+                        fallbackReq.offset_id = req.offset_id;
+                        fallbackReq.offset_date = req.offset_date;
+                        sendGetHistoryRequest(fallbackReq, dialogId, mergeDialogId, count, max_id, offset_date, classGuid, load_type, last_message_id, mode, threadMessageId, loadIndex, first_unread, unread_count, last_date, queryFromServer, mentionsCount, processMessages, isTopic, true);
+                        return;
+                    }
+                }
+                notifyLoadingMessagesFailed(dialogId, classGuid, req, error, loadIndex, mode, threadMessageId);
+            }
+        });
+        getConnectionsManager().bindRequestToGuid(reqId, classGuid);
     }
 
     public void reloadWebPages(final long dialogId, HashMap<String, ArrayList<MessageObject>> webpagesToReload, int mode) {
@@ -10397,29 +10513,37 @@ public class MessagesController extends BaseController implements NotificationCe
     public static void extendUserChatFromMessage(long dialogId, TLObject userOrChat, ArrayList<TLRPC.Message> messages) {
         if (userOrChat instanceof TLRPC.User) {
             final TLRPC.User user = (TLRPC.User) userOrChat;
-            if (user == null) return;
+            if (user == null || dialogId == 0 || dialogId == user.id) return;
 
-            if (user.access_hash != 0) return;
-            if (user.fromMessageDialogId != 0) return;
+            if (user.access_hash != 0 && !user.min) return;
+            if (user.fromMessageDialogId != 0 && user.fromMessageId > 0) return;
             if (messages == null) return;
             for (int i = 0; i < messages.size(); ++i) {
                 final TLRPC.Message msg = messages.get(i);
-                if (DialogObject.getPeerDialogId(msg.from_id) == user.id) {
+                if (msg != null && msg.id > 0 && DialogObject.getPeerDialogId(msg.from_id) == user.id) {
                     user.fromMessageDialogId = dialogId;
                     user.fromMessageId = msg.id;
-                    break;
+                    return;
+                }
+            }
+            for (int i = 0; i < messages.size(); ++i) {
+                final TLRPC.Message msg = messages.get(i);
+                if (msg != null && msg.id > 0 && msg.fwd_from != null && DialogObject.getPeerDialogId(msg.fwd_from.from_id) == user.id) {
+                    user.fromMessageDialogId = dialogId;
+                    user.fromMessageId = msg.id;
+                    return;
                 }
             }
         } else if (userOrChat instanceof TLRPC.Chat) {
             final TLRPC.Chat chat = (TLRPC.Chat) userOrChat;
-            if (chat == null) return;
+            if (chat == null || dialogId == 0 || dialogId == -chat.id) return;
 
-            if (chat.access_hash != 0) return;
-            if (chat.fromMessageDialogId != 0) return;
+            if (chat.access_hash != 0 && !chat.min) return;
+            if (chat.fromMessageDialogId != 0 && chat.fromMessageId > 0) return;
             if (messages == null) return;
             for (int i = 0; i < messages.size(); ++i) {
                 final TLRPC.Message msg = messages.get(i);
-                if (DialogObject.getPeerDialogId(msg.from_id) == -chat.id) {
+                if (msg != null && msg.id > 0 && DialogObject.getPeerDialogId(msg.from_id) == -chat.id) {
                     chat.fromMessageDialogId = dialogId;
                     chat.fromMessageId = msg.id;
                     break;

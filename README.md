@@ -5,16 +5,16 @@
 <br />
 <br />
 
-<a href="https://github.com/krukovr316-dot/TswanFine/releases/tag/v1.1.1"><img src="https://img.shields.io/badge/Версия-v1.1.1-E11D48?style=for-the-badge&labelColor=0B0D14" alt="Версия v1.1.1" /></a>
+<a href="https://github.com/krukovr316-dot/TswanFine/releases/tag/v1.1.2"><img src="https://img.shields.io/badge/Версия-v1.1.2-E11D48?style=for-the-badge&labelColor=0B0D14" alt="Версия v1.1.2" /></a>
 <a href="https://github.com/krukovr316-dot/TswanFine"><img src="https://img.shields.io/badge/Android-arm64--v8a-6366F1?style=for-the-badge&labelColor=0B0D14" alt="Android arm64-v8a" /></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/Open%20Source-GPL%20v2+-14B8A6?style=for-the-badge&labelColor=0B0D14" alt="Open Source GPL v2+" /></a>
-<a href="https://www.virustotal.com/gui/file/54eb9d9437a13a3159966b535b99a9ca8ab2b2d3da9cc50ab70f0e1604d9c70f"><img src="https://img.shields.io/badge/VirusTotal-SHA--256-F59E0B?style=for-the-badge&labelColor=0B0D14" alt="VirusTotal" /></a>
+<a href="https://www.virustotal.com/gui/file/91619ef4bb4b4c5aed969afb0946f379ceab7ae00ec79e41936f550484993294"><img src="https://img.shields.io/badge/VirusTotal-SHA--256-F59E0B?style=for-the-badge&labelColor=0B0D14" alt="VirusTotal" /></a>
 <a href="https://t.me/TswanFine"><img src="https://img.shields.io/badge/Канал-@TswanFine-E11D48?style=for-the-badge&logo=telegram&logoColor=white&labelColor=0B0D14" alt="Канал @TswanFine" /></a>
 
 <h3>
-  <a href="https://github.com/krukovr316-dot/TswanFine/releases/download/v1.1.1/TswanFine.apk">⬇️ Скачать TswanFine v1.1.1 (APK)</a>
+  <a href="https://github.com/krukovr316-dot/TswanFine/releases/download/v1.1.2/TswanFine.apk">⬇️ Скачать TswanFine v1.1.2 (APK)</a>
   &nbsp;&nbsp;•&nbsp;&nbsp;
-  <a href="https://github.com/krukovr316-dot/TswanFine/releases/tag/v1.1.1">📦 Страница релиза</a>
+  <a href="https://github.com/krukovr316-dot/TswanFine/releases/tag/v1.1.2">📦 Страница релиза</a>
   &nbsp;&nbsp;•&nbsp;&nbsp;
   <a href="SECURITY.md">🛡️ Безопасность</a>
   &nbsp;&nbsp;•&nbsp;&nbsp;
@@ -44,6 +44,7 @@
 | **🖤 Антивыгорание AMOLED** | Новый тумблер **«Антивыгорание экрана»** в хабе **«Дизайн»**: скрывает верхнюю строку со временем, батареей и иконками (`BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`) — посмотреть время и шторку можно коротким свайпом от верхнего края. Учтён вырез фронтальной камеры (`displayCutout`), состояние удерживается после чатов, настроек и клавиатуры. |
 | **🎨 20 заливок, 12 тем и 13 цветов закрепов** | К 12 существующим **«Сочным заливкам сообщений»** добавлены **8 новых**: `Золотой янтарь`, `Мятный неон`, `Электрик-синий`, `Глубокая бирюза`, `Неоновая фуксия`, `Коралл`, `Лаванда`, `Ледяная платина` (с авто-подбором контрастного текста и времени!). Все названия помещаются без обрезки `...`. Добавлены **3 новые тёмные темы**: `Обсидиан Неон`, `Северное сияние`, `Тёмный янтарь`. Палитра **подсветки закреплённых чатов** расширена до **12 цветов + «В цвет акцента темы»**. |
 | **✨ Умные гирлянды (v1.1.1: выбор режима)** | Добавлен мгновенный переключатель режима **«Одинарная / Двойная (как раньше)»**: можно оставить одну чистую нить ниже строки состояния или вернуть классические двойные гирлянды с нижним дуговым рядом и ветками инея. В **«Дизайн → Настройки гирлянды»**: отдельный тумблер `Гирлянда в шапке`, 5 палитр (`Классическая`, `В цвет акцента темы`, `Тёплое золото`, `Ледяной неон`, `Киберпанк`), 3 плотности (`Редкая`, `Средняя`, `Густая`), ползунок яркости `20%–100%`, 3 режима мерцания (`Выкл`, `Плавное дыхание`, `Переливание`) и отдельный тумблер `Угловой декор (иней и ветки)` (выкл. по умолчанию). |
+| **🩹 Исправление v1.1.2 (личные чаты без `@username` и номера)** | Исправлена бесконечная загрузка (`progressView`) при открытии личного чата с пользователем без `@username` и скрытым номером телефона из группы или комментариев: безопасный резолв `InputPeer` / `InputUser` (`*FromMessage`), сохранение `fromMessageDialogId`/`fromMessageId` у `min`-пользователей, фолбэк при пустом `getPeerDialogs` и `PEER_ID_INVALID` / `USER_ID_INVALID`, а также корректный сброс состояния загрузки в `ChatActivity` при любой ошибке. |
 
 ---
 
@@ -148,16 +149,16 @@
 - **Исходный код кастомных модулей:** [`TMessagesProj/src/main/java/com/th3nekit/finegram/tswan/`](https://github.com/krukovr316-dot/TswanFine/tree/main/TMessagesProj/src/main/java/com/th3nekit/finegram/tswan)
 - **Политика безопасности и разбор модулей:** [SECURITY.md](SECURITY.md)
 
-### Проверка актуального `TswanFine.apk` v1.1.1
+### Проверка актуального `TswanFine.apk` v1.1.2
 
 | Параметр | Значение |
 | :--- | :--- |
 | **Пакет / архитектура** | `com.tswan.fine` / `arm64-v8a` |
-| **Размер APK** | **120 690 307 байт (115.10 МБ)** |
-| **SHA-256 файла** | `54EB9D9437A13A3159966B535B99A9CA8AB2B2D3DA9CC50AB70F0E1604D9C70F` |
+| **Размер APK** | **120 694 551 байт (115.10 МБ)** |
+| **SHA-256 файла** | `91619EF4BB4B4C5AED969AFB0946F379CEAB7AE00EC79E41936F550484993294` |
 | **Отпечаток подписи (SHA-256, публичный)** | `F5:60:33:06:23:CE:C7:BE:7C:DF:13:32:B4:BF:09:81:EC:67:48:2F:26:AE:40:FF:8A:5F:BD:9F:C3:A6:63:36` |
-| **VirusTotal (отчёт по SHA-256)** | [Открыть проверку на VirusTotal →](https://www.virustotal.com/gui/file/54eb9d9437a13a3159966b535b99a9ca8ab2b2d3da9cc50ab70f0e1604d9c70f) |
-| **Файл контрольной суммы** | [`TswanFine.apk.sha256` (релиз v1.1.1)](https://github.com/krukovr316-dot/TswanFine/releases/download/v1.1.1/TswanFine.apk.sha256) |
+| **VirusTotal (отчёт по SHA-256)** | [Открыть проверку на VirusTotal →](https://www.virustotal.com/gui/file/91619ef4bb4b4c5aed969afb0946f379ceab7ae00ec79e41936f550484993294) |
+| **Файл контрольной суммы** | [`TswanFine.apk.sha256` (релиз v1.1.2)](https://github.com/krukovr316-dot/TswanFine/releases/download/v1.1.2/TswanFine.apk.sha256) |
 
 **Команды самостоятельной проверки хэша:**
 - Windows: `certutil -hashfile TswanFine.apk SHA256`
@@ -170,7 +171,7 @@
 ## Установка и сборка из исходного кода
 
 ### Установка готового APK
-1. Скачайте **`TswanFine.apk`** (и при желании `TswanFine.apk.sha256`) из [Releases v1.1.1](https://github.com/krukovr316-dot/TswanFine/releases/tag/v1.1.1).
+1. Скачайте **`TswanFine.apk`** (и при желании `TswanFine.apk.sha256`) из [Releases v1.1.2](https://github.com/krukovr316-dot/TswanFine/releases/tag/v1.1.2).
 2. Убедитесь, что устройство работает на **`arm64-v8a`**.
 3. Установите поверх предыдущей версии `v1.0.x` (подпись совпадает, данные и чаты сохранятся!) или как отдельное приложение рядом с официальным Telegram.
    - Локальный краш-лог для баг-репортов (никуда не отправляется): `Android/data/com.tswan.fine/files/tswanfine_last_crash.txt`

@@ -24259,13 +24259,66 @@ public class ChatActivity extends BaseFragment implements
                 messageEnterTransitionContainer.invalidate();
             }
         } else if (id == NotificationCenter.loadingMessagesFailed) {
-            if ((Integer) args[0] == classGuid && args[2] instanceof TLRPC.TL_error) {
-                TLRPC.TL_error e = (TLRPC.TL_error) args[2];
-                if ("FROZEN_METHOD_INVALID".equals(e.text)) {
+            if ((Integer) args[0] == classGuid) {
+                TLRPC.TL_error e = args.length > 2 && args[2] instanceof TLRPC.TL_error ? (TLRPC.TL_error) args[2] : null;
+                if (e != null && "FROZEN_METHOD_INVALID".equals(e.text)) {
                     finishFragment();
                     AccountFrozenAlert.show(currentAccount);
                     return;
                 }
+                int failedLoadIndex = args.length > 3 && args[3] instanceof Integer ? (Integer) args[3] : -1;
+                int failedMode = args.length > 4 && args[4] instanceof Integer ? (Integer) args[4] : chatMode;
+                if (failedLoadIndex >= 0) {
+                    int idx = waitingForLoad.indexOf(failedLoadIndex);
+                    if (idx >= 0) {
+                        waitingForLoad.remove(idx);
+                    }
+                } else {
+                    waitingForLoad.clear();
+                }
+                if (failedMode != chatMode && !waitingForLoad.isEmpty()) {
+                    return;
+                }
+                if (failedMode == MODE_SCHEDULED && chatMode != MODE_SCHEDULED) {
+                    return;
+                }
+                loading = false;
+                loadingForward = false;
+                firstLoading = false;
+                waitingForReplyMessageLoad = false;
+                if (e != null && ("PEER_ID_INVALID".equals(e.text)
+                        || "USER_ID_INVALID".equals(e.text)
+                        || "USER_PRIVACY_RESTRICTED".equals(e.text)
+                        || "CHANNEL_PRIVATE".equals(e.text)
+                        || "CHAT_ADMIN_REQUIRED".equals(e.text)
+                        || "USER_DEACTIVATED".equals(e.text)
+                        || "USER_DEACTIVATED_BAN".equals(e.text)
+                        || "INPUT_USER_DEACTIVATED".equals(e.text)
+                        || "MSG_ID_INVALID".equals(e.text))) {
+                    endReached[0] = true;
+                    forwardEndReached[0] = true;
+                }
+                showProgressView(false);
+                checkDispatchHideSkeletons(true);
+                if (messages.isEmpty() && chatListView != null) {
+                    createEmptyView(false);
+                    if (emptyViewContainer != null) {
+                        if (!fragmentOpened) {
+                            chatListView.setAnimateEmptyView(false, 1);
+                            chatListView.setEmptyView(emptyViewContainer);
+                            chatListView.setAnimateEmptyView(true, RecyclerListView.EMPTY_VIEW_ANIMATION_TYPE_ALPHA_SCALE);
+                        } else {
+                            chatListView.setEmptyView(emptyViewContainer);
+                        }
+                        chatListView.checkIfEmpty();
+                    }
+                }
+                if (chatAdapter != null) {
+                    chatAdapter.notifyDataSetChanged(true);
+                }
+                resumeDelayedFragmentAnimation();
+                AndroidUtilities.cancelRunOnUIThread(fragmentTransitionRunnable);
+                fragmentTransitionRunnable.run();
             }
         } else if (id == NotificationCenter.customStickerCreated) {
             boolean isSending = args.length > 0 ? (Boolean) args[0] : false;
