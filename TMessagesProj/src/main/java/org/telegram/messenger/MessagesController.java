@@ -8346,7 +8346,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public ArrayList<TLRPC.Dialog> getDialogs(int folderId) {
-        return com.th3nekit.finegram.privacy.FGShadowbanStore.visibleDialogs(currentAccount, dialogsByFolder.get(folderId));
+        return com.th3nekit.finegram.tswan.TswanHiddenChatsManager.filterVisibleDialogs(currentAccount, dialogsByFolder.get(folderId));
     }
 
     private ArrayList<TLRPC.Dialog> getFolderDialogs(int folderId) {

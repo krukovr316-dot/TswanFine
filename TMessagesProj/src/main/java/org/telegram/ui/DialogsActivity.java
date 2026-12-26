@@ -617,6 +617,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private ActionBarMenuSubItem readItem;
     @Nullable
     private ActionBarMenuSubItem blockItem;
+    @Nullable
+    private ActionBarMenuSubItem tswanHideItem;
 
     public float additionalFloatingTranslation;
     public float floatingButtonPanOffset;
@@ -741,6 +743,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private final static int add_to_folder = 109;
     private final static int remove_from_folder = 110;
     private final static int community_ungroup = 111;
+    private final static int tswan_hide = 112;
 
     private final static int ARCHIVE_ITEM_STATE_PINNED = 0;
     private final static int ARCHIVE_ITEM_STATE_SHOWED = 1;
@@ -3250,7 +3253,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 super.dispatchDraw(canvas);
                 final boolean doubleGarland = com.th3nekit.finegram.tswan.TswanAppearanceConfig.getGarlandEnabled()
                         && com.th3nekit.finegram.tswan.TswanAppearanceConfig.getGarlandDoubleMode();
-                if (newYearHeader() && doubleGarland) {
+                final boolean cornerFrost = com.th3nekit.finegram.tswan.TswanAppearanceConfig.getCornerDecorEnabled();
+                if (newYearHeader() && doubleGarland && cornerFrost) {
                     if (newYearFrost == null) {
                         newYearFrost = new com.th3nekit.finegram.newyear.FGFrost(this, 16,
                                 com.th3nekit.finegram.newyear.FGFrost.TOP | com.th3nekit.finegram.newyear.FGFrost.LEFT | com.th3nekit.finegram.newyear.FGFrost.RIGHT);
@@ -3274,12 +3278,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
                 final boolean doubleGarland = com.th3nekit.finegram.tswan.TswanAppearanceConfig.getGarlandEnabled()
                         && com.th3nekit.finegram.tswan.TswanAppearanceConfig.getGarlandDoubleMode();
+                final boolean cornerFrost = com.th3nekit.finegram.tswan.TswanAppearanceConfig.getCornerDecorEnabled();
                 if (newYearHeader() && doubleGarland) {
                     final int action = ev.getActionMasked();
                     if (action == MotionEvent.ACTION_DOWN && newYearGarland != null) {
                         newYearGarland.touch(ev.getX(), ev.getY());
                     }
-                    if (newYearFrost != null) {
+                    if (cornerFrost && newYearFrost != null) {
                         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) newYearFrost.melt(ev.getX(), ev.getY());
                         else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) newYearFrost.release();
                     }
@@ -4469,7 +4474,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         undoView.showWithAction(did, UndoView.ACTION_REMOVED_FROM_FOLDER, neverShow.size(), filter, null, null);
                     }
                     hideActionMode(false);
-                } else if (id == pin || id == read || id == delete || id == clear || id == mute || id == archive || id == block || id == archive2 || id == pin2) {
+                } else if (id == pin || id == read || id == delete || id == clear || id == mute || id == archive || id == block || id == archive2 || id == pin2 || id == tswan_hide) {
                     performSelectedDialogsAction(selectedDialogs, id, true, false);
                 }
             }
@@ -7270,6 +7275,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         readItem = otherItem.addSubItem(read, R.drawable.msg_markread, LocaleController.getString(R.string.MarkAsRead));
         clearItem = otherItem.addSubItem(clear, R.drawable.msg_clear, LocaleController.getString(R.string.ClearHistory));
         blockItem = otherItem.addSubItem(block, R.drawable.msg_block, LocaleController.getString(R.string.BlockUser));
+        tswanHideItem = otherItem.addSubItem(tswan_hide, R.drawable.msg_archive_hide, "Спрятать");
 
         muteItem.setOnLongClickListener(e -> {
             performSelectedDialogsAction(selectedDialogs, mute, true, true);
@@ -10197,6 +10203,37 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
             hideActionMode(false);
             return;
+        } else if (action == tswan_hide) {
+            final long selfId = getUserConfig().getClientUserId();
+            final ArrayList<Long> targets = new ArrayList<>(selectedDialogs.size());
+            boolean allHidden = true;
+            for (int a = 0; a < selectedDialogs.size(); a++) {
+                final long did = selectedDialogs.get(a);
+                if (did == 0 || did == selfId) {
+                    continue;
+                }
+                targets.add(did);
+                if (!com.th3nekit.finegram.tswan.TswanHiddenChatsManager.isHidden(currentAccount, did)) {
+                    allHidden = false;
+                }
+            }
+            if (!targets.isEmpty()) {
+                if (allHidden) {
+                    com.th3nekit.finegram.tswan.TswanHiddenChatsManager.unhideAll(currentAccount, targets);
+                    BulletinFactory.of(this).createSimpleBulletin(
+                            R.raw.chats_unhide,
+                            targets.size() == 1 ? "Чат возвращён в список" : "Чаты возвращены: " + targets.size()
+                    ).show();
+                } else {
+                    com.th3nekit.finegram.tswan.TswanHiddenChatsManager.hideAll(currentAccount, targets);
+                    BulletinFactory.of(this).createSimpleBulletin(
+                            R.raw.chats_hide,
+                            targets.size() == 1 ? "Чат перенесён в «Спрятанные»" : "Спрятано чатов: " + targets.size()
+                    ).show();
+                }
+            }
+            hideActionMode(false);
+            return;
         } else if ((action == pin || action == pin2) && canPinCount != 0) {
             if (useLocalPinFlow) {
                 int[] counts = countMainListPins();
@@ -11088,6 +11125,28 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 blockItem.setVisibility(View.GONE);
             } else {
                 blockItem.setVisibility(View.VISIBLE);
+            }
+        }
+        if (tswanHideItem != null) {
+            final long selfId = getUserConfig().getClientUserId();
+            boolean canHideAny = false;
+            boolean allHidden = true;
+            for (int a = 0; a < selectedDialogs.size(); a++) {
+                final long did = selectedDialogs.get(a);
+                if (did == 0 || did == selfId) {
+                    continue;
+                }
+                canHideAny = true;
+                if (!com.th3nekit.finegram.tswan.TswanHiddenChatsManager.isHidden(currentAccount, did)) {
+                    allHidden = false;
+                }
+            }
+            if (!canHideAny) {
+                tswanHideItem.setVisibility(View.GONE);
+            } else {
+                tswanHideItem.setVisibility(View.VISIBLE);
+                tswanHideItem.setText(allHidden ? "Убрать из скрытых" : "Спрятать");
+                tswanHideItem.setIcon(allHidden ? R.drawable.msg_unarchive : R.drawable.msg_archive_hide);
             }
         }
         if (removeFromFolderItem != null) {
@@ -12333,7 +12392,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     @NonNull
     public ArrayList<TLRPC.Dialog> getDialogsArray(int currentAccount, int dialogsType, int folderId, boolean frozen) {
-        final ArrayList<TLRPC.Dialog> visible = com.th3nekit.finegram.privacy.FGShadowbanStore.visibleDialogs(currentAccount,
+        final ArrayList<TLRPC.Dialog> visible = com.th3nekit.finegram.tswan.TswanHiddenChatsManager.filterVisibleDialogs(currentAccount,
                 getDialogsArrayInternal(currentAccount, dialogsType, folderId, frozen));
         if (frozen || initialDialogsType != DIALOGS_TYPE_DEFAULT) {
             return visible;

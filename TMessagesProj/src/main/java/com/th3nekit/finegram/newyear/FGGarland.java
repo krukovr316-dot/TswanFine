@@ -6,16 +6,16 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
-import android.graphics.Shader;
-import android.graphics.Typeface;
 import android.os.SystemClock;
 import android.text.TextPaint;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 
-import androidx.core.graphics.ColorUtils;
+import com.th3nekit.finegram.tswan.TswanAppearanceConfig;
+import com.th3nekit.finegram.tswan.TswanEffectsOverlay;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
@@ -24,9 +24,9 @@ import java.util.Calendar;
 
 public final class FGGarland {
 
-    private static final int[] FESTIVE = {0xFFFF4D4D, 0xFFFFC542, 0xFF3DDC84, 0xFF4DA6FF, 0xFFFF6FD8};
-    private static final int BULBS_PER_SPAN = 5;
     private static final int MAX_BULBS = 64;
+    private static final int IDLE_FRAME_INTERVAL_MS = 32;
+    private static final int ACTIVE_FRAME_INTERVAL_MS = 16;
 
     private final View host;
     private final Paint wire = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -34,119 +34,235 @@ public final class FGGarland {
     private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint signText = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
+    private final Path classicBulbPath = new Path();
     private final RectF rect = new RectF();
     private final float[] bulbX = new float[MAX_BULBS];
     private final float[] bulbY = new float[MAX_BULBS];
-    private final float[] bulbAngle = new float[MAX_BULBS];
+    private final float[] flashBoosts = new float[MAX_BULBS];
     private final long[] flashAt = new long[MAX_BULBS];
-    private final int[] colors = new int[FESTIVE.length];
+    private final int[] bulbCountOut = new int[1];
+
+    private int[] colors;
     private RadialGradient[] glows;
-    private int glowAccent;
+    private float glowShaderRadius;
+    private int cachedAccent;
+    private String cachedPaletteId;
+    private int cachedStyle = TswanEffectsOverlay.GARLAND_STYLE_NEON;
+    private int cachedDensity = 1;
+    private int cachedBrightness = 65;
+    private int cachedAnimMode = 1;
+    private boolean configDirty = true;
+
     private int bulbCount;
-    private long lastInvalidate;
     private boolean firedCheck;
+    private boolean tickScheduled;
+    private boolean screenInteractive = true;
+    private long lastSwayMs;
+    private float swayAngleDeg;
+    private float swayVel;
+    private long eveCheckedAt = -1L;
+    private boolean cachedIsEve;
+
+    private final Runnable appearanceListener;
+    private final Runnable tickRunnable;
 
     public FGGarland(View host) {
         this.host = host;
+        this.appearanceListener = () -> {
+            configDirty = true;
+            refreshConfig(true);
+            if (this.host.isAttachedToWindow() && this.host.getWindowVisibility() == View.VISIBLE) {
+                this.host.invalidate();
+            }
+        };
+        this.tickRunnable = () -> {
+            tickScheduled = false;
+            if (!ApplicationLoader.mainInterfacePaused
+                    && screenInteractive
+                    && this.host.isAttachedToWindow()
+                    && this.host.getWindowVisibility() == View.VISIBLE
+                    && this.host.isShown()) {
+                this.host.invalidate();
+            }
+        };
         wire.setStyle(Paint.Style.STROKE);
-        wire.setStrokeWidth(AndroidUtilities.dp(1.2f));
+        wire.setStrokeWidth(AndroidUtilities.dpf2(1.2f));
         wire.setStrokeCap(Paint.Cap.ROUND);
+        wire.setStrokeJoin(Paint.Join.ROUND);
         signText.setTypeface(AndroidUtilities.bold());
         signText.setTextSize(AndroidUtilities.dp(11));
         signText.setTextAlign(Paint.Align.CENTER);
+        TswanEffectsOverlay.buildClassicBulbPath(classicBulbPath);
+        glowShaderRadius = AndroidUtilities.dpf2(TswanEffectsOverlay.GARLAND_GLOW_SHADER_RADIUS_DP);
+
+        host.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override
+            public void onViewAttachedToWindow(View v) {
+                screenInteractive = TswanEffectsOverlay.isScreenInteractiveSafe(v.getContext());
+                TswanAppearanceConfig.addListener(appearanceListener);
+                configDirty = true;
+                refreshConfig(true);
+            }
+
+            @Override
+            public void onViewDetachedFromWindow(View v) {
+                cancelTick();
+                TswanAppearanceConfig.removeListener(appearanceListener);
+                lastSwayMs = 0L;
+            }
+        });
+        if (host.isAttachedToWindow()) {
+            screenInteractive = TswanEffectsOverlay.isScreenInteractiveSafe(host.getContext());
+            TswanAppearanceConfig.addListener(appearanceListener);
+        }
+        refreshConfig(true);
     }
 
-    private void prepareColors() {
-        int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
-        if (glows != null && accent == glowAccent) return;
-        glowAccent = accent;
-        System.arraycopy(FESTIVE, 0, colors, 0, FESTIVE.length);
-        colors[3] = ColorUtils.blendARGB(accent, 0xFF4DA6FF, 0.25f) | 0xFF000000;
-        glows = new RadialGradient[colors.length];
-        float r = AndroidUtilities.dp(11);
-        for (int i = 0; i < colors.length; i++) {
-            glows[i] = new RadialGradient(0, 0, r, new int[]{ColorUtils.setAlphaComponent(colors[i], 150), ColorUtils.setAlphaComponent(colors[i], 0)}, null, Shader.TileMode.CLAMP);
+    private void cancelTick() {
+        if (tickScheduled) {
+            host.removeCallbacks(tickRunnable);
+            tickScheduled = false;
+        }
+    }
+
+    private void scheduleTick(int delayMs) {
+        if (!tickScheduled) {
+            tickScheduled = true;
+            host.postOnAnimationDelayed(tickRunnable, delayMs);
+        }
+    }
+
+    private void refreshConfig(boolean force) {
+        final int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
+        final float desiredR = AndroidUtilities.dpf2(TswanEffectsOverlay.GARLAND_GLOW_SHADER_RADIUS_DP);
+        if (!force && !configDirty && glows != null && accent == cachedAccent && Math.abs(glowShaderRadius - desiredR) <= 0.5f) {
+            return;
+        }
+        configDirty = false;
+        cachedStyle = TswanEffectsOverlay.getGarlandStyle();
+        cachedDensity = Math.max(0, Math.min(2, TswanAppearanceConfig.getGarlandDensity()));
+        cachedBrightness = Math.max(25, Math.min(100, TswanAppearanceConfig.getGarlandGlowBrightness()));
+        cachedAnimMode = Math.max(0, Math.min(2, TswanAppearanceConfig.getGarlandAnimationMode()));
+        final String palId = TswanAppearanceConfig.getGarlandPaletteId();
+        final boolean needGlowRebuild = glows == null
+                || colors == null
+                || Math.abs(glowShaderRadius - desiredR) > 0.5f
+                || !palId.equals(cachedPaletteId)
+                || ("theme_accent".equals(palId) && cachedAccent != accent);
+        cachedAccent = accent;
+        cachedPaletteId = palId;
+        if (needGlowRebuild) {
+            glowShaderRadius = desiredR;
+            colors = TswanAppearanceConfig.resolveGarlandColors(accent);
+            glows = TswanEffectsOverlay.buildGarlandGlows(colors, glowShaderRadius);
         }
     }
 
     public void draw(Canvas canvas, float left, float right, float top, float alpha, boolean showGarland, boolean showCountdown) {
-        if (alpha <= 0f || right - left < AndroidUtilities.dp(80)) return;
-        prepareColors();
-        long now = SystemClock.uptimeMillis();
-        boolean dark = Theme.isCurrentThemeDark();
-        float time = now / 1000f;
-        float width = right - left;
-        int spans = Math.max(2, Math.round(width / AndroidUtilities.dp(92)));
-        float spanWidth = width / spans;
-        float sag = AndroidUtilities.dp(7);
-        bulbCount = 0;
+        if (alpha <= 0f || right - left < AndroidUtilities.dp(80)) {
+            cancelTick();
+            return;
+        }
         if (showGarland) {
-            wire.setColor(dark ? 0xFF4A5A4A : 0xFF3E5B3E);
-            wire.setAlpha((int) (200 * alpha));
-            path.rewind();
-            path.moveTo(left, top);
-            for (int s = 0; s < spans; s++) {
-                float x0 = left + spanWidth * s;
-                path.quadTo(x0 + spanWidth / 2f, top + sag * 2f, x0 + spanWidth, top);
-            }
-            canvas.drawPath(path, wire);
-            int index = 0;
-            for (int s = 0; s < spans && bulbCount < MAX_BULBS; s++) {
-                float x0 = left + spanWidth * s;
-                for (int k = 0; k < BULBS_PER_SPAN && bulbCount < MAX_BULBS; k++) {
-                    float t = (k + 0.5f) / BULBS_PER_SPAN;
-                    float x = x0 + spanWidth * t;
-                    float y = top + sag * 4f * t * (1f - t);
-                    float slope = sag * 4f * (1f - 2f * t) / spanWidth;
-                    bulbX[bulbCount] = x;
-                    bulbY[bulbCount] = y;
-                    bulbAngle[bulbCount] = (float) Math.toDegrees(Math.atan(slope));
-                    drawBulb(canvas, bulbCount, index++, x, y, time, now, alpha);
-                    bulbCount++;
+            refreshConfig(false);
+        }
+        final long now = SystemClock.uptimeMillis();
+        final float sag = AndroidUtilities.dpf2(8.8f);
+        boolean hasActiveInteraction = false;
+
+        if (showGarland) {
+            // Smooth damped pendulum sway after tap interactions
+            if (Math.abs(swayAngleDeg) > 0.05f || Math.abs(swayVel) > 0.05f) {
+                final float dt = lastSwayMs == 0L ? 0.016f : Math.min(0.05f, Math.max(0.001f, (now - lastSwayMs) / 1000f));
+                final float accel = -42f * swayAngleDeg - 5.2f * swayVel;
+                swayVel += accel * dt;
+                swayAngleDeg += swayVel * dt;
+                if (Math.abs(swayAngleDeg) <= 0.05f && Math.abs(swayVel) <= 0.05f) {
+                    swayAngleDeg = 0f;
+                    swayVel = 0f;
+                } else {
+                    hasActiveInteraction = true;
                 }
             }
-        }
-        if (showCountdown) drawCountdown(canvas, (left + right) / 2f, top + (showGarland ? sag * 2f : 0), alpha);
-        if (NewYear.motion() && now - lastInvalidate > 30) {
-            lastInvalidate = now;
-            host.postInvalidateDelayed(33);
-        }
-    }
+            lastSwayMs = now;
 
-    private void drawBulb(Canvas canvas, int slot, int index, float x, float y, float time, long now, float alpha) {
-        int color = colors[index % colors.length];
-        float wave = 0.5f + 0.5f * (float) Math.sin(time * 2.6f - index * 0.55f);
-        float level = NewYear.motion() ? 0.35f + 0.65f * wave : 0.85f;
-        long since = now - flashAt[slot];
-        if (flashAt[slot] > 0 && since >= 0 && since < 900) level = Math.max(level, 1f - since / 900f * 0.4f) + 0.35f * (1f - since / 900f);
-        level = Math.min(1.35f, level);
-        canvas.save();
-        canvas.translate(x, y);
-        canvas.rotate(bulbAngle[slot]);
-        fill.setShader(glows[index % colors.length]);
-        fill.setAlpha((int) (255 * alpha * Math.min(1f, level * 0.9f)));
-        canvas.drawCircle(0, AndroidUtilities.dp(6), AndroidUtilities.dp(11) * (0.8f + 0.2f * Math.min(1f, level)), fill);
-        fill.setShader(null);
-        fill.setColor(0xFF2C352C);
-        fill.setAlpha((int) (255 * alpha));
-        rect.set(-AndroidUtilities.dp(1.6f), 0, AndroidUtilities.dp(1.6f), AndroidUtilities.dp(2.6f));
-        canvas.drawRoundRect(rect, AndroidUtilities.dp(0.6f), AndroidUtilities.dp(0.6f), fill);
-        int lit = ColorUtils.blendARGB(ColorUtils.blendARGB(color, 0xFF000000, 0.45f), color, Math.min(1f, level));
-        if (level > 1f) lit = ColorUtils.blendARGB(lit, Color.WHITE, (level - 1f) * 1.4f);
-        fill.setColor(lit);
-        fill.setAlpha((int) (255 * alpha));
-        rect.set(-AndroidUtilities.dp(2.6f), AndroidUtilities.dp(2.2f), AndroidUtilities.dp(2.6f), AndroidUtilities.dp(9.4f));
-        canvas.drawOval(rect, fill);
-        fill.setColor(Color.WHITE);
-        fill.setAlpha((int) (150 * alpha * Math.min(1f, level)));
-        canvas.drawCircle(-AndroidUtilities.dp(0.9f), AndroidUtilities.dp(4.6f), AndroidUtilities.dp(0.9f), fill);
-        canvas.restore();
+            // Update per-bulb tap-flash boost array with zero allocations
+            for (int i = 0; i < MAX_BULBS; i++) {
+                final long at = flashAt[i];
+                if (at > 0L) {
+                    final long since = now - at;
+                    if (since < 0L) {
+                        flashBoosts[i] = 0f;
+                        hasActiveInteraction = true;
+                    } else if (since < 900L) {
+                        final float k = 1f - since / 900f;
+                        flashBoosts[i] = 0.62f * k * k;
+                        hasActiveInteraction = true;
+                    } else {
+                        flashAt[i] = 0L;
+                        flashBoosts[i] = 0f;
+                    }
+                } else {
+                    flashBoosts[i] = 0f;
+                }
+            }
+
+            final boolean motionOn = NewYear.motion() && !ApplicationLoader.mainInterfacePaused && screenInteractive;
+            final int activeAnim = motionOn ? cachedAnimMode : 0;
+
+            final boolean needAlphaLayer = alpha < 0.995f;
+            if (needAlphaLayer) {
+                canvas.saveLayerAlpha(left - AndroidUtilities.dp(12), top - AndroidUtilities.dp(8),
+                        right + AndroidUtilities.dp(12), top + sag * 2f + AndroidUtilities.dp(24),
+                        (int) (255 * Math.max(0f, Math.min(1f, alpha))));
+            }
+            bulbCountOut[0] = 0;
+            TswanEffectsOverlay.drawGarlandStripUnified(
+                    canvas, left, right, top, now,
+                    wire, glow, fill, path, classicBulbPath, rect,
+                    glows, glowShaderRadius, colors,
+                    cachedStyle, cachedDensity, cachedBrightness / 100f, activeAnim,
+                    sag, 1.0f, 0, 0,
+                    2, 1.45f, swayAngleDeg, flashBoosts,
+                    bulbX, bulbY, bulbCountOut
+            );
+            bulbCount = bulbCountOut[0];
+            if (needAlphaLayer) {
+                canvas.restore();
+            }
+
+            if (motionOn && host.isAttachedToWindow() && host.getWindowVisibility() == View.VISIBLE && host.isShown()) {
+                if (hasActiveInteraction) {
+                    cancelTick();
+                    scheduleTick(ACTIVE_FRAME_INTERVAL_MS);
+                } else if (cachedAnimMode != 0) {
+                    scheduleTick(IDLE_FRAME_INTERVAL_MS);
+                } else {
+                    cancelTick();
+                }
+            } else {
+                cancelTick();
+            }
+        } else {
+            bulbCount = 0;
+            cancelTick();
+        }
+
+        if (showCountdown) {
+            drawCountdown(canvas, (left + right) / 2f, top + (showGarland ? sag * 2f : 0), alpha);
+        }
     }
 
     private void drawCountdown(Canvas canvas, float cx, float top, float alpha) {
+        final long elapsed = SystemClock.elapsedRealtime();
+        if (eveCheckedAt < 0L || elapsed - eveCheckedAt > 60_000L) {
+            eveCheckedAt = elapsed;
+            Calendar check = Calendar.getInstance();
+            cachedIsEve = check.get(Calendar.MONTH) == Calendar.DECEMBER && check.get(Calendar.DAY_OF_MONTH) == 31;
+        }
+        if (!cachedIsEve) return;
+
         Calendar calendar = Calendar.getInstance();
-        boolean eve = calendar.get(Calendar.MONTH) == Calendar.DECEMBER && calendar.get(Calendar.DAY_OF_MONTH) == 31;
-        if (!eve) return;
         Calendar midnight = (Calendar) calendar.clone();
         midnight.add(Calendar.DAY_OF_MONTH, 1);
         midnight.set(Calendar.HOUR_OF_DAY, 0);
@@ -165,6 +281,7 @@ public final class FGGarland {
         canvas.drawLine(cx - w / 4f, top, cx - w / 4f, y, wire);
         canvas.drawLine(cx + w / 4f, top, cx + w / 4f, y, wire);
         rect.set(cx - w / 2f, y, cx + w / 2f, y + h);
+        fill.setShader(null);
         fill.setColor(0xFFB3261E);
         fill.setAlpha((int) (240 * alpha));
         canvas.drawRoundRect(rect, AndroidUtilities.dp(9), AndroidUtilities.dp(9), fill);
@@ -189,11 +306,12 @@ public final class FGGarland {
     }
 
     public boolean touch(float x, float y) {
-        float radius = AndroidUtilities.dp(16);
+        final float radius = AndroidUtilities.dp(16);
         int hit = -1;
         float best = radius * radius;
         for (int i = 0; i < bulbCount; i++) {
-            float dx = bulbX[i] - x, dy = bulbY[i] + AndroidUtilities.dp(5) - y;
+            float dx = bulbX[i] - x;
+            float dy = bulbY[i] - y;
             float d = dx * dx + dy * dy;
             if (d < best) {
                 best = d;
@@ -201,11 +319,15 @@ public final class FGGarland {
             }
         }
         if (hit < 0) return false;
-        long now = SystemClock.uptimeMillis();
+        final long now = SystemClock.uptimeMillis();
         for (int i = 0; i < bulbCount; i++) {
             int distance = Math.abs(i - hit);
-            if (distance <= 2) flashAt[i] = now + distance * 70L;
+            if (distance <= 2) {
+                flashAt[i] = now + distance * 70L;
+            }
         }
+        // Add subtle gentle sway impulse
+        swayVel += (hit % 2 == 0 ? 1f : -1f) * 34f;
         try {
             host.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
         } catch (Exception ignored) {

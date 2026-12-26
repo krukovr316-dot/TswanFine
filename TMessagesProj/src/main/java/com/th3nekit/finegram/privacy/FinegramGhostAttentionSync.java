@@ -53,10 +53,18 @@ final class FinegramGhostAttentionSync {
         if (reactions) {
             TLRPC.TL_messages_getUnreadReactions req = new TLRPC.TL_messages_getUnreadReactions();
             req.peer = controller.getInputPeer(dialogId);
+            if (req.peer == null || req.peer instanceof TLRPC.TL_inputPeerEmpty) {
+                finish(null);
+                return;
+            }
             req.limit = 100;
             req.offset_id = offsetId;
             if (topicId != 0 && controller.isMonoForum(dialogId)) {
                 req.saved_peer_id = controller.getInputPeer(topicId);
+                if (req.saved_peer_id == null || req.saved_peer_id instanceof TLRPC.TL_inputPeerEmpty) {
+                    finish(null);
+                    return;
+                }
                 req.flags |= 2;
             } else if (topicId != 0) {
                 req.top_msg_id = (int) topicId;
@@ -70,6 +78,10 @@ final class FinegramGhostAttentionSync {
             }
             TLRPC.TL_messages_getUnreadMentions req = new TLRPC.TL_messages_getUnreadMentions();
             req.peer = controller.getInputPeer(dialogId);
+            if (req.peer == null || req.peer instanceof TLRPC.TL_inputPeerEmpty) {
+                finish(null);
+                return;
+            }
             req.limit = 100;
             req.offset_id = offsetId;
             if (topicId != 0) {
@@ -117,7 +129,11 @@ final class FinegramGhostAttentionSync {
         if (finished) return;
         finished = true;
         AndroidUtilities.cancelRunOnUIThread(timeout);
-        if (requestId != 0) ConnectionsManager.getInstance(account).cancelRequest(requestId, true);
+        if (requestId != 0) {
+            int id = requestId;
+            requestId = 0;
+            ConnectionsManager.getInstance(account).cancelRequest(id, true);
+        }
         onComplete.accept(result);
     }
 }

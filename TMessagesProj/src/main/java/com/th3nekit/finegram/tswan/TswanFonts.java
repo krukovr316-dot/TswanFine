@@ -83,28 +83,68 @@ public final class TswanFonts {
     private static final HashMap<String, Typeface> origSystemMap = new HashMap<>();
     private static boolean hiddenApiDone = false;
 
+    private static volatile String cachedFontId;
+    private static volatile FontOption cachedOption;
+    private static volatile boolean prefListenerRegistered = false;
+    private static final SharedPreferences.OnSharedPreferenceChangeListener FONT_PREF_LISTENER = (prefs, key) -> {
+        if (key == null || "TSWAN_UiFontId".equals(key)) {
+            refreshSavedFontCache(prefs);
+        }
+    };
+
     private TswanFonts() {
     }
 
+    private static void refreshSavedFontCache(SharedPreferences prefs) {
+        try {
+            String id = prefs != null ? prefs.getString("TSWAN_UiFontId", FONT_DEFAULT) : FONT_DEFAULT;
+            if (TextUtils.isEmpty(id)) {
+                id = FONT_DEFAULT;
+            }
+            cachedFontId = id;
+            cachedOption = findOption(id);
+        } catch (Throwable e) {
+            cachedFontId = FONT_DEFAULT;
+            cachedOption = OPTIONS.get(0);
+        }
+    }
+
     /**
-     * Reads the selected font ID directly from SharedPreferences without initializing
-     * TswanAppearanceConfig or Theme (safe during early ApplicationLoader.onCreate).
+     * Reads the selected font ID from an in-memory cache backed by SharedPreferences
+     * without initializing TswanAppearanceConfig or Theme (safe during early ApplicationLoader.onCreate).
      */
     private static String getSavedUiFontId() {
+        String id = cachedFontId;
+        if (id != null) {
+            return id;
+        }
         try {
             if (ApplicationLoader.applicationContext == null) {
                 return FONT_DEFAULT;
             }
-            SharedPreferences p = ApplicationLoader.applicationContext
-                    .getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
-            String id = p.getString("TSWAN_UiFontId", FONT_DEFAULT);
-            return TextUtils.isEmpty(id) ? FONT_DEFAULT : id;
+            synchronized (LOCK) {
+                if (cachedFontId != null) {
+                    return cachedFontId;
+                }
+                SharedPreferences p = ApplicationLoader.applicationContext
+                        .getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
+                if (!prefListenerRegistered) {
+                    p.registerOnSharedPreferenceChangeListener(FONT_PREF_LISTENER);
+                    prefListenerRegistered = true;
+                }
+                refreshSavedFontCache(p);
+                return cachedFontId != null ? cachedFontId : FONT_DEFAULT;
+            }
         } catch (Throwable e) {
             return FONT_DEFAULT;
         }
     }
 
     public static FontOption currentOption() {
+        FontOption opt = cachedOption;
+        if (opt != null && cachedFontId != null) {
+            return opt;
+        }
         return findOption(getSavedUiFontId());
     }
 
@@ -214,6 +254,17 @@ public final class TswanFonts {
      */
     public static void initOnAppStart() {
         try {
+            if (ApplicationLoader.applicationContext != null) {
+                synchronized (LOCK) {
+                    SharedPreferences p = ApplicationLoader.applicationContext
+                            .getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
+                    if (!prefListenerRegistered) {
+                        p.registerOnSharedPreferenceChangeListener(FONT_PREF_LISTENER);
+                        prefListenerRegistered = true;
+                    }
+                    refreshSavedFontCache(p);
+                }
+            }
             if (FGCustomFont.isActive()) {
                 return;
             }
@@ -250,6 +301,10 @@ public final class TswanFonts {
 
     public static void applyCurrentFont(boolean rebuildUi) {
         try {
+            if (ApplicationLoader.applicationContext != null) {
+                refreshSavedFontCache(ApplicationLoader.applicationContext
+                        .getSharedPreferences("mainconfig", Activity.MODE_PRIVATE));
+            }
             if (FGCustomFont.isActive()) {
                 return;
             }

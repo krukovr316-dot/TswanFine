@@ -470,6 +470,15 @@ public class ConnectionsManager extends BaseController {
                 } else if (onCompleteTimestamp != null) {
                     Utilities.stageQueue.postRunnable(() -> onCompleteTimestamp.run(ghostAnswer, null, 0));
                 }
+            } else if (onComplete != null || onCompleteTimestamp != null) {
+                final TLRPC.TL_error ghostError = new TLRPC.TL_error();
+                ghostError.code = 0;
+                ghostError.text = "GHOST_DROPPED";
+                if (onComplete != null) {
+                    Utilities.stageQueue.postRunnable(() -> onComplete.run(null, ghostError));
+                } else {
+                    Utilities.stageQueue.postRunnable(() -> onCompleteTimestamp.run(null, ghostError, 0));
+                }
             }
             return;
         }
@@ -490,6 +499,15 @@ public class ConnectionsManager extends BaseController {
                     Utilities.stageQueue.postRunnable(() -> onComplete.run(ghostAnswer, null));
                 } else if (onCompleteTimestamp != null) {
                     Utilities.stageQueue.postRunnable(() -> onCompleteTimestamp.run(ghostAnswer, null, 0));
+                }
+            } else if (onComplete != null || onCompleteTimestamp != null) {
+                final TLRPC.TL_error ghostError = new TLRPC.TL_error();
+                ghostError.code = 0;
+                ghostError.text = "GHOST_DROPPED";
+                if (onComplete != null) {
+                    Utilities.stageQueue.postRunnable(() -> onComplete.run(null, ghostError));
+                } else {
+                    Utilities.stageQueue.postRunnable(() -> onCompleteTimestamp.run(null, ghostError, 0));
                 }
             }
             return;

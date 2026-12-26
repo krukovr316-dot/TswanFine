@@ -14,10 +14,7 @@ import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 
 import java.io.File;
-import java.util.AbstractMap;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -190,27 +187,33 @@ public final class TswanTrackSpeedManager {
         if (context == null) {
             return;
         }
-        List<Map.Entry<String, Float>> snapshot;
+        final String[] keys;
+        final float[] values;
         synchronized (LOCK) {
             if (!loaded) {
                 return;
             }
-            snapshot = new ArrayList<>(trackSpeeds.size());
+            int size = trackSpeeds.size();
+            keys = new String[size];
+            values = new float[size];
+            int idx = 0;
             for (Map.Entry<String, Float> entry : trackSpeeds.entrySet()) {
-                snapshot.add(new AbstractMap.SimpleEntry<>(entry.getKey(), entry.getValue()));
+                keys[idx] = entry.getKey();
+                values[idx] = entry.getValue();
+                idx++;
             }
         }
         try {
             SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Activity.MODE_PRIVATE);
-            if (snapshot.isEmpty()) {
+            if (keys.length == 0) {
                 prefs.edit().remove(KEY_SPEEDS_JSON).apply();
                 return;
             }
             JSONArray array = new JSONArray();
-            for (Map.Entry<String, Float> entry : snapshot) {
+            for (int i = 0; i < keys.length; i++) {
                 JSONArray pair = new JSONArray();
-                pair.put(entry.getKey());
-                pair.put((double) entry.getValue());
+                pair.put(keys[i]);
+                pair.put((double) values[i]);
                 array.put(pair);
             }
             prefs.edit().putString(KEY_SPEEDS_JSON, array.toString()).apply();

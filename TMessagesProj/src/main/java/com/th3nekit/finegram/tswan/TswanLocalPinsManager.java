@@ -35,6 +35,16 @@ public final class TswanLocalPinsManager {
     private static volatile boolean loaded = false;
     private static final Map<String, ArrayList<Long>> pinLists = new HashMap<>();
     private static final Map<String, Map<Long, Integer>> orderMaps = new HashMap<>();
+    private static volatile Map<String, Map<Long, Integer>> orderMapsSnapshot = Collections.emptyMap();
+    private static final String[] MAIN_FOLDER_KEYS = new String[UserConfig.MAX_ACCOUNT_COUNT];
+    private static final String[] ARCHIVE_FOLDER_KEYS = new String[UserConfig.MAX_ACCOUNT_COUNT];
+
+    static {
+        for (int i = 0; i < UserConfig.MAX_ACCOUNT_COUNT; i++) {
+            MAIN_FOLDER_KEYS[i] = KEY_PREFIX + i + "_0";
+            ARCHIVE_FOLDER_KEYS[i] = KEY_PREFIX + i + "_1";
+        }
+    }
 
     private TswanLocalPinsManager() {
     }
@@ -63,15 +73,13 @@ public final class TswanLocalPinsManager {
         if (!isValidArgs(account, folderId) || dialogId == 0) {
             return -1;
         }
-        synchronized (LOCK) {
-            ensureLoadedLocked();
-            Map<Long, Integer> map = orderMaps.get(makeKey(account, folderId));
-            if (map == null) {
-                return -1;
-            }
-            Integer order = map.get(dialogId);
-            return order != null ? order : -1;
+        Map<String, Map<Long, Integer>> snapshot = loaded ? orderMapsSnapshot : loadAndGetOrderSnapshot();
+        Map<Long, Integer> map = snapshot.get(makeKey(account, folderId));
+        if (map == null) {
+            return -1;
         }
+        Integer order = map.get(dialogId);
+        return order != null ? order : -1;
     }
 
     /**
@@ -83,10 +91,15 @@ public final class TswanLocalPinsManager {
         if (!isValidArgs(account, folderId)) {
             return Collections.emptyMap();
         }
+        Map<String, Map<Long, Integer>> snapshot = loaded ? orderMapsSnapshot : loadAndGetOrderSnapshot();
+        Map<Long, Integer> map = snapshot.get(makeKey(account, folderId));
+        return map != null ? map : Collections.emptyMap();
+    }
+
+    private static Map<String, Map<Long, Integer>> loadAndGetOrderSnapshot() {
         synchronized (LOCK) {
             ensureLoadedLocked();
-            Map<Long, Integer> map = orderMaps.get(makeKey(account, folderId));
-            return map != null ? map : Collections.emptyMap();
+            return orderMapsSnapshot;
         }
     }
 
@@ -182,6 +195,7 @@ public final class TswanLocalPinsManager {
             if (list.isEmpty()) {
                 pinLists.remove(key);
                 orderMaps.remove(key);
+                publishOrderSnapshotLocked();
             } else {
                 rebuildOrderMapLocked(key, list);
             }
@@ -229,6 +243,7 @@ public final class TswanLocalPinsManager {
                     pinLists.remove(key);
                     orderMaps.remove(key);
                 }
+                publishOrderSnapshotLocked();
             }
             commitBatchLocked(keysToSave, keysToRemove);
             return true;
@@ -258,19 +273,32 @@ public final class TswanLocalPinsManager {
     }
 
     private static String makeKey(int account, int folderId) {
+        if (folderId == 0) {
+            return MAIN_FOLDER_KEYS[account];
+        }
+        if (folderId == 1) {
+            return ARCHIVE_FOLDER_KEYS[account];
+        }
         return KEY_PREFIX + account + "_" + folderId;
     }
 
     private static void rebuildOrderMapLocked(String key, ArrayList<Long> list) {
         if (list == null || list.isEmpty()) {
             orderMaps.remove(key);
-            return;
+        } else {
+            HashMap<Long, Integer> map = new HashMap<>(list.size() * 2);
+            for (int i = 0, n = list.size(); i < n; i++) {
+                map.put(list.get(i), i);
+            }
+            orderMaps.put(key, Collections.unmodifiableMap(map));
         }
-        HashMap<Long, Integer> map = new HashMap<>(list.size() * 2);
-        for (int i = 0, n = list.size(); i < n; i++) {
-            map.put(list.get(i), i);
-        }
-        orderMaps.put(key, Collections.unmodifiableMap(map));
+        publishOrderSnapshotLocked();
+    }
+
+    private static void publishOrderSnapshotLocked() {
+        orderMapsSnapshot = orderMaps.isEmpty()
+                ? Collections.emptyMap()
+                : Collections.unmodifiableMap(new HashMap<>(orderMaps));
     }
 
     private static SharedPreferences getPrefsLocked() {
@@ -326,10 +354,15 @@ public final class TswanLocalPinsManager {
                     }
                     if (!list.isEmpty()) {
                         pinLists.put(key, list);
-                        rebuildOrderMapLocked(key, list);
+                        HashMap<Long, Integer> map = new HashMap<>(list.size() * 2);
+                        for (int i = 0, n = list.size(); i < n; i++) {
+                            map.put(list.get(i), i);
+                        }
+                        orderMaps.put(key, Collections.unmodifiableMap(map));
                     }
                 }
             }
+            publishOrderSnapshotLocked();
             loaded = true;
         } catch (Throwable t) {
             FileLog.e(t);

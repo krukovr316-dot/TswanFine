@@ -29,7 +29,7 @@ import androidx.recyclerview.widget.DefaultItemAnimator;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.th3nekit.finegram.privacy.FGShadowbanStore;
+import com.th3nekit.finegram.tswan.TswanHiddenChatsManager;
 
 import org.telegram.PhoneFormat.PhoneFormat;
 import org.telegram.SQLite.SQLiteCursor;
@@ -132,7 +132,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
     private final ArrayList<MessageObject> searchForumResultMessages = new ArrayList<>();
     private final ArrayList<MessageObject> searchResultMessages = new ArrayList<>();
     private MessageObject lastMessagesSearchMessage;
-    private long hiddenChatsRevision = FGShadowbanStore.revision();
+    private long hiddenChatsRevision = TswanHiddenChatsManager.getRevision();
     private final ArrayList<String> searchResultHashtags = new ArrayList<>();
     public final ArrayList<TLRPC.TL_sponsoredPeer> sponsoredPeers = new ArrayList<>();
     private final HashSet<byte[]> seenSponsoredPeers = new HashSet<>();
@@ -257,7 +257,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
             HintDialogCell cell = (HintDialogCell) holder.itemView;
 
-            TLRPC.TL_topPeer peer = FGShadowbanStore.visibleHints(MediaDataController.getInstance(currentAccount).hints).get(position);
+            TLRPC.TL_topPeer peer = TswanHiddenChatsManager.visibleHints(currentAccount, MediaDataController.getInstance(currentAccount).hints).get(position);
             TLRPC.Dialog dialog = new TLRPC.TL_dialog();
             TLRPC.Chat chat = null;
             TLRPC.User user = null;
@@ -284,12 +284,12 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
 
         @Override
         public int getItemCount() {
-            return FGShadowbanStore.visibleHints(MediaDataController.getInstance(currentAccount).hints).size();
+            return TswanHiddenChatsManager.visibleHints(currentAccount, MediaDataController.getInstance(currentAccount).hints).size();
         }
     }
 
     private boolean filter(Object obj) {
-        if (FGShadowbanStore.hidesSearchResult(obj)) {
+        if (TswanHiddenChatsManager.hidesSearchResult(currentAccount, obj)) {
             return false;
         }
         if (dialogsType != DialogsActivity.DIALOGS_TYPE_START_ATTACH_BOT) {
@@ -315,7 +315,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
     }
 
     public void refreshHiddenChats() {
-        long revision = FGShadowbanStore.revision();
+        long revision = TswanHiddenChatsManager.getRevision();
         if (hiddenChatsRevision == revision) {
             return;
         }
@@ -327,11 +327,11 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                 searchResultNames.remove(i);
             }
         }
-        searchAdapterHelper.getGlobalSearch().removeIf(FGShadowbanStore::hidesSearchResult);
-        searchAdapterHelper.getLocalServerSearch().removeIf(FGShadowbanStore::hidesSearchResult);
-        searchAdapterHelper.getPhoneSearch().removeIf(FGShadowbanStore::hidesSearchResult);
-        searchResultMessages.removeIf(message -> FGShadowbanStore.hidesDialog(currentAccount, message.getDialogId()));
-        sponsoredPeers.removeIf(peer -> FGShadowbanStore.hidesSearchResult(peer.peer));
+        searchAdapterHelper.getGlobalSearch().removeIf(obj -> TswanHiddenChatsManager.hidesSearchResult(currentAccount, obj));
+        searchAdapterHelper.getLocalServerSearch().removeIf(obj -> TswanHiddenChatsManager.hidesSearchResult(currentAccount, obj));
+        searchAdapterHelper.getPhoneSearch().removeIf(obj -> TswanHiddenChatsManager.hidesSearchResult(currentAccount, obj));
+        searchResultMessages.removeIf(message -> TswanHiddenChatsManager.isHidden(currentAccount, message.getDialogId()));
+        sponsoredPeers.removeIf(peer -> TswanHiddenChatsManager.hidesSearchResult(currentAccount, peer.peer));
         notifyDataSetChanged();
         if (!TextUtils.isEmpty(lastSearchText)) {
             searchDialogs(lastSearchText, folderId, lastAllowPublicPosts, true);
@@ -666,7 +666,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                         for (int a = 0; a < res.messages.size(); a++) {
                             TLRPC.Message message = res.messages.get(a);
                             long did = MessageObject.getDialogId(message);
-                            if (FGShadowbanStore.hidesDialog(currentAccount, did)) {
+                            if (TswanHiddenChatsManager.isHidden(currentAccount, did)) {
                                 continue;
                             }
                             int maxId = MessagesController.getInstance(currentAccount).deletedHistory.get(did);
@@ -1223,7 +1223,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                         MessagesController.getInstance(currentAccount).putUsers(r.users, true);
                         MessagesController.getInstance(currentAccount).putChats(r.chats, true);
                         for (TLRPC.TL_sponsoredPeer peer : r.peers) {
-                            if (!FGShadowbanStore.hidesSearchResult(peer.peer)) {
+                            if (!TswanHiddenChatsManager.hidesSearchResult(currentAccount, peer.peer)) {
                                 sponsoredPeers.add(peer);
                             }
                         }
@@ -1793,7 +1793,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
     }
 
     private boolean hasHints() {
-        return !searchWas && !FGShadowbanStore.visibleHints(MediaDataController.getInstance(currentAccount).hints).isEmpty() && (dialogsType != DialogsActivity.DIALOGS_TYPE_START_ATTACH_BOT || dialogsActivity.allowUsers);
+        return !searchWas && !TswanHiddenChatsManager.visibleHints(currentAccount, MediaDataController.getInstance(currentAccount).hints).isEmpty() && (dialogsType != DialogsActivity.DIALOGS_TYPE_START_ATTACH_BOT || dialogsActivity.allowUsers);
     }
 
     private int messagesSectionPosition = -1;
@@ -2419,7 +2419,9 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             filteredRecentSearchObjects.clear();
             final int count = recentSearchObjects.size();
             for (int i = 0; i < count; ++i) {
-                if (delegate != null && delegate.getSearchForumDialogId() == recentSearchObjects.get(i).did || !filter(recentSearchObjects.get(i).object)) {
+                if (delegate != null && delegate.getSearchForumDialogId() == recentSearchObjects.get(i).did
+                        || TswanHiddenChatsManager.isHidden(currentAccount, recentSearchObjects.get(i).did)
+                        || !filter(recentSearchObjects.get(i).object)) {
                     continue;
                 }
                 filteredRecentSearchObjects.add(recentSearchObjects.get(i));
@@ -2433,7 +2435,9 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             if (obj == null || obj.object == null) {
                 continue;
             }
-            if (delegate != null && delegate.getSearchForumDialogId() == obj.did || !filter(recentSearchObjects.get(i).object)) {
+            if (delegate != null && delegate.getSearchForumDialogId() == obj.did
+                    || TswanHiddenChatsManager.isHidden(currentAccount, obj.did)
+                    || !filter(recentSearchObjects.get(i).object)) {
                 continue;
             }
             String title = null, username = null;

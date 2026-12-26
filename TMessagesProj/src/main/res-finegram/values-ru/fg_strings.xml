@@ -1320,4 +1320,22 @@
     <string name="TswanAppIcon_MidnightMagenta">Полночная маджента</string>
     <string name="TswanAppIcon_MidnightCoral">Полночный коралл</string>
     <string name="TswanAppIcon_MidnightIce">Полночный лёд</string>
+    <string name="TswanAppIcon_CyanCyber">Циановый кибер</string>
+    <string name="TswanAppIcon_LimeCyber">Лаймовый кибер</string>
+    <string name="TswanAppIcon_GoldCyber">Золотой кибер</string>
+    <string name="TswanAppIcon_SapphireEclipse">Сапфировое затмение</string>
+    <string name="TswanAppIcon_EmeraldEclipse">Изумрудное затмение</string>
+    <string name="TswanAppIcon_AmethystEclipse">Аметистовое затмение</string>
+    <string name="TswanAppIcon_DoubleCyan">Двойной циан</string>
+    <string name="TswanAppIcon_DoubleViolet">Двойной фиолет</string>
+    <string name="TswanAppIcon_DoubleLime">Двойной лайм</string>
+    <string name="TswanAppIcon_PlasmaViolet">Фиолетовая плазма</string>
+    <string name="TswanAppIcon_FrostCore">Ледяное ядро</string>
+    <string name="TswanAppIcon_SolarGold">Солнечное золото</string>
+    <string name="TswanAppIcon_GlassCubeCyan">Циановый куб</string>
+    <string name="TswanAppIcon_GlassCubeViolet">Фиолетовый куб</string>
+    <string name="TswanAppIcon_GlassCubeEmerald">Изумрудный куб</string>
+    <string name="TswanAppIcon_SynthwaveCyan">Синтвейв циан</string>
+    <string name="TswanAppIcon_SynthwaveViolet">Синтвейв фиолет</string>
+    <string name="TswanAppIcon_LaserGold">Лазерное золото</string>
 </resources>

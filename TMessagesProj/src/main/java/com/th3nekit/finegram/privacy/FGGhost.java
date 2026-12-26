@@ -27,6 +27,8 @@ public final class FGGhost {
     private static final Set<TLObject> replyReads = Collections.synchronizedSet(
             Collections.newSetFromMap(new WeakHashMap<>()));
     private static final long[] lastOfflineAfterSendAt = new long[org.telegram.messenger.UserConfig.MAX_ACCOUNT_COUNT];
+    private static final boolean[] pendingOfflineAfterSend = new boolean[org.telegram.messenger.UserConfig.MAX_ACCOUNT_COUNT];
+    private static final Runnable[] offlineAfterSendRunnables = new Runnable[org.telegram.messenger.UserConfig.MAX_ACCOUNT_COUNT];
     private static final long[] lastEnsureOfflineAt = new long[org.telegram.messenger.UserConfig.MAX_ACCOUNT_COUNT];
 
     public static final class SendContext {
@@ -69,7 +71,7 @@ public final class FGGhost {
 
     public static void syncAllAccountsOnlineState() {
         final boolean hideOnline = shouldHideOnline();
-        Utilities.globalQueue.postRunnable(() -> {
+        Utilities.stageQueue.postRunnable(() -> {
             for (int a = 0; a < org.telegram.messenger.UserConfig.MAX_ACCOUNT_COUNT; a++) {
                 try {
                     if (!org.telegram.messenger.UserConfig.getInstance(a).isClientActivated()) {
@@ -118,14 +120,14 @@ public final class FGGhost {
         }
         final long now = android.os.SystemClock.elapsedRealtime();
         synchronized (lastEnsureOfflineAt) {
-            if (now - lastEnsureOfflineAt[account] < 3000L) {
+            if (lastEnsureOfflineAt[account] != 0L && now - lastEnsureOfflineAt[account] < 3000L) {
                 return;
             }
             lastEnsureOfflineAt[account] = now;
         }
-        Utilities.globalQueue.postRunnable(() -> {
+        Utilities.stageQueue.postRunnable(() -> {
             try {
-                if (!org.telegram.messenger.UserConfig.getInstance(account).isClientActivated()) {
+                if (!shouldHideOnline() || !org.telegram.messenger.UserConfig.getInstance(account).isClientActivated()) {
                     return;
                 }
                 org.telegram.messenger.MessagesController.getInstance(account).syncGhostOnlineState(true);
@@ -137,6 +139,9 @@ public final class FGGhost {
 
     private static void sendOfflineStatus(int account) {
         try {
+            if (!org.telegram.messenger.UserConfig.getInstance(account).isClientActivated()) {
+                return;
+            }
             final TL_account.updateStatus offline = new TL_account.updateStatus();
             offline.offline = true;
             ConnectionsManager.getInstance(account).sendRequest(offline, (response, error) -> {});
@@ -221,9 +226,9 @@ public final class FGGhost {
     }
 
     public static int decide(TLObject request) {
+        if (request == null) return PASS;
         if (attentionReads.remove(request)) return PASS;
         if (replyReads.remove(request)) return PASS;
-        if (request == null) return PASS;
 
         if (isStoryView(request)) {
             if (FinegramPrivacyConfig.INSTANCE.getStealthStoryView()) {
@@ -233,6 +238,7 @@ public final class FGGhost {
                     && (FGGhostExceptions.empty() || !FGGhostExceptions.excluded(peerOf(request)))) {
                 return DROP;
             }
+            return PASS;
         }
 
         if (!on()) return PASS;
@@ -253,9 +259,6 @@ public final class FGGhost {
             return DROP;
         }
         if (FinegramPrivacyConfig.INSTANCE.getGhostHideTyping() && isTyping(request)) {
-            return DROP;
-        }
-        if (FinegramPrivacyConfig.INSTANCE.getGhostHideStoryViews() && isStoryView(request)) {
             return DROP;
         }
         return PASS;
@@ -283,18 +286,21 @@ public final class FGGhost {
     }
 
     public static TLObject fakeAnswer(TLObject request) {
-        if (isStoryView(request)
+        if (request instanceof TL_stories.TL_stories_readStories) {
+            return new org.telegram.tgnet.Vector<>(org.telegram.tgnet.Vector.Int::TLDeserialize);
+        }
+        if (request instanceof TL_stories.TL_stories_incrementStoryViews
                 || request instanceof TL_account.updateStatus
                 || isTyping(request)
                 || request instanceof TLRPC.TL_channels_readHistory
                 || request instanceof TLRPC.TL_channels_readMessageContents
                 || request instanceof TLRPC.TL_messages_readEncryptedHistory
-                || request instanceof TLRPC.TL_messages_readDiscussion) {
+                || request instanceof TLRPC.TL_messages_readDiscussion
+                || request instanceof TLRPC.TL_messages_readSavedHistory) {
             return new TLRPC.TL_boolTrue();
         }
         if (request instanceof TLRPC.TL_messages_readHistory
-                || request instanceof TLRPC.TL_messages_readMessageContents
-                || request instanceof TLRPC.TL_messages_readSavedHistory) {
+                || request instanceof TLRPC.TL_messages_readMessageContents) {
             TLRPC.TL_messages_affectedMessages affected = new TLRPC.TL_messages_affectedMessages();
             affected.pts = -1;
             affected.pts_count = 0;
@@ -390,25 +396,64 @@ public final class FGGhost {
         }
 
         if (shouldOfflineAfterSend()) {
-            final long now = android.os.SystemClock.elapsedRealtime();
-            boolean shouldFire;
-            synchronized (lastOfflineAfterSendAt) {
-                shouldFire = (now - lastOfflineAfterSendAt[account]) >= 250L;
-                if (shouldFire) {
-                    lastOfflineAfterSendAt[account] = now;
-                }
+            scheduleOfflineAfterSend(account);
+        }
+    }
+
+    private static void scheduleOfflineAfterSend(int account) {
+        final long now = android.os.SystemClock.elapsedRealtime();
+        final boolean fireNow;
+        final long delayMs;
+        final Runnable task;
+        final Runnable cancelPrev;
+        synchronized (lastOfflineAfterSendAt) {
+            final long last = lastOfflineAfterSendAt[account];
+            final long elapsed = now - last;
+            if (last == 0L || elapsed >= 250L) {
+                lastOfflineAfterSendAt[account] = now;
+                pendingOfflineAfterSend[account] = false;
+                cancelPrev = offlineAfterSendRunnables[account];
+                offlineAfterSendRunnables[account] = null;
+                fireNow = true;
+                delayMs = 0L;
+            } else if (!pendingOfflineAfterSend[account]) {
+                pendingOfflineAfterSend[account] = true;
+                cancelPrev = null;
+                fireNow = false;
+                delayMs = Math.max(50L, 250L - elapsed);
+            } else {
+                return;
             }
-            if (shouldFire) {
-                Utilities.globalQueue.postRunnable(() -> {
-                    try {
-                        if (shouldHideOnline()) {
-                            org.telegram.messenger.MessagesController.getInstance(account).syncGhostOnlineState(true);
-                        }
-                        sendOfflineStatus(account);
-                    } catch (Throwable ignored) {
+            task = () -> {
+                if (!fireNow) {
+                    synchronized (lastOfflineAfterSendAt) {
+                        pendingOfflineAfterSend[account] = false;
+                        offlineAfterSendRunnables[account] = null;
+                        lastOfflineAfterSendAt[account] = android.os.SystemClock.elapsedRealtime();
                     }
-                });
+                }
+                try {
+                    if (!shouldOfflineAfterSend() || !org.telegram.messenger.UserConfig.getInstance(account).isClientActivated()) {
+                        return;
+                    }
+                    if (shouldHideOnline()) {
+                        org.telegram.messenger.MessagesController.getInstance(account).syncGhostOnlineState(true);
+                    }
+                    sendOfflineStatus(account);
+                } catch (Throwable ignored) {
+                }
+            };
+            if (!fireNow) {
+                offlineAfterSendRunnables[account] = task;
             }
+        }
+        if (cancelPrev != null) {
+            Utilities.stageQueue.cancelRunnable(cancelPrev);
+        }
+        if (fireNow) {
+            Utilities.stageQueue.postRunnable(task);
+        } else {
+            Utilities.stageQueue.postRunnable(task, delayMs);
         }
     }
 
@@ -433,7 +478,7 @@ public final class FGGhost {
                 return;
             }
             final TLRPC.InputPeer inputPeer = mc.getInputPeer(dialogId);
-            if (inputPeer == null) {
+            if (inputPeer == null || inputPeer instanceof TLRPC.TL_inputPeerEmpty) {
                 return;
             }
             final TLRPC.Dialog dialog = mc.dialogs_dict.get(dialogId);

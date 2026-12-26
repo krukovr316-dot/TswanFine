@@ -272,7 +272,7 @@ public class ApplicationLoader extends Application {
         SharedPrefsHelper.init(applicationContext);
 
         try {
-            com.th3nekit.finegram.privacy.FGShadowbanStore.preload();
+            com.th3nekit.finegram.tswan.TswanHiddenChatsManager.preload();
         } catch (Throwable ignored) {
         }
 

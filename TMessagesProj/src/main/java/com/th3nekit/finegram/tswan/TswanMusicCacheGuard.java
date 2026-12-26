@@ -1,5 +1,7 @@
 package com.th3nekit.finegram.tswan;
 
+import android.os.SystemClock;
+
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.LocaleController;
 import org.telegram.ui.CacheControlActivity;
@@ -25,6 +27,9 @@ import java.io.File;
 public final class TswanMusicCacheGuard {
 
     private static final String AUDIO_DIR_SEGMENT = "Telegram Audio";
+    private static final long AUDIO_DIR_CACHE_TTL_MS = 5000L;
+    private static volatile String cachedAudioDirPath;
+    private static volatile long cachedAudioDirAt;
 
     private static final String[] PROTECTED_EXTENSIONS = {
             ".mp3",
@@ -87,8 +92,17 @@ public final class TswanMusicCacheGuard {
             return false;
         }
         try {
-            File audioDir = FileLoader.checkDirectory(FileLoader.MEDIA_DIR_AUDIO);
-            if (audioDir != null && isSameOrInsideDir(path, audioDir.getPath())) {
+            final long now = SystemClock.elapsedRealtime();
+            String audioPath = cachedAudioDirPath;
+            if (audioPath == null || now - cachedAudioDirAt >= AUDIO_DIR_CACHE_TTL_MS) {
+                File audioDir = FileLoader.checkDirectory(FileLoader.MEDIA_DIR_AUDIO);
+                audioPath = audioDir != null ? audioDir.getPath() : null;
+                if (audioPath != null) {
+                    cachedAudioDirPath = audioPath;
+                    cachedAudioDirAt = now;
+                }
+            }
+            if (audioPath != null && isSameOrInsideDir(path, audioPath)) {
                 return true;
             }
         } catch (Throwable ignore) {

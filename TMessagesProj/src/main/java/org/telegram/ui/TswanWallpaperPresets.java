@@ -163,7 +163,7 @@ public final class TswanWallpaperPresets {
                     new int[]{0xFFFBBF24, 0xFFFB923C, 0xFF2DD4BF, 0xFF38BDF8},
                     MOTIF_COSMIC_CATS),
 
-            // === Extra stylish series (3) ===
+            // === Extra stylish series (5) ===
             new Preset("music_beats", "Music & Beats", CATEGORY_EXTRA, "Ещё", true,
                     new int[]{0xFF000000},
                     new int[]{0xFFFF2E63, 0xFFEC4899, 0xFFA855F7, 0xFF6366F1},
@@ -175,6 +175,32 @@ public final class TswanWallpaperPresets {
             new Preset("gold_luxury_pattern", "Gold Luxury Pattern", CATEGORY_EXTRA, "Ещё", true,
                     new int[]{0xFF050507},
                     new int[]{0xFFFDE68A, 0xFFF59E0B, 0xFFD97706, 0xFFFEF3C7},
+                    MOTIF_LUXURY),
+
+            // === v1.2.0 new neon doodle presets (6) ===
+            new Preset("crimson_sakura", "Crimson Sakura", CATEGORY_CRIMSON, "TswanFine", true,
+                    new int[]{0xFF0A0308, 0xFF1F0714, 0xFF080206},
+                    new int[]{0xFFFF4D8D, 0xFFFF99C2, 0xFFFF1E56, 0xFFF472B6},
+                    MOTIF_MAGIC),
+            new Preset("neon_katana_red", "Neon Katana Red", CATEGORY_CRIMSON, "TswanFine", true,
+                    new int[]{0xFF050205},
+                    new int[]{0xFFFF1744, 0xFFFF6D00, 0xFFFF2A5F, 0xFFFFB703},
+                    MOTIF_GAMING),
+            new Preset("emerald_aurora_doodles", "Emerald Aurora", CATEGORY_CLASSIC, "Классика", true,
+                    new int[]{0xFF031411, 0xFF062926, 0xFF020C0C},
+                    new int[]{0xFF2EE6A6, 0xFF00F5D4, 0xFF38BDF8, 0xFF34D399},
+                    MOTIF_FOREST),
+            new Preset("solar_amber_cosmos", "Solar Amber Cosmos", CATEGORY_CLASSIC, "Классика", true,
+                    new int[]{0xFF0A0602},
+                    new int[]{0xFFFFC857, 0xFFFF8F00, 0xFFFF5E1A, 0xFFFDE68A},
+                    MOTIF_SPACE),
+            new Preset("tokyo_cyber_nights", "Tokyo Cyber Nights", CATEGORY_EXTRA, "Ещё", true,
+                    new int[]{0xFF070316, 0xFF190A36, 0xFF050918},
+                    new int[]{0xFFFF007F, 0xFF00F5FF, 0xFFA855F7, 0xFFFF4D8D},
+                    MOTIF_TECH),
+            new Preset("platinum_ice_minimal", "Platinum Ice Lines", CATEGORY_EXTRA, "Ещё", true,
+                    new int[]{0xFF05070B, 0xFF0E1420, 0xFF06080D},
+                    new int[]{0xFFE2E8F0, 0xFF93C5FD, 0xFFCBD5E1, 0xFFBAE6FD},
                     MOTIF_LUXURY)
     };
 
@@ -1065,6 +1091,38 @@ public final class TswanWallpaperPresets {
                     new int[]{0x540FA3B1, Color.TRANSPARENT},
                     new float[]{0f, 1f}, Shader.TileMode.CLAMP));
             canvas.drawRect(0, 0, w, h, paint);
+        } else if ("crimson_sakura".equals(p.id)) {
+            paint.setShader(new RadialGradient(w * 0.72f, h * 0.24f, Math.max(w, h) * 0.56f,
+                    new int[]{0x59FF2E63, 0x20880E32, Color.TRANSPARENT},
+                    new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+            canvas.drawRect(0, 0, w, h, paint);
+            paint.setShader(new RadialGradient(w * 0.20f, h * 0.76f, Math.max(w, h) * 0.48f,
+                    new int[]{0x42F472B6, Color.TRANSPARENT},
+                    new float[]{0f, 1f}, Shader.TileMode.CLAMP));
+            canvas.drawRect(0, 0, w, h, paint);
+        } else if ("emerald_aurora_doodles".equals(p.id)) {
+            paint.setShader(new RadialGradient(w * 0.28f, h * 0.20f, Math.max(w, h) * 0.60f,
+                    new int[]{0x5410B981, 0x1F0F766E, Color.TRANSPARENT},
+                    new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+            canvas.drawRect(0, 0, w, h, paint);
+            paint.setShader(new RadialGradient(w * 0.78f, h * 0.72f, Math.max(w, h) * 0.52f,
+                    new int[]{0x420EA5E9, Color.TRANSPARENT},
+                    new float[]{0f, 1f}, Shader.TileMode.CLAMP));
+            canvas.drawRect(0, 0, w, h, paint);
+        } else if ("tokyo_cyber_nights".equals(p.id)) {
+            paint.setShader(new RadialGradient(w * 0.18f, h * 0.26f, Math.max(w, h) * 0.56f,
+                    new int[]{0x5EFF007F, 0x227C3AED, Color.TRANSPARENT},
+                    new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+            canvas.drawRect(0, 0, w, h, paint);
+            paint.setShader(new RadialGradient(w * 0.84f, h * 0.74f, Math.max(w, h) * 0.54f,
+                    new int[]{0x5200D2FF, Color.TRANSPARENT},
+                    new float[]{0f, 1f}, Shader.TileMode.CLAMP));
+            canvas.drawRect(0, 0, w, h, paint);
+        } else if ("platinum_ice_minimal".equals(p.id)) {
+            paint.setShader(new RadialGradient(w * 0.52f, h * 0.34f, Math.max(w, h) * 0.62f,
+                    new int[]{0x3893C5FD, 0x14334155, Color.TRANSPARENT},
+                    new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+            canvas.drawRect(0, 0, w, h, paint);
         }
         paint.setShader(null);
     }
@@ -1077,8 +1135,11 @@ public final class TswanWallpaperPresets {
             return new LinearGradient(0, 0, w, h, colors,
                     new float[]{0f, 0.25f, 0.52f, 0.78f, 1f}, Shader.TileMode.CLAMP);
         }
-        if ("gold_luxury_pattern".equals(p.id)) {
+        if ("gold_luxury_pattern".equals(p.id) || "platinum_ice_minimal".equals(p.id)) {
             return new LinearGradient(w * 0.08f, 0, w * 0.92f, h, colors, null, Shader.TileMode.CLAMP);
+        }
+        if ("tokyo_cyber_nights".equals(p.id) || "neon_katana_red".equals(p.id)) {
+            return new LinearGradient(w, 0, 0, h, colors, null, Shader.TileMode.CLAMP);
         }
         return new LinearGradient(0, 0, w * 0.92f, h, colors, null, Shader.TileMode.CLAMP);
     }

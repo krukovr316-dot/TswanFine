@@ -1870,7 +1870,9 @@ public class ChatActivity extends BaseFragment implements
     private final static int fg_ghost_exception = 1501;
     private final static int fg_chat_mode_split = 1502;
     private final static int fg_chat_mode_floating = 1503;
+    private final static int tswan_hide_chat = 1504;
     private ActionBarMenuItem.Item fgGhostExceptionItem;
+    private ActionBarMenuItem.Item tswanHideChatItem;
     private final static int delete_chat = 16;
     private final static int share_contact = 17;
     private final static int mute = 18;
@@ -4400,6 +4402,25 @@ public class ChatActivity extends BaseFragment implements
                                     ? R.string.FG_Ghost_Exception_Added
                                     : R.string.FG_Ghost_Exception_Removed)
                     ).show();
+                } else if (id == tswan_hide_chat) {
+                    final long did = getDialogId();
+                    if (did == 0 || (currentUser != null && currentUser.self)) {
+                        return;
+                    }
+                    final boolean wasHidden = com.th3nekit.finegram.tswan.TswanHiddenChatsManager.isHidden(currentAccount, did);
+                    if (wasHidden) {
+                        com.th3nekit.finegram.tswan.TswanHiddenChatsManager.unhide(currentAccount, did);
+                        updateTswanHideChatItem();
+                        BulletinFactory.of(ChatActivity.this)
+                                .createSimpleBulletin(R.raw.chats_unhide, "Чат возвращён в список")
+                                .show();
+                    } else {
+                        com.th3nekit.finegram.tswan.TswanHiddenChatsManager.hide(currentAccount, did);
+                        BulletinFactory.global()
+                                .createSimpleBulletin(R.raw.chats_hide, "Чат перенесён в «Спрятанные»")
+                                .show();
+                        finishFragment();
+                    }
                 } else if (id == clear_history || id == delete_chat || id == auto_delete_timer) {
                     if (getParentActivity() == null) {
                         return;
@@ -4882,6 +4903,7 @@ public class ChatActivity extends BaseFragment implements
                 @Override
                 public void onShowSubMenu() {
                     updateScrimSourceBitmap();
+                    updateTswanHideChatItem();
                 }
 
                 @Override
@@ -5042,6 +5064,15 @@ public class ChatActivity extends BaseFragment implements
                         LocaleController.getString(
                                 com.th3nekit.finegram.privacy.FGGhostExceptions.excluded(getDialogId())
                                         ? R.string.FG_Ghost_Exception_Off : R.string.FG_Ghost_Exception_On));
+            }
+            if (!isTopic && chatMode == MODE_DEFAULT && !inPreviewMode
+                    && getDialogId() != 0 && (currentUser == null || !currentUser.self)) {
+                final boolean isHidden = com.th3nekit.finegram.tswan.TswanHiddenChatsManager.isHidden(currentAccount, getDialogId());
+                tswanHideChatItem = headerItem.lazilyAddSubItem(
+                        tswan_hide_chat,
+                        isHidden ? R.drawable.msg_unarchive : R.drawable.msg_archive_hide,
+                        isHidden ? "Убрать из скрытых" : "Спрятать"
+                );
             }
             boolean addedSettings = false;
             if (!isTopic) {
@@ -22911,6 +22942,24 @@ public class ChatActivity extends BaseFragment implements
         final int visibility = FinegramChatsConfig.INSTANCE.getShortcut_Plugins() ? View.VISIBLE : View.GONE;
         if (finegramPluginsMenuItem != null) finegramPluginsMenuItem.setVisibility(visibility);
         if (finegramPluginsMenuGap != null) finegramPluginsMenuGap.setVisibility(visibility);
+    }
+
+    private void updateTswanHideChatItem() {
+        if (tswanHideChatItem == null && (headerItem == null || headerItem.getSubItem(tswan_hide_chat) == null)) {
+            return;
+        }
+        final boolean isHidden = com.th3nekit.finegram.tswan.TswanHiddenChatsManager.isHidden(currentAccount, getDialogId());
+        final CharSequence text = isHidden ? "Убрать из скрытых" : "Спрятать";
+        final int iconRes = isHidden ? R.drawable.msg_unarchive : R.drawable.msg_archive_hide;
+        if (tswanHideChatItem != null) {
+            tswanHideChatItem.setText(text);
+            tswanHideChatItem.setIcon(iconRes);
+        }
+        if (headerItem != null && headerItem.getSubItem(tswan_hide_chat) instanceof ActionBarMenuSubItem) {
+            final ActionBarMenuSubItem subItem = (ActionBarMenuSubItem) headerItem.getSubItem(tswan_hide_chat);
+            subItem.setText(text);
+            subItem.setIcon(iconRes);
+        }
     }
 
     @Override

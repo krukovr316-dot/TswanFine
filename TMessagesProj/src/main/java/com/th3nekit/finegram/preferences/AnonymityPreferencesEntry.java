@@ -22,14 +22,14 @@ import java.util.ArrayList;
 import com.th3nekit.finegram.core.configs.FinegramChatsConfig;
 import com.th3nekit.finegram.core.configs.FinegramPrivacyConfig;
 import com.th3nekit.finegram.preferences.anonymity.GhostPreferencesEntry;
-import com.th3nekit.finegram.preferences.anonymity.HiddenPeoplePreferencesEntry;
 import com.th3nekit.finegram.preferences.anonymity.SavedMessagesPreferencesEntry;
 import com.th3nekit.finegram.preferences.anonymity.UnlockPreferencesEntry;
 import com.th3nekit.finegram.preferences.helpers.SettingsHelper;
 import com.th3nekit.finegram.privacy.FGDeletedStore;
 import com.th3nekit.finegram.privacy.FGGhost;
 import com.th3nekit.finegram.privacy.FGGhostExceptions;
-import com.th3nekit.finegram.privacy.FGShadowbanStore;
+import com.th3nekit.finegram.tswan.TswanHiddenChatsActivity;
+import com.th3nekit.finegram.tswan.TswanHiddenChatsManager;
 import org.telegram.messenger.FlagSecureReason;
 import org.telegram.ui.PhotoViewer;
 import org.telegram.ui.SecretMediaViewer;
@@ -105,8 +105,8 @@ public class AnonymityPreferencesEntry extends BaseCGPreferencesEntry {
                 getString(R.string.FG_Saved_Settings), savedValue()));
         items.add(UItem.asShadow(getString(R.string.FG_Saved_Desc)));
 
-        items.add(UItem.asButton(hiddenRow, R.drawable.msg_block,
-                getString(R.string.FG_Shadowban), hiddenValue()));
+        items.add(UItem.asButton(hiddenRow, R.drawable.msg_archive_hide,
+                "Спрятанные", hiddenValue()));
         items.add(SettingsHelper.asSwitchCG(bypassScreenshotsCopyRow,
                 "Обход запрета копирования и скриншотов",
                 "Отключает FLAG_SECURE и ограничения noforwards в чатах и каналах")
@@ -187,7 +187,7 @@ public class AnonymityPreferencesEntry extends BaseCGPreferencesEntry {
             FinegramChatsConfig.INSTANCE.setHideSponsoredMessages(next);
             SettingsHelper.updateCheckState(view, next);
         } else if (item.id == hiddenRow) {
-            presentFragment(new HiddenPeoplePreferencesEntry());
+            TswanHiddenChatsActivity.openWithOptionalBiometric(this);
         } else if (item.id == unlockRow) {
             presentFragment(new UnlockPreferencesEntry());
         }
@@ -206,7 +206,7 @@ public class AnonymityPreferencesEntry extends BaseCGPreferencesEntry {
     }
 
     private CharSequence hiddenValue() {
-        final int count = FGShadowbanStore.count();
+        final int count = TswanHiddenChatsManager.getCount(currentAccount);
         return count == 0 ? getString(R.string.FG_Off) : String.valueOf(count);
     }
 

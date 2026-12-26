@@ -759,6 +759,312 @@
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity-alias>
 
+        <activity-alias
+            android:enabled="false"
+            android:name="com.tswan.fine.TswanIcon_CyanCyber"
+            android:targetActivity="org.telegram.ui.LaunchActivity"
+            android:label="TswanFine"
+            android:icon="@mipmap/icon_launcher_tswan_cyan_cyber"
+            android:roundIcon="@mipmap/icon_launcher_tswan_cyan_cyber"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:enabled="false"
+            android:name="com.tswan.fine.TswanIcon_LimeCyber"
+            android:targetActivity="org.telegram.ui.LaunchActivity"
+            android:label="TswanFine"
+            android:icon="@mipmap/icon_launcher_tswan_lime_cyber"
+            android:roundIcon="@mipmap/icon_launcher_tswan_lime_cyber"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:enabled="false"
+            android:name="com.tswan.fine.TswanIcon_GoldCyber"
+            android:targetActivity="org.telegram.ui.LaunchActivity"
+            android:label="TswanFine"
+            android:icon="@mipmap/icon_launcher_tswan_gold_cyber"
+            android:roundIcon="@mipmap/icon_launcher_tswan_gold_cyber"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:enabled="false"
+            android:name="com.tswan.fine.TswanIcon_SapphireEclipse"
+            android:targetActivity="org.telegram.ui.LaunchActivity"
+            android:label="TswanFine"
+            android:icon="@mipmap/icon_launcher_tswan_sapphire_eclipse"
+            android:roundIcon="@mipmap/icon_launcher_tswan_sapphire_eclipse"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:enabled="false"
+            android:name="com.tswan.fine.TswanIcon_EmeraldEclipse"
+            android:targetActivity="org.telegram.ui.LaunchActivity"
+            android:label="TswanFine"
+            android:icon="@mipmap/icon_launcher_tswan_emerald_eclipse"
+            android:roundIcon="@mipmap/icon_launcher_tswan_emerald_eclipse"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:enabled="false"
+            android:name="com.tswan.fine.TswanIcon_AmethystEclipse"
+            android:targetActivity="org.telegram.ui.LaunchActivity"
+            android:label="TswanFine"
+            android:icon="@mipmap/icon_launcher_tswan_amethyst_eclipse"
+            android:roundIcon="@mipmap/icon_launcher_tswan_amethyst_eclipse"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:enabled="false"
+            android:name="com.tswan.fine.TswanIcon_DoubleCyan"
+            android:targetActivity="org.telegram.ui.LaunchActivity"
+            android:label="TswanFine"
+            android:icon="@mipmap/icon_launcher_tswan_double_cyan"
+            android:roundIcon="@mipmap/icon_launcher_tswan_double_cyan"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:enabled="false"
+            android:name="com.tswan.fine.TswanIcon_DoubleViolet"
+            android:targetActivity="org.telegram.ui.LaunchActivity"
+            android:label="TswanFine"
+            android:icon="@mipmap/icon_launcher_tswan_double_violet"
+            android:roundIcon="@mipmap/icon_launcher_tswan_double_violet"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:enabled="false"
+            android:name="com.tswan.fine.TswanIcon_DoubleLime"
+            android:targetActivity="org.telegram.ui.LaunchActivity"
+            android:label="TswanFine"
+            android:icon="@mipmap/icon_launcher_tswan_double_lime"
+            android:roundIcon="@mipmap/icon_launcher_tswan_double_lime"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:enabled="false"
+            android:name="com.tswan.fine.TswanIcon_PlasmaViolet"
+            android:targetActivity="org.telegram.ui.LaunchActivity"
+            android:label="TswanFine"
+            android:icon="@mipmap/icon_launcher_tswan_plasma_violet"
+            android:roundIcon="@mipmap/icon_launcher_tswan_plasma_violet"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:enabled="false"
+            android:name="com.tswan.fine.TswanIcon_FrostCore"
+            android:targetActivity="org.telegram.ui.LaunchActivity"
+            android:label="TswanFine"
+            android:icon="@mipmap/icon_launcher_tswan_frost_core"
+            android:roundIcon="@mipmap/icon_launcher_tswan_frost_core"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:enabled="false"
+            android:name="com.tswan.fine.TswanIcon_SolarGold"
+            android:targetActivity="org.telegram.ui.LaunchActivity"
+            android:label="TswanFine"
+            android:icon="@mipmap/icon_launcher_tswan_solar_gold"
+            android:roundIcon="@mipmap/icon_launcher_tswan_solar_gold"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:enabled="false"
+            android:name="com.tswan.fine.TswanIcon_GlassCubeCyan"
+            android:targetActivity="org.telegram.ui.LaunchActivity"
+            android:label="TswanFine"
+            android:icon="@mipmap/icon_launcher_tswan_glass_cube_cyan"
+            android:roundIcon="@mipmap/icon_launcher_tswan_glass_cube_cyan"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:enabled="false"
+            android:name="com.tswan.fine.TswanIcon_GlassCubeViolet"
+            android:targetActivity="org.telegram.ui.LaunchActivity"
+            android:label="TswanFine"
+            android:icon="@mipmap/icon_launcher_tswan_glass_cube_violet"
+            android:roundIcon="@mipmap/icon_launcher_tswan_glass_cube_violet"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:enabled="false"
+            android:name="com.tswan.fine.TswanIcon_GlassCubeEmerald"
+            android:targetActivity="org.telegram.ui.LaunchActivity"
+            android:label="TswanFine"
+            android:icon="@mipmap/icon_launcher_tswan_glass_cube_emerald"
+            android:roundIcon="@mipmap/icon_launcher_tswan_glass_cube_emerald"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:enabled="false"
+            android:name="com.tswan.fine.TswanIcon_SynthwaveCyan"
+            android:targetActivity="org.telegram.ui.LaunchActivity"
+            android:label="TswanFine"
+            android:icon="@mipmap/icon_launcher_tswan_synthwave_cyan"
+            android:roundIcon="@mipmap/icon_launcher_tswan_synthwave_cyan"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:enabled="false"
+            android:name="com.tswan.fine.TswanIcon_SynthwaveViolet"
+            android:targetActivity="org.telegram.ui.LaunchActivity"
+            android:label="TswanFine"
+            android:icon="@mipmap/icon_launcher_tswan_synthwave_violet"
+            android:roundIcon="@mipmap/icon_launcher_tswan_synthwave_violet"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:enabled="false"
+            android:name="com.tswan.fine.TswanIcon_LaserGold"
+            android:targetActivity="org.telegram.ui.LaunchActivity"
+            android:label="TswanFine"
+            android:icon="@mipmap/icon_launcher_tswan_laser_gold"
+            android:roundIcon="@mipmap/icon_launcher_tswan_laser_gold"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+
         <activity
             android:name="org.telegram.ui.LaunchActivity"
             android:theme="@style/Theme.TMessages.Start"

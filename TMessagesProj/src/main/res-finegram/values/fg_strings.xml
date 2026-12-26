@@ -1320,4 +1320,22 @@ Add it to the proxy list?</string>
     <string name="TswanAppIcon_MidnightMagenta">Midnight Magenta</string>
     <string name="TswanAppIcon_MidnightCoral">Midnight Coral</string>
     <string name="TswanAppIcon_MidnightIce">Midnight Ice</string>
+    <string name="TswanAppIcon_CyanCyber">Cyan Cyber</string>
+    <string name="TswanAppIcon_LimeCyber">Lime Cyber</string>
+    <string name="TswanAppIcon_GoldCyber">Gold Cyber</string>
+    <string name="TswanAppIcon_SapphireEclipse">Sapphire Eclipse</string>
+    <string name="TswanAppIcon_EmeraldEclipse">Emerald Eclipse</string>
+    <string name="TswanAppIcon_AmethystEclipse">Amethyst Eclipse</string>
+    <string name="TswanAppIcon_DoubleCyan">Double Cyan</string>
+    <string name="TswanAppIcon_DoubleViolet">Double Violet</string>
+    <string name="TswanAppIcon_DoubleLime">Double Lime</string>
+    <string name="TswanAppIcon_PlasmaViolet">Plasma Violet</string>
+    <string name="TswanAppIcon_FrostCore">Frost Core</string>
+    <string name="TswanAppIcon_SolarGold">Solar Gold</string>
+    <string name="TswanAppIcon_GlassCubeCyan">Glass Cube Cyan</string>
+    <string name="TswanAppIcon_GlassCubeViolet">Glass Cube Violet</string>
+    <string name="TswanAppIcon_GlassCubeEmerald">Glass Cube Emerald</string>
+    <string name="TswanAppIcon_SynthwaveCyan">Synthwave Cyan</string>
+    <string name="TswanAppIcon_SynthwaveViolet">Synthwave Violet</string>
+    <string name="TswanAppIcon_LaserGold">Laser Gold</string>
 </resources>

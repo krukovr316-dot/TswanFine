@@ -48,7 +48,7 @@ public final class FGGhostExceptions {
                     }
                 } catch (Throwable ignored) {
                 }
-                cached = out;
+                cached = Collections.unmodifiableSet(out);
             }
             return cached;
         }
@@ -98,7 +98,7 @@ public final class FGGhostExceptions {
     private static void save(Set<Long> ids) {
         final Set<String> raw = new HashSet<>();
         for (Long id : ids) raw.add(String.valueOf(id));
-        cached = ids;
+        cached = Collections.unmodifiableSet(ids);
         prefs().edit().putStringSet(KEY, raw).commit();
     }
 

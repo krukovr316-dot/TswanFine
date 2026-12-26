@@ -65,7 +65,44 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private final Paint tswanGarlandGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint tswanGarlandBulbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path tswanGarlandPath = new Path();
+    private final Path tswanGarlandBulbPath = new Path();
+    private final android.graphics.RectF tswanGarlandRect = new android.graphics.RectF();
     private final android.graphics.RectF tswanPillRect = new android.graphics.RectF();
+
+    private boolean tswanGarlandEnabled;
+    private int tswanGarlandStyle;
+    private int tswanGarlandDensity = 1;
+    private int tswanGarlandBrightness = 65;
+    private int tswanGarlandAnimMode = 1;
+    private int[] tswanGarlandColors;
+    private android.graphics.RadialGradient[] tswanGarlandGlows;
+    private float tswanGarlandGlowRadius;
+    private String tswanGarlandPaletteId;
+    private int tswanGarlandAccent;
+    private boolean tswanScreenInteractive = true;
+    private boolean tswanGarlandTickScheduled = false;
+
+    private final Runnable tswanAppearanceListener = () -> {
+        refreshTswanGarlandState();
+        if (isAttachedToWindow()) {
+            invalidate();
+        }
+    };
+
+    private final Runnable tswanGarlandTickRunnable = () -> {
+        tswanGarlandTickScheduled = false;
+        if (tswanGarlandEnabled
+                && tswanGarlandAnimMode != 0
+                && tswanScreenInteractive
+                && !org.telegram.messenger.ApplicationLoader.mainInterfacePaused
+                && isAttachedToWindow()
+                && getWindowVisibility() == VISIBLE
+                && isShown()
+                && org.telegram.messenger.SharedConfig.animationsEnabled()
+                && !org.telegram.messenger.LiteMode.isPowerSaverApplied()) {
+            invalidate();
+        }
+    };
 
     public MainTabsLayout(Context context, Theme.ResourcesProvider resourcesProvider) {
         super(context);
@@ -78,7 +115,49 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         tswanSpecularPaint.setStrokeWidth(AndroidUtilities.dpf2(1.05f));
         tswanGarlandWirePaint.setStyle(Paint.Style.STROKE);
         tswanGarlandWirePaint.setStrokeCap(Paint.Cap.ROUND);
-        tswanGarlandWirePaint.setStrokeWidth(AndroidUtilities.dpf2(1.2f));
+        tswanGarlandWirePaint.setStrokeJoin(Paint.Join.ROUND);
+        tswanGarlandWirePaint.setStrokeWidth(AndroidUtilities.dpf2(1.15f));
+        com.th3nekit.finegram.tswan.TswanEffectsOverlay.buildClassicBulbPath(tswanGarlandBulbPath);
+        tswanGarlandGlowRadius = AndroidUtilities.dpf2(com.th3nekit.finegram.tswan.TswanEffectsOverlay.GARLAND_GLOW_SHADER_RADIUS_DP);
+        refreshTswanGarlandState();
+    }
+
+    private void cancelTswanGarlandTick() {
+        if (tswanGarlandTickScheduled) {
+            removeCallbacks(tswanGarlandTickRunnable);
+            tswanGarlandTickScheduled = false;
+        }
+    }
+
+    private void refreshTswanGarlandState() {
+        try {
+            tswanGarlandEnabled = com.th3nekit.finegram.tswan.TswanAppearanceConfig.getGarlandEnabled();
+            tswanGarlandStyle = com.th3nekit.finegram.tswan.TswanEffectsOverlay.getGarlandStyle();
+            tswanGarlandDensity = Math.max(0, Math.min(2, com.th3nekit.finegram.tswan.TswanAppearanceConfig.getGarlandDensity()));
+            tswanGarlandBrightness = Math.max(25, Math.min(100, com.th3nekit.finegram.tswan.TswanAppearanceConfig.getGarlandGlowBrightness()));
+            tswanGarlandAnimMode = Math.max(0, Math.min(2, com.th3nekit.finegram.tswan.TswanAppearanceConfig.getGarlandAnimationMode()));
+            final String palId = com.th3nekit.finegram.tswan.TswanAppearanceConfig.getGarlandPaletteId();
+            final int accent = com.th3nekit.finegram.tswan.TswanAppearanceConfig.resolvePalette(resourcesProvider).getAccent();
+            final float desiredR = AndroidUtilities.dpf2(com.th3nekit.finegram.tswan.TswanEffectsOverlay.GARLAND_GLOW_SHADER_RADIUS_DP);
+            final boolean needRebuild = tswanGarlandGlows == null
+                    || tswanGarlandColors == null
+                    || Math.abs(tswanGarlandGlowRadius - desiredR) > 0.5f
+                    || !palId.equals(tswanGarlandPaletteId)
+                    || ("theme_accent".equals(palId) && tswanGarlandAccent != accent);
+            tswanGarlandPaletteId = palId;
+            tswanGarlandAccent = accent;
+            if (needRebuild) {
+                tswanGarlandGlowRadius = desiredR;
+                tswanGarlandColors = com.th3nekit.finegram.tswan.TswanAppearanceConfig.resolveGarlandColors(accent);
+                tswanGarlandGlows = com.th3nekit.finegram.tswan.TswanEffectsOverlay.buildGarlandGlows(tswanGarlandColors, tswanGarlandGlowRadius);
+            }
+            if (!tswanGarlandEnabled || tswanGarlandAnimMode == 0) {
+                cancelTswanGarlandTick();
+            }
+        } catch (Throwable ignored) {
+            tswanGarlandEnabled = false;
+            cancelTswanGarlandTick();
+        }
     }
 
     public void setOnSwipeUpListener(@Nullable Runnable listener) {
@@ -434,28 +513,65 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         canvas.drawRoundRect(tswanPillRect, pillRadius, pillRadius, tswanBorderPaint);
         tswanBorderPaint.setShader(null);
 
-        if (com.th3nekit.finegram.tswan.TswanAppearanceConfig.getGarlandEnabled()) {
-            com.th3nekit.finegram.tswan.TswanEffectsOverlay.drawGarlandStrip(
-                    canvas,
-                    tswanPillRect.left + dp(18),
-                    tswanPillRect.right - dp(18),
-                    tswanPillRect.top + dp(1.5f),
-                    SystemClock.uptimeMillis(),
-                    tswanGarlandWirePaint,
-                    tswanGarlandGlowPaint,
-                    tswanGarlandBulbPaint,
-                    tswanGarlandPath,
-                    null,
-                    AndroidUtilities.dpf2(4.2f)
-            );
-            if (!org.telegram.messenger.ApplicationLoader.mainInterfacePaused
+        if (tswanGarlandEnabled) {
+            final float cornerInset = Math.max(dp(18), pillRadius * 0.80f);
+            final float garlandLeft = tswanPillRect.left + cornerInset;
+            final float garlandRight = tswanPillRect.right - cornerInset;
+            final boolean animate = tswanGarlandAnimMode != 0
+                    && tswanScreenInteractive
+                    && !org.telegram.messenger.ApplicationLoader.mainInterfacePaused
                     && isAttachedToWindow()
                     && getWindowVisibility() == VISIBLE
                     && isShown()
                     && org.telegram.messenger.SharedConfig.animationsEnabled()
-                    && !org.telegram.messenger.LiteMode.isPowerSaverApplied()) {
-                postInvalidateOnAnimation();
+                    && !org.telegram.messenger.LiteMode.isPowerSaverApplied();
+            if (garlandRight - garlandLeft >= dp(52)) {
+                final int bulbsPerSpan = tswanGarlandDensity == 0 ? 3 : (tswanGarlandDensity == 2 ? 5 : 4);
+                final float bulbScale = tswanGarlandStyle == com.th3nekit.finegram.tswan.TswanEffectsOverlay.GARLAND_STYLE_CLASSIC_BULBS
+                        ? 0.66f
+                        : 0.72f;
+                com.th3nekit.finegram.tswan.TswanEffectsOverlay.drawGarlandStripUnified(
+                        canvas,
+                        garlandLeft,
+                        garlandRight,
+                        tswanPillRect.top + AndroidUtilities.dpf2(0.75f),
+                        SystemClock.uptimeMillis(),
+                        tswanGarlandWirePaint,
+                        tswanGarlandGlowPaint,
+                        tswanGarlandBulbPaint,
+                        tswanGarlandPath,
+                        tswanGarlandBulbPath,
+                        tswanGarlandRect,
+                        tswanGarlandGlows,
+                        tswanGarlandGlowRadius,
+                        tswanGarlandColors,
+                        tswanGarlandStyle,
+                        tswanGarlandDensity,
+                        tswanGarlandBrightness / 100f,
+                        animate ? tswanGarlandAnimMode : 0,
+                        AndroidUtilities.dpf2(2.7f),
+                        bulbScale,
+                        68,
+                        bulbsPerSpan,
+                        1,
+                        0.65f,
+                        0f,
+                        null,
+                        null,
+                        null,
+                        null
+                );
             }
+            if (animate) {
+                if (!tswanGarlandTickScheduled) {
+                    tswanGarlandTickScheduled = true;
+                    postOnAnimationDelayed(tswanGarlandTickRunnable, 32);
+                }
+            } else {
+                cancelTswanGarlandTick();
+            }
+        } else {
+            cancelTswanGarlandTick();
         }
     }
 
@@ -820,9 +936,51 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     }
 
     @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        tswanScreenInteractive = com.th3nekit.finegram.tswan.TswanEffectsOverlay.isScreenInteractiveSafe(getContext());
+        com.th3nekit.finegram.tswan.TswanAppearanceConfig.addListener(tswanAppearanceListener);
+        refreshTswanGarlandState();
+    }
+
+    @Override
     protected void onDetachedFromWindow() {
+        cancelTswanGarlandTick();
+        com.th3nekit.finegram.tswan.TswanAppearanceConfig.removeListener(tswanAppearanceListener);
         cancelTabGesture();
         super.onDetachedFromWindow();
+    }
+
+    @Override
+    public void onScreenStateChanged(int screenState) {
+        super.onScreenStateChanged(screenState);
+        tswanScreenInteractive = (screenState == SCREEN_STATE_ON);
+        if (!tswanScreenInteractive) {
+            cancelTswanGarlandTick();
+        } else if (tswanGarlandEnabled && tswanGarlandAnimMode != 0 && getWindowVisibility() == VISIBLE) {
+            invalidate();
+        }
+    }
+
+    @Override
+    protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (visibility != VISIBLE) {
+            cancelTswanGarlandTick();
+        }
+    }
+
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        if (visibility == VISIBLE) {
+            tswanScreenInteractive = com.th3nekit.finegram.tswan.TswanEffectsOverlay.isScreenInteractiveSafe(getContext());
+            if (tswanGarlandEnabled && tswanGarlandAnimMode != 0) {
+                invalidate();
+            }
+        } else {
+            cancelTswanGarlandTick();
+        }
     }
 
     public void cancelTabGesture() {
