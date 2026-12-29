@@ -124,6 +124,7 @@ public final class VoiceRimWaves {
 
 
     public void draw(Canvas canvas, RectF island, float radius, float k, float level, long now, float buttonShift) {
+        if (canvas == null || !canvas.isHardwareAccelerated()) return;
         if (shader == null || Build.VERSION.SDK_INT < 33 || k <= .003f || island.width() <= 0) return;
         final float dp = AndroidUtilities.density;
         final float t = ((now - t0) % 3_600_000L) / 1000f;

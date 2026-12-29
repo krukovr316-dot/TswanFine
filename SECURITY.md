@@ -39,15 +39,15 @@
 
 ## Проверка подлинности APK перед установкой
 
-Актуальный релиз: **[v1.2.0](https://github.com/krukovr316-dot/TswanFine/releases/tag/v1.2.0)** (`arm64-v8a`, `com.tswan.fine`)
+Актуальный релиз: **[v1.2.1](https://github.com/krukovr316-dot/TswanFine/releases/tag/v1.2.1)** (`arm64-v8a`, `com.tswan.fine`)
 
 | Параметр | Значение |
 | :--- | :--- |
 | Файл | `TswanFine.apk` (также публикуется файл контрольной суммы `TswanFine.apk.sha256`) |
-| Размер | **122 932 197 байт (117.24 МБ)** |
-| SHA-256 файла | `7E82FA4A5143352FF97DD4A34D666ABF7D655217511EA7D028CC1DCEE2B52151` |
+| Размер | **122 932 449 байт (117.24 МБ)** |
+| SHA-256 файла | `4D897005D3BC97FE3C24FF9BEDC80F3A319905234E77AC1BFB7A05CFFF25DF5B` |
 | SHA-256 отпечаток сертификата подписи (публичный) | `F5:60:33:06:23:CE:C7:BE:7C:DF:13:32:B4:BF:09:81:EC:67:48:2F:26:AE:40:FF:8A:5F:BD:9F:C3:A6:63:36` |
-| Проверка в VirusTotal | [`virustotal.com/gui/file/7e82fa4a...`](https://www.virustotal.com/gui/file/7e82fa4a5143352ff97dd4a34d666abf7d655217511ea7d028cc1dcee2b52151) |
+| Проверка в VirusTotal | [`virustotal.com/gui/file/4d897005...`](https://www.virustotal.com/gui/file/4d897005d3bc97fe3c24ff9bedc80f3a319905234e77ac1bfb7a05cfff25df5b) |
 
 ### Как сверить контрольную сумму файла
 

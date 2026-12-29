@@ -5,16 +5,16 @@
 <br />
 <br />
 
-<a href="https://github.com/krukovr316-dot/TswanFine/releases/tag/v1.2.0"><img src="https://img.shields.io/badge/Версия-v1.2.0-E11D48?style=for-the-badge&labelColor=0B0D14" alt="Версия v1.2.0" /></a>
+<a href="https://github.com/krukovr316-dot/TswanFine/releases/tag/v1.2.1"><img src="https://img.shields.io/badge/Версия-v1.2.1-E11D48?style=for-the-badge&labelColor=0B0D14" alt="Версия v1.2.1" /></a>
 <a href="https://github.com/krukovr316-dot/TswanFine"><img src="https://img.shields.io/badge/Android-arm64--v8a-6366F1?style=for-the-badge&labelColor=0B0D14" alt="Android arm64-v8a" /></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/Open%20Source-GPL%20v2+-14B8A6?style=for-the-badge&labelColor=0B0D14" alt="Open Source GPL v2+" /></a>
-<a href="https://www.virustotal.com/gui/file/7e82fa4a5143352ff97dd4a34d666abf7d655217511ea7d028cc1dcee2b52151"><img src="https://img.shields.io/badge/VirusTotal-SHA--256-F59E0B?style=for-the-badge&labelColor=0B0D14" alt="VirusTotal" /></a>
+<a href="https://www.virustotal.com/gui/file/4d897005d3bc97fe3c24ff9bedc80f3a319905234e77ac1bfb7a05cfff25df5b"><img src="https://img.shields.io/badge/VirusTotal-SHA--256-F59E0B?style=for-the-badge&labelColor=0B0D14" alt="VirusTotal" /></a>
 <a href="https://t.me/TswanFine"><img src="https://img.shields.io/badge/Канал-@TswanFine-E11D48?style=for-the-badge&logo=telegram&logoColor=white&labelColor=0B0D14" alt="Канал @TswanFine" /></a>
 
 <h3>
-  <a href="https://github.com/krukovr316-dot/TswanFine/releases/download/v1.2.0/TswanFine.apk">⬇️ Скачать TswanFine v1.2.0 (APK)</a>
+  <a href="https://github.com/krukovr316-dot/TswanFine/releases/download/v1.2.1/TswanFine.apk">⬇️ Скачать TswanFine v1.2.1 (APK)</a>
   &nbsp;&nbsp;•&nbsp;&nbsp;
-  <a href="https://github.com/krukovr316-dot/TswanFine/releases/tag/v1.2.0">📦 Страница релиза</a>
+  <a href="https://github.com/krukovr316-dot/TswanFine/releases/tag/v1.2.1">📦 Страница релиза</a>
   &nbsp;&nbsp;•&nbsp;&nbsp;
   <a href="SECURITY.md">🛡️ Безопасность</a>
   &nbsp;&nbsp;•&nbsp;&nbsp;
@@ -27,6 +27,14 @@
 </p>
 
 </div>
+
+---
+
+## Хотфикс v1.2.1 — фикс вылета `RuntimeShader` на Android 16
+
+- Исправлен краш `IllegalArgumentException: Software rendering doesn't support RuntimeShader` на Android 16 (SDK 36), возникавший при программной отрисовке блюра (`BlurBehindDrawable.generateBlurredBitmaps` → `ChatInputViewsContainer.dispatchDraw` → `VoiceRimWaves.draw`).
+- Добавлены проверки `canvas == null || !canvas.isHardwareAccelerated()` в `VoiceRimWaves.draw`, `ChatActivityEnterView` (`ensureRimDrawer` и `ensureAiGlow`), а также в аналогичном незащищённом месте `DictationGlow.draw`.
+- Все функции и визуальное поведение на аппаратном Canvas сохранены без изменений.
 
 ---
 
@@ -157,16 +165,16 @@
 - **Исходный код кастомных модулей:** [`TMessagesProj/src/main/java/com/th3nekit/finegram/tswan/`](https://github.com/krukovr316-dot/TswanFine/tree/main/TMessagesProj/src/main/java/com/th3nekit/finegram/tswan)
 - **Политика безопасности и разбор модулей:** [SECURITY.md](SECURITY.md)
 
-### Проверка актуального `TswanFine.apk` v1.2.0
+### Проверка актуального `TswanFine.apk` v1.2.1
 
 | Параметр | Значение |
 | :--- | :--- |
 | **Пакет / архитектура** | `com.tswan.fine` / `arm64-v8a` |
-| **Размер APK** | **122 932 197 байт (117.24 МБ)** |
-| **SHA-256 файла** | `7E82FA4A5143352FF97DD4A34D666ABF7D655217511EA7D028CC1DCEE2B52151` |
+| **Размер APK** | **122 932 449 байт (117.24 МБ)** |
+| **SHA-256 файла** | `4D897005D3BC97FE3C24FF9BEDC80F3A319905234E77AC1BFB7A05CFFF25DF5B` |
 | **Отпечаток подписи (SHA-256, публичный)** | `F5:60:33:06:23:CE:C7:BE:7C:DF:13:32:B4:BF:09:81:EC:67:48:2F:26:AE:40:FF:8A:5F:BD:9F:C3:A6:63:36` |
-| **VirusTotal (отчёт по SHA-256)** | [Открыть проверку на VirusTotal →](https://www.virustotal.com/gui/file/7e82fa4a5143352ff97dd4a34d666abf7d655217511ea7d028cc1dcee2b52151) |
-| **Файл контрольной суммы** | [`TswanFine.apk.sha256` (релиз v1.2.0)](https://github.com/krukovr316-dot/TswanFine/releases/download/v1.2.0/TswanFine.apk.sha256) |
+| **VirusTotal (отчёт по SHA-256)** | [Открыть проверку на VirusTotal →](https://www.virustotal.com/gui/file/4d897005d3bc97fe3c24ff9bedc80f3a319905234e77ac1bfb7a05cfff25df5b) |
+| **Файл контрольной суммы** | [`TswanFine.apk.sha256` (релиз v1.2.1)](https://github.com/krukovr316-dot/TswanFine/releases/download/v1.2.1/TswanFine.apk.sha256) |
 
 **Команды самостоятельной проверки хэша:**
 - Windows: `certutil -hashfile TswanFine.apk SHA256`
@@ -179,9 +187,9 @@
 ## Установка и сборка из исходного кода
 
 ### Установка готового APK
-1. Скачайте **`TswanFine.apk`** (и при желании `TswanFine.apk.sha256`) из [Releases v1.2.0](https://github.com/krukovr316-dot/TswanFine/releases/tag/v1.2.0).
+1. Скачайте **`TswanFine.apk`** (и при желании `TswanFine.apk.sha256`) из [Releases v1.2.1](https://github.com/krukovr316-dot/TswanFine/releases/tag/v1.2.1).
 2. Убедитесь, что устройство работает на **`arm64-v8a`**.
-3. Установите поверх предыдущей версии `v1.0.x` / `v1.1.x` (подпись совпадает, данные и чаты сохранятся!) или как отдельное приложение рядом с официальным Telegram.
+3. Установите поверх предыдущей версии `v1.0.x` / `v1.1.x` / `v1.2.0` (подпись совпадает, данные и чаты сохранятся!) или как отдельное приложение рядом с официальным Telegram.
    - Локальный краш-лог для баг-репортов (никуда не отправляется): `Android/data/com.tswan.fine/files/tswanfine_last_crash.txt`
 
 ### Сборка из исходного кода

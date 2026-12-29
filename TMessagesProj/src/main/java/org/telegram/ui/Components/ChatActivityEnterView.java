@@ -9657,6 +9657,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (aiGlow == null) aiGlow = new org.telegram.ui.Dictation.DictationGlow();
         if (c.aiGlowDrawer == null) {
             c.aiGlowDrawer = (canvas, island) -> {
+                if (canvas == null || !canvas.isHardwareAccelerated()) return;
                 final org.telegram.ui.Dictation.DictationRebuild r = aiRebuild;
                 if (r == null || !r.isActive() || aiGlow == null) return;
                 final boolean dark = org.telegram.ui.Dictation.DictationGlow.isDark(getThemedColor(Theme.key_windowBackgroundWhite));
@@ -9683,6 +9684,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (rimWaves == null) rimWaves = new org.telegram.ui.Components.voice.VoiceRimWaves();
         if (c.voiceRimDrawer == null) {
             c.voiceRimDrawer = (canvas, island) -> {
+                if (canvas == null || !canvas.isHardwareAccelerated()) return;
                 final RecordCircle rc = recordCircle;
                 if (rc == null || rimWaves == null) return;
                 final long now = SystemClock.uptimeMillis();

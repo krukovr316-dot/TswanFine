@@ -404,6 +404,7 @@ public class DictationGlow {
 
 
     public void draw(Canvas canvas, RectF bubble, float radius, float intensity, float sweep, float level) {
+        if (canvas == null || !canvas.isHardwareAccelerated()) return;
         if (intensity <= 0.001f || bubble.width() <= 0 || bubble.height() <= 0) {
             lastFrame = 0;
             return;
