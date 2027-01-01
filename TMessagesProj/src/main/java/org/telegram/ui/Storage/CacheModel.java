@@ -2,6 +2,8 @@ package org.telegram.ui.Storage;
 
 import android.util.LongSparseArray;
 
+import com.th3nekit.finegram.tswan.TswanMusicCacheGuard;
+
 import org.telegram.messenger.MessageObject;
 import org.telegram.ui.CacheControlActivity;
 
@@ -102,6 +104,9 @@ public class CacheModel {
             selectedSize -= fileInfo.size;
             checkAllFilesSelected(fileInfo.type, false);
         } else {
+            if (isProtectedMusic(fileInfo)) {
+                return;
+            }
             selectedFiles.add(fileInfo);
             incSize(fileInfo, true);
             selectedSize += fileInfo.size;
@@ -161,6 +166,9 @@ public class CacheModel {
             for (int i = 0; i < entities.entitiesByType.size(); i++) {
                 CacheControlActivity.FileEntities entriesType = entities.entitiesByType.valueAt(i);
                 for (FileInfo fileInfo : entriesType.files) {
+                    if (isProtectedMusic(fileInfo)) {
+                        continue;
+                    }
                     if (selectedFiles.add(fileInfo)) {
                         selectedSize += fileInfo.size;
                     }
@@ -194,15 +202,22 @@ public class CacheModel {
         for (Long dialogId : dialogIdsTmp) {
             CacheControlActivity.DialogFileEntities entity = entitiesByDialogId.get(dialogId);
             if (entity != null) {
+                boolean hasSelectable = false;
                 for (int i = 0; i < entity.entitiesByType.size(); i++) {
                     CacheControlActivity.FileEntities entriesType = entity.entitiesByType.valueAt(i);
                     for (FileInfo fileInfo : entriesType.files) {
+                        if (isProtectedMusic(fileInfo)) {
+                            continue;
+                        }
+                        hasSelectable = true;
                         if (!selectedFiles.contains(fileInfo)) {
                             continue lookup;
                         }
                     }
                 }
-                selectedDialogs.add(entity.dialogId);
+                if (hasSelectable) {
+                    selectedDialogs.add(entity.dialogId);
+                }
             }
         }
     }
@@ -236,6 +251,9 @@ public class CacheModel {
     public CacheControlActivity.DialogFileEntities removeSelectedFiles() {
         CacheControlActivity.DialogFileEntities entities = new CacheControlActivity.DialogFileEntities(0);
         for (FileInfo fileInfo : selectedFiles) {
+            if (isProtectedMusic(fileInfo)) {
+                continue;
+            }
             entities.addFile(fileInfo, fileInfo.type);
             CacheControlActivity.DialogFileEntities entitiesFromRemove = entitiesByDialogId.get(fileInfo.dialogId);
             if (entitiesFromRemove == null) {
@@ -271,34 +289,55 @@ public class CacheModel {
     }
 
     public void selectAllFiles() {
+        final boolean protectMusic = TswanMusicCacheGuard.isEnabled();
         for (int i = 0; i < media.size(); i++) {
-            selectedFiles.add(media.get(i));
-            if (media.get(i).type == CacheControlActivity.TYPE_PHOTOS) {
-                photosSelectedSize += media.get(i).size;
+            FileInfo fileInfo = media.get(i);
+            if (protectMusic && isProtectedMusic(fileInfo)) {
+                continue;
+            }
+            selectedFiles.add(fileInfo);
+            if (fileInfo.type == CacheControlActivity.TYPE_PHOTOS) {
+                photosSelectedSize += fileInfo.size;
             } else {
-                videosSelectedSize += media.get(i).size;
+                videosSelectedSize += fileInfo.size;
             }
         }
         for (int i = 0; i < documents.size(); i++) {
-            selectedFiles.add(documents.get(i));
-            documentsSelectedSize += documents.get(i).size;
+            FileInfo fileInfo = documents.get(i);
+            if (protectMusic && isProtectedMusic(fileInfo)) {
+                continue;
+            }
+            selectedFiles.add(fileInfo);
+            documentsSelectedSize += fileInfo.size;
         }
-        for (int i = 0; i < music.size(); i++) {
-            selectedFiles.add(music.get(i));
-            musicSelectedSize += music.get(i).size;
+        if (!protectMusic) {
+            for (int i = 0; i < music.size(); i++) {
+                selectedFiles.add(music.get(i));
+                musicSelectedSize += music.get(i).size;
+            }
+        } else {
+            musicSelectedSize = 0;
         }
         for (int i = 0; i < voice.size(); i++) {
-            selectedFiles.add(voice.get(i));
-            voiceSelectedSize += voice.get(i).size;
+            FileInfo fileInfo = voice.get(i);
+            if (protectMusic && isProtectedMusic(fileInfo)) {
+                continue;
+            }
+            selectedFiles.add(fileInfo);
+            voiceSelectedSize += fileInfo.size;
         }
         allPhotosSelected = true;
         allVideosSelected = true;
         allDocumentsSelected = true;
-        allMusicSelected = true;
+        allMusicSelected = !protectMusic;
         allVoiceSelected = true;
     }
 
     public void allFilesSelcetedByType(int type, boolean selected) {
+        if (selected && TswanMusicCacheGuard.isEnabled() && TswanMusicCacheGuard.isMusicCategory(type)) {
+            allMusicSelected = false;
+            return;
+        }
         ArrayList<FileInfo> files = null;
         if (type == CacheControlActivity.TYPE_PHOTOS) {
             files = media;
@@ -323,6 +362,9 @@ public class CacheModel {
             for (int i = 0; i < files.size(); i++) {
                 if (files.get(i).type == type) {
                     if (selected) {
+                        if (isProtectedMusic(files.get(i))) {
+                            continue;
+                        }
                         if (!selectedFiles.contains(files.get(i))) {
                             selectedFiles.add(files.get(i));
                             incSize(files.get(i), true);
@@ -364,6 +406,10 @@ public class CacheModel {
             selectedSize -= fileInfo.size;
         }
         remove(fileInfo.type, fileInfo);
+    }
+
+    private static boolean isProtectedMusic(FileInfo fileInfo) {
+        return fileInfo != null && TswanMusicCacheGuard.isProtectedForManualCacheItem(fileInfo.file, fileInfo.type);
     }
 
     public static class FileInfo {

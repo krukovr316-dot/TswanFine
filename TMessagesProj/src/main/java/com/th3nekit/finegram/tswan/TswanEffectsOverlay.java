@@ -1,6 +1,7 @@
 package com.th3nekit.finegram.tswan;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
@@ -8,26 +9,43 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.Shader;
+import android.os.PowerManager;
 import android.os.SystemClock;
+import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
+import android.widget.FrameLayout;
 
 import androidx.core.graphics.ColorUtils;
 
+import com.th3nekit.finegram.newyear.FGGarland;
+
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.SharedConfig;
+import org.telegram.messenger.Utilities;
 
 import java.util.Random;
 
-public class TswanEffectsOverlay extends View {
+public class TswanEffectsOverlay extends FrameLayout {
+
+    // Preserve the two persisted values from earlier builds.
+    public static final int GARLAND_STYLE_NEON = 0;
+    public static final int GARLAND_STYLE_CLASSIC_BULBS = 1;
+    public static final int GARLAND_STYLE_ICICLES = 2;
+    public static final int GARLAND_STYLE_FAIRY = 3;
+    public static final int GARLAND_STYLE_RGB = 4;
+
+    private static final String PREFS_NAME = "mainconfig";
+    private static final String PREF_GARLAND_STYLE = "TSWAN_GarlandStyle";
+    private static final int SKY = 0, FROST_FOOTER = 1, GARLAND = 2, PARTICLES = 3;
 
     private static final int SNOW_COUNT = 46;
     private static final int SPARK_COUNT = 38;
     private static final int FESTIVE_COUNT = 40;
 
-    private static final int[] GARLAND_COLORS = {
-            0xFFFF4D6D, 0xFFFFC857, 0xFF2EE59D, 0xFF4CC9F0, 0xFFB5179E
-    };
+    private static volatile int cachedGarlandStyle = -1;
 
     private static final int[] CONFETTI_COLORS = {
             0xFFFF4D6D, 0xFFFFC857, 0xFF2EE59D, 0xFF4CC9F0, 0xFFA855F7, 0xFFFB7185
@@ -36,6 +54,48 @@ public class TswanEffectsOverlay extends View {
     private static final int[] TREE_LIGHT_COLORS = {
             0xFFFF4D6D, 0xFFFFD166, 0xFF38BDF8, 0xFFA855F7, 0xFF34D399, 0xFFFF7EB6
     };
+
+    private static int validStyle(int style) {
+        return style >= GARLAND_STYLE_NEON && style <= GARLAND_STYLE_RGB
+                ? style : GARLAND_STYLE_CLASSIC_BULBS;
+    }
+
+    public static int getGarlandStyle() {
+        int style = cachedGarlandStyle;
+        if (style >= 0) return style;
+        Context ctx = ApplicationLoader.applicationContext;
+        if (ctx == null) return GARLAND_STYLE_CLASSIC_BULBS;
+        try {
+            SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            style = validStyle(prefs.getInt(PREF_GARLAND_STYLE, GARLAND_STYLE_CLASSIC_BULBS));
+        } catch (ClassCastException ignored) {
+            style = GARLAND_STYLE_CLASSIC_BULBS;
+        }
+        cachedGarlandStyle = style;
+        return style;
+    }
+
+    public static void setGarlandStyle(int style) {
+        final int next = validStyle(style);
+        if (cachedGarlandStyle == next) return;
+        Context ctx = ApplicationLoader.applicationContext;
+        if (ctx != null) {
+            ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit().putInt(PREF_GARLAND_STYLE, next).apply();
+        }
+        cachedGarlandStyle = next;
+        TswanAppearanceConfig.notifyGarlandChanged();
+    }
+
+    public static boolean isScreenInteractiveSafe(Context context) {
+        if (context == null) return true;
+        try {
+            PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+            return pm == null || pm.isInteractive();
+        } catch (RuntimeException ignored) {
+            return true;
+        }
+    }
 
     private static final class Flake {
         float x, y, r, vy, phase, drift;
@@ -59,95 +119,138 @@ public class TswanEffectsOverlay extends View {
     private FestiveParticle[] festive;
 
     private final Paint snowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint wirePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint bulbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint auroraPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
     private final Paint sparkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint frostPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
     private final Paint frostStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint festivePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    private Path wirePath;
     private final Path auroraPath = new Path();
-    private RadialGradient[] bulbGlows;
-    private RadialGradient[] cornerFrostGlows;
+    private final RadialGradient frostTop = new RadialGradient(
+            0, 0, 1, 0x32CBEFFF, 0x00CBEFFF, Shader.TileMode.CLAMP);
+    private final RadialGradient frostBottom = new RadialGradient(
+            0, 0, 1, 0x2ACBEFFF, 0x00CBEFFF, Shader.TileMode.CLAMP);
     private LinearGradient auroraShader1;
     private LinearGradient auroraShader2;
-    private int auroraCachedW;
-    private int auroraCachedAccent;
-    private int frostCachedW;
-    private int frostCachedH;
+    private int auroraCachedW, auroraCachedAccent, auroraCachedHeight;
 
     private final Random random = new Random(0x5453574E);
-
-    private int lastW;
-    private int lastH;
+    private int lastW, lastH;
     private long lastFrameMs;
-
-    private boolean snowEnabled;
-    private boolean garlandEnabled;
-    private boolean auroraEnabled;
-    private boolean neonSparksEnabled;
-    private boolean frostCrystalsEnabled;
+    private boolean snowEnabled, cornerDecorEnabled, auroraEnabled, neonSparksEnabled, frostCrystalsEnabled;
     private int festiveStyle;
-    private float intensityScale = 0.7f;
+    private float intensityScale = .7f;
     private int cachedAccentColor = 0xFF3B82F6;
-    private boolean appPaused = false;
+    private boolean appPaused, suppressed, screenInteractive, animationsAllowed;
+
+    private final TswanGarlandRenderer garland = new TswanGarlandRenderer();
+    private final EffectBand sky, footer, lights, particles;
+    private final FGGarland secondStrand;
+    private final Runnable appearanceListener = this::refreshState;
+    private final Runnable garlandListener = this::refreshGarland;
+    private final Utilities.Callback<Boolean> powerListener = applied -> updateMotion();
 
     public TswanEffectsOverlay(Context context) {
         super(context);
         setClickable(false);
         setFocusable(false);
         setFocusableInTouchMode(false);
-        setWillNotDraw(false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-
-        wirePaint.setStyle(Paint.Style.STROKE);
-        wirePaint.setStrokeCap(Paint.Cap.ROUND);
-        wirePaint.setStrokeWidth(AndroidUtilities.dpf2(1.25f));
 
         frostStrokePaint.setStyle(Paint.Style.STROKE);
         frostStrokePaint.setStrokeCap(Paint.Cap.ROUND);
 
+        // A dirty rect on a full-screen View can be ignored by hardware rendering.
+        // Keep the animated regions in separate, physically bounded display lists.
+        sky = new EffectBand(context, SKY);
+        footer = new EffectBand(context, FROST_FOOTER);
+        lights = new EffectBand(context, GARLAND);
+        particles = new EffectBand(context, PARTICLES);
+        secondStrand = new FGGarland(lights, garland);
+        addView(sky, new LayoutParams(LayoutParams.MATCH_PARENT, 0, Gravity.TOP));
+        addView(footer, new LayoutParams(LayoutParams.MATCH_PARENT, AndroidUtilities.dp(130), Gravity.BOTTOM));
+        addView(lights, new LayoutParams(LayoutParams.MATCH_PARENT, 0, Gravity.TOP));
+        addView(particles, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         refreshState();
     }
 
-    public void setPaused(boolean paused) {
-        if (this.appPaused == paused) {
-            return;
+    private int skyHeight() {
+        return Math.max(frostCrystalsEnabled ? AndroidUtilities.dp(130) : 0,
+                AndroidUtilities.statusBarHeight + AndroidUtilities.dp(auroraEnabled ? 86 : 32));
+    }
+
+    @Override
+    protected void onMeasure(int widthSpec, int heightSpec) {
+        sky.getLayoutParams().height = skyHeight();
+        lights.getLayoutParams().height = AndroidUtilities.statusBarHeight + AndroidUtilities.dp(38);
+        super.onMeasure(widthSpec, heightSpec);
+        prepareAurora(getMeasuredWidth());
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN && garland.isDouble()
+                && event.getY() <= AndroidUtilities.statusBarHeight + AndroidUtilities.dp(12) && canAnimateEffects()) {
+            secondStrand.touch(event.getX() - lights.getLeft(), event.getY() - lights.getTop());
         }
-        this.appPaused = paused;
-        lastFrameMs = 0L;
-        if (!paused && isAnyActive() && isAttachedToWindow() && getWindowVisibility() == VISIBLE) {
-            postInvalidateOnAnimation();
+        // Decorations may react, but all events still go to the controls below.
+        return false;
+    }
+
+    public void setPaused(boolean paused) {
+        if (appPaused == paused) return;
+        appPaused = paused;
+        updateMotion();
+    }
+
+    public void setSuppressed(boolean value) {
+        if (suppressed == value) return;
+        suppressed = value;
+        if (value) {
+            stopFrames();
+            setVisibility(GONE);
+        } else {
+            refreshState();
         }
     }
 
-    private boolean isAnyActive() {
-        return snowEnabled || garlandEnabled || auroraEnabled || neonSparksEnabled || frostCrystalsEnabled || festiveStyle != 0;
+    private void refreshGarland() {
+        garland.refresh();
+        secondStrand.reset();
+        lights.cancel();
+        lights.setVisibility(garland.isEnabled() ? VISIBLE : GONE);
+        boolean active = garland.isEnabled() || sky.getVisibility() == VISIBLE || particles.getVisibility() == VISIBLE;
+        setVisibility(!suppressed && active ? VISIBLE : GONE);
+        if (garland.isEnabled() && !appPaused && screenInteractive && isShown()) lights.invalidate();
     }
 
     public void refreshState() {
         snowEnabled = TswanAppearanceConfig.getFallingSnowEnabled();
-        garlandEnabled = TswanAppearanceConfig.getGarlandEnabled();
+        cornerDecorEnabled = TswanAppearanceConfig.getCornerDecorEnabled();
         auroraEnabled = TswanAppearanceConfig.getAuroraEffectEnabled();
         neonSparksEnabled = TswanAppearanceConfig.getNeonSparksEnabled();
         frostCrystalsEnabled = TswanAppearanceConfig.getFrostCrystalsEnabled();
         festiveStyle = TswanAppearanceConfig.getFestiveParticlesStyle();
-        intensityScale = Math.max(0.15f, Math.min(1f, TswanAppearanceConfig.getEffectsIntensity() / 100f));
-        cachedAccentColor = TswanAppearanceConfig.resolvePalette(null).getAccent();
-
-        final boolean enabled = isAnyActive();
+        intensityScale = Math.max(.15f, Math.min(1f, TswanAppearanceConfig.getEffectsIntensity() / 100f));
+        if (auroraEnabled || neonSparksEnabled) {
+            cachedAccentColor = TswanAppearanceConfig.resolvePalette(null).getAccent();
+        }
         if (snowEnabled) ensureSnowInitialized();
-        if (garlandEnabled) ensureGarlandInitialized();
         if (neonSparksEnabled) ensureSparksInitialized();
         if (festiveStyle != 0) ensureFestiveInitialized();
-        setVisibility(enabled ? VISIBLE : GONE);
-        lastFrameMs = 0L;
-        if (enabled && !appPaused && isAttachedToWindow() && getWindowVisibility() == VISIBLE) {
-            postInvalidateOnAnimation();
+        prepareAurora(getWidth());
+
+        boolean showSky = cornerDecorEnabled || auroraEnabled || frostCrystalsEnabled;
+        boolean showParticles = snowEnabled || neonSparksEnabled || festiveStyle != 0;
+        sky.setVisibility(showSky ? VISIBLE : GONE);
+        footer.setVisibility(frostCrystalsEnabled ? VISIBLE : GONE);
+        particles.setVisibility(showParticles ? VISIBLE : GONE);
+        refreshGarland();
+        if ((showSky && sky.getLayoutParams().height != skyHeight())
+                || (garland.isEnabled() && lights.getLayoutParams().height != AndroidUtilities.statusBarHeight + AndroidUtilities.dp(38))) {
+            requestLayout();
         }
+        updateMotion();
     }
 
     private void ensureSnowInitialized() {
@@ -157,26 +260,6 @@ public class TswanEffectsOverlay extends View {
                 flakes[i] = new Flake();
             }
             if (lastW > 0 && lastH > 0) seedFlakes(lastW, lastH);
-        }
-    }
-
-    private void ensureGarlandInitialized() {
-        if (wirePath == null) {
-            wirePath = new Path();
-        }
-        if (bulbGlows == null) {
-            bulbGlows = new RadialGradient[GARLAND_COLORS.length];
-            final float glowR = AndroidUtilities.dpf2(10f);
-            for (int i = 0; i < GARLAND_COLORS.length; i++) {
-                bulbGlows[i] = new RadialGradient(
-                        0f, 0f, glowR,
-                        new int[]{
-                                ColorUtils.setAlphaComponent(GARLAND_COLORS[i], 150),
-                                ColorUtils.setAlphaComponent(GARLAND_COLORS[i], 0)
-                        },
-                        null, Shader.TileMode.CLAMP
-                );
-            }
         }
     }
 
@@ -206,6 +289,7 @@ public class TswanEffectsOverlay extends View {
         if (w <= 0 || h <= 0) return;
         lastW = w;
         lastH = h;
+        prepareAurora(w);
         if (snowEnabled) seedFlakes(w, h);
         if (neonSparksEnabled) seedSparks(w, h);
         if (festiveStyle != 0) seedFestive(w, h);
@@ -257,73 +341,151 @@ public class TswanEffectsOverlay extends View {
         }
     }
 
-    private static final float[] EMPTY_GRADIENT_STOPS = null;
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        screenInteractive = isScreenInteractiveSafe(getContext());
+        TswanAppearanceConfig.addListener(appearanceListener);
+        TswanAppearanceConfig.addGarlandListener(garlandListener);
+        LiteMode.addOnPowerSaverAppliedListener(powerListener);
+        refreshState();
+    }
 
     @Override
     protected void onDetachedFromWindow() {
+        stopFrames();
+        TswanAppearanceConfig.removeListener(appearanceListener);
+        TswanAppearanceConfig.removeGarlandListener(garlandListener);
+        LiteMode.removeOnPowerSaverAppliedListener(powerListener);
         super.onDetachedFromWindow();
-        lastFrameMs = 0L;
+    }
+
+    @Override
+    public void onScreenStateChanged(int screenState) {
+        super.onScreenStateChanged(screenState);
+        screenInteractive = screenState == SCREEN_STATE_ON;
+        updateMotion();
+    }
+
+    @Override
+    protected void onVisibilityChanged(View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (secondStrand != null) updateMotion();
     }
 
     @Override
     protected void onWindowVisibilityChanged(int visibility) {
         super.onWindowVisibilityChanged(visibility);
-        lastFrameMs = 0L;
-        if (visibility == VISIBLE && !appPaused && isAnyActive()) {
-            postInvalidateOnAnimation();
+        if (visibility == VISIBLE) screenInteractive = isScreenInteractiveSafe(getContext());
+        if (secondStrand != null) updateMotion();
+    }
+
+    private boolean canAnimateEffects() {
+        return animationsAllowed && !suppressed && !appPaused && screenInteractive
+                && !ApplicationLoader.mainInterfacePaused && getWindowVisibility() == VISIBLE
+                && getAlpha() > 0f && isAttachedToWindow() && isShown();
+    }
+
+    private void stopFrames() {
+        lastFrameMs = 0;
+        secondStrand.reset();
+        sky.cancel();
+        footer.cancel();
+        lights.cancel();
+        particles.cancel();
+    }
+
+    private void updateMotion() {
+        stopFrames();
+        if (suppressed || appPaused || !screenInteractive || !isAttachedToWindow()
+                || getWindowVisibility() != VISIBLE || !isShown()) return;
+        animationsAllowed = SharedConfig.animationsEnabled() && !LiteMode.isPowerSaverApplied();
+        if (sky.getVisibility() == VISIBLE) sky.invalidate();
+        if (footer.getVisibility() == VISIBLE) footer.invalidate();
+        if (lights.getVisibility() == VISIBLE) lights.invalidate();
+        if (particles.getVisibility() == VISIBLE) particles.invalidate();
+    }
+
+    private final class EffectBand extends View implements Runnable {
+        private final int kind;
+        private boolean pending, fastPending;
+
+        EffectBand(Context context, int kind) {
+            super(context);
+            this.kind = kind;
+            setClickable(false);
+            setFocusable(false);
+        }
+
+        void cancel() {
+            if (pending) {
+                removeCallbacks(this);
+                pending = false;
+            }
+        }
+
+        @Override
+        public void run() {
+            pending = false;
+            if (canAnimateEffects() && getVisibility() == VISIBLE) invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            final int w = getWidth(), h = getHeight();
+            if (w == 0 || h == 0 || suppressed) return;
+            final boolean motion = canAnimateEffects();
+            final long now = SystemClock.uptimeMillis();
+            final float t = motion ? now / 1000f : 0;
+            boolean again;
+            boolean fast = false;
+            switch (kind) {
+                case SKY:
+                    if (frostCrystalsEnabled) drawFrostCrystals(canvas, w, 0, t, false);
+                    if (auroraEnabled) drawAurora(canvas, w, t);
+                    if (cornerDecorEnabled) drawCornerDecor(canvas, w);
+                    again = frostCrystalsEnabled || auroraEnabled;
+                    break;
+                case FROST_FOOTER:
+                    drawFrostCrystals(canvas, w, h, t, true);
+                    again = true;
+                    break;
+                case GARLAND:
+                    garland.drawPrimary(canvas, w, now, motion);
+                    if (garland.isDouble()) {
+                        float inset = AndroidUtilities.dp(6);
+                        fast = secondStrand.draw(canvas, inset, w - inset, garland.secondaryTop(), now, motion);
+                    }
+                    again = fast || garland.isAnimated();
+                    break;
+                default:
+                    float dt = !motion || lastFrameMs == 0 ? 0 : Math.min(.05f, (now - lastFrameMs) / 1000f);
+                    lastFrameMs = motion ? now : 0;
+                    if (neonSparksEnabled) drawSparks(canvas, w, h, t, dt);
+                    if (snowEnabled) drawSnow(canvas, w, h, t, dt);
+                    if (festiveStyle != 0) drawFestiveParticles(canvas, w, h, t, dt);
+                    again = fast = true;
+            }
+            if (motion && again) {
+                if (pending && fast && !fastPending) cancel();
+                if (!pending) {
+                    pending = true;
+                    fastPending = fast;
+                    if (fast) postOnAnimation(this);
+                    else postOnAnimationDelayed(this, 22);
+                }
+            } else {
+                cancel();
+            }
         }
     }
 
-    @Override
-    protected void onDraw(Canvas canvas) {
-        if (!isAnyActive()) return;
-        final int w = getWidth();
-        final int h = getHeight();
-        if (w <= 0 || h <= 0) return;
-
-        final boolean animationsOn = SharedConfig.animationsEnabled() && !LiteMode.isPowerSaverApplied() && !appPaused;
-        final long now = SystemClock.uptimeMillis();
-        final float dt = (!animationsOn || lastFrameMs == 0L)
-                ? 0f
-                : Math.min(0.05f, Math.max(0f, (now - lastFrameMs) / 1000f));
-        lastFrameMs = now;
-        final float t = now / 1000f;
-
-        if (frostCrystalsEnabled) {
-            drawFrostCrystals(canvas, w, h, t);
-        }
-
-        if (auroraEnabled) {
-            drawAurora(canvas, w, t);
-        }
-
-        if (garlandEnabled) {
-            ensureGarlandInitialized();
-            final float top = Math.max(AndroidUtilities.dp(4), AndroidUtilities.statusBarHeight * 0.42f);
-            drawGarlandStrip(canvas, AndroidUtilities.dp(8), w - AndroidUtilities.dp(8), top, now,
-                    wirePaint, glowPaint, bulbPaint, wirePath, bulbGlows, AndroidUtilities.dpf2(7f));
-        }
-
-        if (neonSparksEnabled) {
-            drawSparks(canvas, w, h, t, dt);
-        }
-
-        if (snowEnabled) {
-            drawSnow(canvas, w, h, t, dt);
-        }
-
-        if (festiveStyle != 0) {
-            drawFestiveParticles(canvas, w, h, t, dt);
-        }
-
-        if (animationsOn && isAttachedToWindow() && getWindowVisibility() == VISIBLE && isShown()) {
-            postInvalidateOnAnimation();
-        }
-    }
-
-    private void drawAurora(Canvas canvas, int w, float t) {
-        final float bandH = AndroidUtilities.statusBarHeight + AndroidUtilities.dp(118);
-        if (auroraShader1 == null || auroraCachedW != w || auroraCachedAccent != cachedAccentColor) {
+    private void prepareAurora(int w) {
+        if (!auroraEnabled || w <= 0) return;
+        final int bandH = AndroidUtilities.statusBarHeight + AndroidUtilities.dp(118);
+        if (auroraShader1 == null || auroraCachedW != w || auroraCachedAccent != cachedAccentColor
+                || auroraCachedHeight != bandH) {
+            auroraCachedHeight = bandH;
             auroraCachedW = w;
             auroraCachedAccent = cachedAccentColor;
             auroraShader1 = new LinearGradient(0, 0, w, bandH,
@@ -333,7 +495,10 @@ public class TswanEffectsOverlay extends View {
                     new int[]{0xFF38BDF8, 0xFF34D399, cachedAccentColor},
                     new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP);
         }
+    }
 
+    private void drawAurora(Canvas canvas, int w, float t) {
+        if (auroraShader1 == null) return;
         final float amp = AndroidUtilities.dp(22);
         final float yBase1 = AndroidUtilities.statusBarHeight + AndroidUtilities.dp(46);
         auroraPath.rewind();
@@ -369,43 +534,28 @@ public class TswanEffectsOverlay extends View {
         auroraPaint.setShader(null);
     }
 
-    private void drawFrostCrystals(Canvas canvas, int w, int h, float t) {
-        final float rCorner = AndroidUtilities.dp(130);
-        if (cornerFrostGlows == null || frostCachedW != w || frostCachedH != h) {
-            frostCachedW = w;
-            frostCachedH = h;
-            cornerFrostGlows = new RadialGradient[]{
-                    new RadialGradient(0, 0, rCorner, 0x32CBEFFF, 0x00CBEFFF, Shader.TileMode.CLAMP),
-                    new RadialGradient(w, 0, rCorner, 0x32CBEFFF, 0x00CBEFFF, Shader.TileMode.CLAMP),
-                    new RadialGradient(0, h, rCorner, 0x2ACBEFFF, 0x00CBEFFF, Shader.TileMode.CLAMP),
-                    new RadialGradient(w, h, rCorner, 0x2ACBEFFF, 0x00CBEFFF, Shader.TileMode.CLAMP)
-            };
+    private void drawFrostCrystals(Canvas canvas, int w, int y, float t, boolean bottom) {
+        final float shimmer = .82f + .18f * (float) Math.sin(t * 1.4f);
+        final float r = AndroidUtilities.dp(130);
+        frostPaint.setAlpha((int) (210 * intensityScale * shimmer));
+        frostPaint.setShader(bottom ? frostBottom : frostTop);
+        for (int side = 0; side < 2; side++) {
+            canvas.save();
+            canvas.translate(side * w, y);
+            canvas.scale(r, r);
+            canvas.drawCircle(0, 0, 1f, frostPaint);
+            canvas.restore();
         }
-        final float shimmer = 0.82f + 0.18f * (float) Math.sin(t * 1.4f);
-        final int radialAlpha = (int) (210 * intensityScale * shimmer);
-        frostPaint.setAlpha(radialAlpha);
-
-        frostPaint.setShader(cornerFrostGlows[0]);
-        canvas.drawCircle(0, 0, rCorner, frostPaint);
-        frostPaint.setShader(cornerFrostGlows[1]);
-        canvas.drawCircle(w, 0, rCorner, frostPaint);
-        frostPaint.setShader(cornerFrostGlows[2]);
-        canvas.drawCircle(0, h, rCorner, frostPaint);
-        frostPaint.setShader(cornerFrostGlows[3]);
-        canvas.drawCircle(w, h, rCorner, frostPaint);
         frostPaint.setShader(null);
 
-        // Crisp geometric frost crystal branches at the four corners
         frostStrokePaint.setColor(0xFFDFF6FF);
-        frostStrokePaint.setAlpha((int) (135 * intensityScale * shimmer));
-        frostStrokePaint.setStrokeWidth(AndroidUtilities.dpf2(1.2f));
-        final float branchLen = AndroidUtilities.dp(34);
-        drawCornerCrystalSprig(canvas, AndroidUtilities.dp(10), AndroidUtilities.statusBarHeight + AndroidUtilities.dp(12), branchLen, 45f);
-        drawCornerCrystalSprig(canvas, w - AndroidUtilities.dp(10), AndroidUtilities.statusBarHeight + AndroidUtilities.dp(12), branchLen, 135f);
-        frostStrokePaint.setAlpha((int) (135 * intensityScale * shimmer * 0.75f));
-        final float bottomSprigLen = branchLen * 0.55f;
-        drawCornerCrystalSprig(canvas, AndroidUtilities.dp(6), h - AndroidUtilities.dp(6), bottomSprigLen, -45f);
-        drawCornerCrystalSprig(canvas, w - AndroidUtilities.dp(6), h - AndroidUtilities.dp(6), bottomSprigLen, -135f);
+        frostStrokePaint.setAlpha((int) (125 * intensityScale * shimmer * (bottom ? .75f : 1f)));
+        frostStrokePaint.setStrokeWidth(AndroidUtilities.dpf2(1.1f));
+        final float branchLen = AndroidUtilities.dp(22) * (bottom ? .65f : 1f);
+        final float inset = AndroidUtilities.dp(bottom ? 4 : 2);
+        final float anchor = bottom ? y - inset : Math.max(inset, AndroidUtilities.statusBarHeight) + inset;
+        drawCornerCrystalSprig(canvas, inset, anchor, branchLen, bottom ? -45f : 36f);
+        drawCornerCrystalSprig(canvas, w - inset, anchor, branchLen, bottom ? -135f : 144f);
     }
 
     private void drawCornerCrystalSprig(Canvas canvas, float sx, float sy, float len, float deg) {
@@ -425,7 +575,6 @@ public class TswanEffectsOverlay extends View {
     }
 
     private void drawSparks(Canvas canvas, int w, int h, float t, float dt) {
-        ensureSparksInitialized();
         final int activeCount = Math.max(8, Math.round(SPARK_COUNT * intensityScale));
         for (int i = 0; i < activeCount; i++) {
             Spark s = sparks[i];
@@ -451,7 +600,6 @@ public class TswanEffectsOverlay extends View {
     }
 
     private void drawSnow(Canvas canvas, int w, int h, float t, float dt) {
-        ensureSnowInitialized();
         final int activeCount = Math.max(10, Math.round(SNOW_COUNT * intensityScale));
         for (int i = 0; i < activeCount; i++) {
             Flake f = flakes[i];
@@ -471,7 +619,6 @@ public class TswanEffectsOverlay extends View {
     }
 
     private void drawFestiveParticles(Canvas canvas, int w, int h, float t, float dt) {
-        ensureFestiveInitialized();
         final int activeCount = Math.max(8, Math.round(FESTIVE_COUNT * intensityScale));
         for (int i = 0; i < activeCount; i++) {
             FestiveParticle p = festive[i];
@@ -631,62 +778,24 @@ public class TswanEffectsOverlay extends View {
         canvas.drawCircle(cx, starY, starR * 0.34f, lightPaint);
     }
 
-    public static void drawGarlandStrip(
-            Canvas canvas,
-            float left,
-            float right,
-            float top,
-            long nowMs,
-            Paint wirePaint,
-            Paint glowPaint,
-            Paint bulbPaint,
-            Path wirePath,
-            RadialGradient[] glows,
-            float sagPx
-    ) {
-        final float width = right - left;
-        if (width < AndroidUtilities.dp(60)) return;
-        final int spans = Math.max(2, Math.round(width / AndroidUtilities.dp(88)));
-        final float spanW = width / spans;
-        final int bulbsPerSpan = 5;
-        final float time = nowMs / 1000f;
+    private void drawCornerDecor(Canvas canvas, int w) {
+        // Subtle pine & frost sprigs strictly tucked in extreme top corners so they never cover menu or action buttons
+        final float baseY = Math.max(AndroidUtilities.dp(2), AndroidUtilities.statusBarHeight);
+        final float len = AndroidUtilities.dp(20);
+        frostStrokePaint.setStrokeCap(Paint.Cap.ROUND);
 
-        wirePaint.setColor(0xBB3B4E42);
-        wirePath.rewind();
-        wirePath.moveTo(left, top);
-        for (int s = 0; s < spans; s++) {
-            float x0 = left + spanW * s;
-            wirePath.quadTo(x0 + spanW * 0.5f, top + sagPx * 2f, x0 + spanW, top);
-        }
-        canvas.drawPath(wirePath, wirePaint);
+        // Soft pine needle accent in extreme upper corners
+        frostStrokePaint.setColor(0xFF1F6F54);
+        frostStrokePaint.setAlpha((int) (170 * intensityScale));
+        frostStrokePaint.setStrokeWidth(AndroidUtilities.dpf2(1.4f));
+        drawCornerCrystalSprig(canvas, AndroidUtilities.dp(2), baseY + AndroidUtilities.dp(2), len, 26f);
+        drawCornerCrystalSprig(canvas, w - AndroidUtilities.dp(2), baseY + AndroidUtilities.dp(2), len, 154f);
 
-        int idx = 0;
-        final float glowR = AndroidUtilities.dpf2(10f);
-        final float bulbR = AndroidUtilities.dpf2(2.7f);
-        for (int s = 0; s < spans; s++) {
-            float x0 = left + spanW * s;
-            for (int k = 0; k < bulbsPerSpan; k++) {
-                float u = (k + 0.5f) / bulbsPerSpan;
-                float bx = x0 + spanW * u;
-                float by = top + sagPx * 4f * u * (1f - u) + AndroidUtilities.dpf2(2.4f);
-                int cIdx = idx % GARLAND_COLORS.length;
-                float pulse = 0.62f + 0.38f * (float) Math.sin(time * 2.6f + idx * 0.85f);
-
-                canvas.save();
-                canvas.translate(bx, by);
-                if (glows != null && glows[cIdx] != null) {
-                    glowPaint.setShader(glows[cIdx]);
-                    glowPaint.setAlpha((int) (210 * pulse));
-                    canvas.drawCircle(0f, 0f, glowR, glowPaint);
-                }
-                bulbPaint.setColor(GARLAND_COLORS[cIdx]);
-                bulbPaint.setAlpha((int) (185 + 70 * pulse));
-                canvas.drawCircle(0f, 0f, bulbR, bulbPaint);
-                bulbPaint.setColor(Color.argb((int) (180 * pulse), 255, 255, 255));
-                canvas.drawCircle(-bulbR * 0.25f, -bulbR * 0.25f, bulbR * 0.36f, bulbPaint);
-                canvas.restore();
-                idx++;
-            }
-        }
+        // Delicate frost glint along the very top corners
+        frostStrokePaint.setColor(0xFFDFF6FF);
+        frostStrokePaint.setAlpha((int) (125 * intensityScale));
+        frostStrokePaint.setStrokeWidth(AndroidUtilities.dpf2(1.0f));
+        drawCornerCrystalSprig(canvas, AndroidUtilities.dp(1), baseY + AndroidUtilities.dp(1), len * 0.72f, 52f);
+        drawCornerCrystalSprig(canvas, w - AndroidUtilities.dp(1), baseY + AndroidUtilities.dp(1), len * 0.72f, 128f);
     }
 }

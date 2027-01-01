@@ -4,7 +4,7 @@ import static org.telegram.messenger.CacheByChatsController.KEEP_MEDIA_TYPE_STOR
 
 import android.util.SparseArray;
 
-
+import com.th3nekit.finegram.tswan.TswanMusicCacheGuard;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -65,12 +65,17 @@ public class AutoDeleteMediaTask {
             int skippedFiles = 0;
 
                 final SparseArray<File> paths = ImageLoader.getInstance().createMediaPaths();
+                final boolean protectMusic = TswanMusicCacheGuard.isEnabled();
                 for (int a = 0; a < paths.size(); a++) {
-                    if (allKeepMediaTypesForever && (paths.keyAt(a) == FileLoader.MEDIA_DIR_AUDIO || paths.keyAt(a) == FileLoader.MEDIA_DIR_DOCUMENT)) {
+                    int dirType = paths.keyAt(a);
+                    if (protectMusic && dirType == FileLoader.MEDIA_DIR_AUDIO) {
+                        continue;
+                    }
+                    if (allKeepMediaTypesForever && (dirType == FileLoader.MEDIA_DIR_AUDIO || dirType == FileLoader.MEDIA_DIR_DOCUMENT)) {
                         continue;
                     }
                     boolean isCacheDir = false;
-                    if (paths.keyAt(a) == FileLoader.MEDIA_DIR_CACHE) {
+                    if (dirType == FileLoader.MEDIA_DIR_CACHE) {
                         isCacheDir = true;
                     }
                     File dir = paths.valueAt(a);
@@ -117,6 +122,9 @@ public class AutoDeleteMediaTask {
                             long lastUsageTime = Utilities.getLastUsageFileTime(file.file.getAbsolutePath());
                             boolean needDelete = lastUsageTime > 316000000 && lastUsageTime < timeLocal && !usingFilePaths.contains(file.file.getPath());
                             if (needDelete) {
+                                if (TswanMusicCacheGuard.isProtectedForDirType(file.file, dirType)) {
+                                    continue;
+                                }
                                 try {
                                     if (BuildVars.LOGS_ENABLED) {
                                         autoDeletedFiles++;
@@ -146,11 +154,17 @@ public class AutoDeleteMediaTask {
                 }
                 long totalSize = 0;
                 for (int a = 0; a < paths.size(); a++) {
+                    if (protectMusic && paths.keyAt(a) == FileLoader.MEDIA_DIR_AUDIO) {
+                        continue;
+                    }
                     totalSize += Utilities.getDirSize(paths.valueAt(a).getAbsolutePath(), 0, true);
                 }
                 if (totalSize > maxCacheSize) {
                     ArrayList<FileInfoInternal> allFiles = new ArrayList<>();
                     for (int a = 0; a < paths.size(); a++) {
+                        if (protectMusic && paths.keyAt(a) == FileLoader.MEDIA_DIR_AUDIO) {
+                            continue;
+                        }
                         File dir = paths.valueAt(a);
                         fillFilesRecursive(dir, allFiles);
                     }
@@ -168,6 +182,9 @@ public class AutoDeleteMediaTask {
 
                     for (int i = 0; i < allFiles.size(); i++) {
                         if (allFiles.get(i).keepMedia == CacheByChatsController.KEEP_MEDIA_FOREVER) {
+                            continue;
+                        }
+                        if (TswanMusicCacheGuard.isProtectedFile(allFiles.get(i).file)) {
                             continue;
                         }
                         if (allFiles.get(i).lastUsageDate <= 0) {
@@ -227,6 +244,9 @@ public class AutoDeleteMediaTask {
                     continue;
                 }
                 if (usingFilePaths.contains(fileEntry.getAbsolutePath())) {
+                    continue;
+                }
+                if (TswanMusicCacheGuard.isProtectedFile(fileEntry)) {
                     continue;
                 }
                 fileInfoList.add(new FileInfoInternal(fileEntry));

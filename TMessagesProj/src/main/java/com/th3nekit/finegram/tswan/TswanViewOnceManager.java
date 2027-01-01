@@ -2,6 +2,7 @@ package com.th3nekit.finegram.tswan;
 
 import android.app.Activity;
 import android.graphics.Bitmap;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.widget.Toast;
@@ -38,8 +39,10 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -52,6 +55,7 @@ public final class TswanViewOnceManager {
 
     private static final Object ARCHIVE_LOCK = new Object();
     private static volatile boolean indexInitialized = false;
+    private static volatile File cachedStorageDir;
     private static final Set<String> knownArchiveStems = ConcurrentHashMap.newKeySet();
     private static final ConcurrentHashMap<String, File> cachedMediaFiles = new ConcurrentHashMap<>();
 
@@ -177,7 +181,6 @@ public final class TswanViewOnceManager {
             cachedMediaFiles.remove(stem);
         }
         if (!knownArchiveStems.contains(stem)) {
-            cachedMediaFiles.put(stem, NO_FILE_SENTINEL);
             return null;
         }
         File dir = getStorageDir();
@@ -450,6 +453,8 @@ public final class TswanViewOnceManager {
             return;
         }
         final String targetName = fileName;
+        final WeakReference<BaseFragment> fragmentRef = new WeakReference<>(fragment);
+        final WeakReference<Activity> activityRef = new WeakReference<>(activity);
         NotificationCenter.NotificationCenterDelegate[] holder = new NotificationCenter.NotificationCenterDelegate[1];
         holder[0] = (id, acc, args) -> {
             if (args.length == 0 || !targetName.equals(args[0])) {
@@ -471,15 +476,23 @@ public final class TswanViewOnceManager {
                     }
                     final File finalOut = out;
                     AndroidUtilities.runOnUIThread(() -> {
+                        BaseFragment f = fragmentRef.get();
+                        Activity a = activityRef.get();
+                        if (!isActivityAlive(a)) {
+                            return;
+                        }
                         if (finalOut != null && finalOut.isFile() && finalOut.length() > 0) {
-                            performExport(fragment, activity, message, finalOut);
+                            performExport(f, a, message, finalOut);
                         } else {
-                            showSaveError(fragment, activity);
+                            showSaveError(f, a);
                         }
                     });
                 });
             } else {
-                showSaveError(fragment, activity);
+                Activity a = activityRef.get();
+                if (isActivityAlive(a)) {
+                    showSaveError(fragmentRef.get(), a);
+                }
             }
         };
         NotificationCenter.getInstance(account).addObserver(holder[0], NotificationCenter.fileLoaded);
@@ -491,10 +504,18 @@ public final class TswanViewOnceManager {
         }
     }
 
+    private static boolean isActivityAlive(Activity activity) {
+        return activity != null && !activity.isFinishing()
+                && (Build.VERSION.SDK_INT < Build.VERSION_CODES.JELLY_BEAN_MR1 || !activity.isDestroyed());
+    }
+
     private static void performExport(BaseFragment fragment, Activity activity, MessageObject message, File plaintextFile) {
+        if (!isActivityAlive(activity)) {
+            return;
+        }
         if (message.isVoice()) {
             String ext = ".ogg";
-            String pathName = plaintextFile.getName().toLowerCase();
+            String pathName = plaintextFile.getName().toLowerCase(Locale.ROOT);
             if (pathName.endsWith(".m4a")) {
                 ext = ".m4a";
             }
@@ -953,7 +974,7 @@ public final class TswanViewOnceManager {
             if (!TextUtils.isEmpty(fileName)) {
                 int dot = fileName.lastIndexOf('.');
                 if (dot >= 0 && dot < fileName.length() - 1) {
-                    return fileName.substring(dot).toLowerCase();
+                    return fileName.substring(dot).toLowerCase(Locale.ROOT);
                 }
             }
             if ("video/mp4".equals(doc.mime_type)) return ".mp4";
@@ -1005,6 +1026,10 @@ public final class TswanViewOnceManager {
     }
 
     private static File getStorageDir() {
+        File cached = cachedStorageDir;
+        if (cached != null && cached.isDirectory()) {
+            return cached;
+        }
         if (ApplicationLoader.applicationContext == null) {
             return null;
         }
@@ -1024,6 +1049,9 @@ public final class TswanViewOnceManager {
                 nomedia.createNewFile();
             } catch (Throwable ignore) {
             }
+        }
+        if (dir.isDirectory()) {
+            cachedStorageDir = dir;
         }
         return dir;
     }

@@ -29,7 +29,6 @@ public final class TswanNetworkReconnectHelper {
     private static final Object LOCK = new Object();
 
     private static final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private static Context appContext;
     private static ConnectivityManager connectivityManager;
     private static ConnectivityManager.NetworkCallback networkCallback;
     private static Network trackedNetwork;
@@ -54,7 +53,6 @@ public final class TswanNetworkReconnectHelper {
             if (networkCallback != null) {
                 return;
             }
-            appContext = safeAppContext;
             try {
                 connectivityManager = (ConnectivityManager) safeAppContext.getSystemService(Context.CONNECTIVITY_SERVICE);
                 if (connectivityManager == null) {
@@ -109,7 +107,6 @@ public final class TswanNetworkReconnectHelper {
                 mainHandler.removeCallbacks(pendingDispatchRunnable);
                 pendingDispatchRunnable = null;
             }
-            appContext = null;
             connectivityManager = null;
         }
         if (cm != null && cb != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {

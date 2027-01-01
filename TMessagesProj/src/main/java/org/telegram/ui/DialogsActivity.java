@@ -617,6 +617,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private ActionBarMenuSubItem readItem;
     @Nullable
     private ActionBarMenuSubItem blockItem;
+    @Nullable
+    private ActionBarMenuSubItem tswanHideItem;
 
     public float additionalFloatingTranslation;
     public float floatingButtonPanOffset;
@@ -741,6 +743,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private final static int add_to_folder = 109;
     private final static int remove_from_folder = 110;
     private final static int community_ungroup = 111;
+    private final static int tswan_hide = 112;
 
     private final static int ARCHIVE_ITEM_STATE_PINNED = 0;
     private final static int ARCHIVE_ITEM_STATE_SHOWED = 1;
@@ -1603,12 +1606,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                                     ViewPage tempPage = viewPages[0];
                                     viewPages[0] = viewPages[1];
                                     viewPages[1] = tempPage;
-                                    filterTabsView.selectTabWithId(viewPages[0].selectedType, 1.0f);
                                     updateCounters(false);
                                     updateUnreadOnlyBanner(true);
                                     viewPages[0].dialogsAdapter.resume();
                                     viewPages[1].dialogsAdapter.pause();
                                 }
+                                // Commit the folder that is actually visible. This also
+                                // restores the old tab after a cancelled horizontal swipe.
+                                filterTabsView.selectTabWithId(viewPages[0].selectedType, 1.0f);
                                 viewPages[1].setVisibility(View.GONE);
                                 showScrollbars(true);
                                 tabsAnimationInProgress = false;
@@ -2492,7 +2497,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 long dialogId = dialogCell.getDialogId();
                 if (actionBar.isActionModeShowed(null)) {
                     TLRPC.Dialog dialog = getMessagesController().dialogs_dict.get(dialogId);
-                    if (!allowMoving || dialog == null || !isDialogPinned(dialog) || DialogObject.isFolderDialogId(dialogId) || isPageUnreadOnly(parentPage)) {
+                    if (!allowMoving || dialog == null || !isDialogPinned(dialog) || isDialogLocallyPinnedOnly(dialog) || DialogObject.isFolderDialogId(dialogId) || isPageUnreadOnly(parentPage)) {
                         return 0;
                     }
                     movingView = (DialogCell) viewHolder.itemView;
@@ -2536,7 +2541,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             DialogCell dialogCell = (DialogCell) target.itemView;
             long dialogId = dialogCell.getDialogId();
             TLRPC.Dialog dialog = getMessagesController().dialogs_dict.get(dialogId);
-            if (dialog == null || !isDialogPinned(dialog) || DialogObject.isFolderDialogId(dialogId)) {
+            if (dialog == null || !isDialogPinned(dialog) || isDialogLocallyPinnedOnly(dialog) || DialogObject.isFolderDialogId(dialogId)) {
                 return false;
             }
             int fromIndex = source.getAdapterPosition();
@@ -3212,6 +3217,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 if (folderCoverView != null && folderCoverView.getParent() == this) {
                     folderCoverView.layout(0, 0, getMeasuredWidth(), getMeasuredHeight());
                 }
+                prepareHeaderFrost();
                 updateTswanHeaderTreePosition();
             }
 
@@ -3236,33 +3242,64 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 return super.drawChild(canvas, child, drawingTime);
             }
 
-            private com.th3nekit.finegram.newyear.FGGarland newYearGarland;
             private com.th3nekit.finegram.newyear.FGFrost newYearFrost;
             private final RectF newYearRect = new RectF();
+            private final Runnable frostListener = this::updateHeaderFrost;
 
             private boolean newYearHeader() {
                 return !inPreviewMode && folderId == 0 && initialDialogsType == DIALOGS_TYPE_DEFAULT && !isActionModeShowed();
             }
 
             @Override
-            protected void dispatchDraw(Canvas canvas) {
-                final float statusTop = getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0;
-                super.dispatchDraw(canvas);
-                if (newYearHeader() && com.th3nekit.finegram.newyear.NewYear.frost()) {
+            protected void onAttachedToWindow() {
+                super.onAttachedToWindow();
+                com.th3nekit.finegram.tswan.TswanAppearanceConfig.addListener(frostListener);
+                updateHeaderFrost();
+            }
+
+            @Override
+            protected void onDetachedFromWindow() {
+                com.th3nekit.finegram.tswan.TswanAppearanceConfig.removeListener(frostListener);
+                newYearFrost = null;
+                super.onDetachedFromWindow();
+            }
+
+            private void updateHeaderFrost() {
+                final boolean enabled = folderId == 0 && initialDialogsType == DIALOGS_TYPE_DEFAULT
+                        && com.th3nekit.finegram.tswan.TswanAppearanceConfig.getGarlandEnabled()
+                        && com.th3nekit.finegram.tswan.TswanAppearanceConfig.getGarlandDoubleMode()
+                        && com.th3nekit.finegram.tswan.TswanAppearanceConfig.getCornerDecorEnabled();
+                if (!enabled && newYearFrost == null) return;
+                if (enabled) {
                     if (newYearFrost == null) {
                         newYearFrost = new com.th3nekit.finegram.newyear.FGFrost(this, 16,
                                 com.th3nekit.finegram.newyear.FGFrost.TOP | com.th3nekit.finegram.newyear.FGFrost.LEFT | com.th3nekit.finegram.newyear.FGFrost.RIGHT);
                     }
-                    newYearRect.set(0, 0, getWidth(), statusTop + getCurrentActionBarHeight());
-                    newYearFrost.draw(canvas, newYearRect, 0, 0.8f);
+                    prepareHeaderFrost();
+                } else {
+                    newYearFrost = null;
                 }
-                if (newYearHeader()) {
-                    final boolean garland = com.th3nekit.finegram.newyear.NewYear.garland();
-                    final boolean countdown = com.th3nekit.finegram.newyear.NewYear.countdown();
-                    if (garland || countdown) {
-                        if (newYearGarland == null) newYearGarland = new com.th3nekit.finegram.newyear.FGGarland(this);
-                        newYearGarland.draw(canvas, dp(6), getWidth() - dp(6), statusTop + dp(1), 1f, garland, countdown);
-                    }
+                invalidate(0, 0, getWidth(), (int) newYearRect.bottom);
+            }
+
+            private void prepareHeaderFrost() {
+                if (newYearFrost == null) return;
+                int statusTop = getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0;
+                newYearRect.set(0, 0, getWidth(), statusTop + getCurrentActionBarHeight());
+                newYearFrost.prepare(newYearRect);
+            }
+
+            @Override
+            public void updateColors() {
+                super.updateColors();
+                prepareHeaderFrost();
+            }
+
+            @Override
+            protected void dispatchDraw(Canvas canvas) {
+                super.dispatchDraw(canvas);
+                if (newYearFrost != null && newYearHeader()) {
+                    newYearFrost.draw(canvas, newYearRect, 0, 0.8f);
                 }
             }
 
@@ -3271,17 +3308,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 if (fragmentSearchField != null && fragmentSearchField.getAlpha() > 0 && animatorSearchVisible.getValue()) {
                     return false;
                 }
-                if (newYearHeader()) {
+                if (newYearFrost != null && newYearHeader()) {
                     final int action = ev.getActionMasked();
-                    if (action == MotionEvent.ACTION_DOWN && newYearGarland != null && com.th3nekit.finegram.newyear.NewYear.garland()) {
-                        newYearGarland.touch(ev.getX(), ev.getY());
-                    }
-                    if (newYearFrost != null && com.th3nekit.finegram.newyear.NewYear.frost()) {
-                        if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) newYearFrost.melt(ev.getX(), ev.getY());
-                        else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) newYearFrost.release();
+                    if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) {
+                        newYearFrost.melt(ev.getX(), ev.getY());
+                    } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                        newYearFrost.release();
                     }
                 }
-
                 return super.dispatchTouchEvent(ev);
             }
 
@@ -4204,7 +4238,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                                 showDoneItem(true);
                             })
                             .add(R.drawable.msg_edit, defaultTab ? LocaleController.getString(R.string.FilterEditAll) : LocaleController.getString(R.string.FilterEdit), () -> {
-                                presentFragment(defaultTab ? new FiltersSetupActivity() : new FilterCreateActivity(dialogFilter));
+                                BaseFragment fragment = defaultTab ? new FiltersSetupActivity() : new FilterCreateActivity(dialogFilter);
+                                fragment.setCurrentAccount(currentAccount);
+                                presentFragment(fragment);
                             })
                             .addIf(dialogFilter != null && !dialogs.isEmpty(), muteAll ? R.drawable.msg_mute : R.drawable.msg_unmute, muteAll ? LocaleController.getString(R.string.FilterMuteAll) : LocaleController.getString(R.string.FilterUnmuteAll), () -> {
                                 int count = 0;
@@ -4465,7 +4501,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         undoView.showWithAction(did, UndoView.ACTION_REMOVED_FROM_FOLDER, neverShow.size(), filter, null, null);
                     }
                     hideActionMode(false);
-                } else if (id == pin || id == read || id == delete || id == clear || id == mute || id == archive || id == block || id == archive2 || id == pin2) {
+                } else if (id == pin || id == read || id == delete || id == clear || id == mute || id == archive || id == block || id == archive2 || id == pin2 || id == tswan_hide) {
                     performSelectedDialogsAction(selectedDialogs, id, true, false);
                 }
             }
@@ -5606,6 +5642,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         if (filterTabsView != null) {
+            filterTabsView.setCurrentAccount(currentAccount);
             filterTabsView.setGlassSelector(iBlur3FactoryLiquidGlass.createWithoutEngine(filterTabsView, BlurredBackgroundProviderImpl.folderSelection(resourceProvider)));
             if (FoldersHelper.INSTANCE.moveFoldersToBottom()) {
                 FoldersHelper.INSTANCE.setupFilterTabs(
@@ -7265,6 +7302,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         readItem = otherItem.addSubItem(read, R.drawable.msg_markread, LocaleController.getString(R.string.MarkAsRead));
         clearItem = otherItem.addSubItem(clear, R.drawable.msg_clear, LocaleController.getString(R.string.ClearHistory));
         blockItem = otherItem.addSubItem(block, R.drawable.msg_block, LocaleController.getString(R.string.BlockUser));
+        tswanHideItem = otherItem.addSubItem(tswan_hide, R.drawable.msg_archive_hide, "Спрятать");
 
         muteItem.setOnLongClickListener(e -> {
             performSelectedDialogsAction(selectedDialogs, mute, true, true);
@@ -7643,6 +7681,22 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 for (int a = 0; a < viewPages.length; a++) {
                     viewPages[a].dialogsAdapter.notifyDataSetChanged();
                 }
+            }
+        }
+        if (!onlySelect && folderId == 0 && communityId == 0 && filterTabsView != null && !searchIsShowed && !inPreviewMode) {
+            final ArrayList<MessagesController.DialogFilter> curFilters = getMessagesController().getDialogFilters();
+            int expectedTabs = 0;
+            if (curFilters.size() > 1) {
+                final boolean hideAll = FinegramAppearanceConfig.INSTANCE.getTabsHideAllChats();
+                for (int i = 0; i < curFilters.size(); i++) {
+                    if (hideAll && curFilters.get(i).isDefault()) {
+                        continue;
+                    }
+                    expectedTabs++;
+                }
+            }
+            if (filterTabsView.getTabsCount() != expectedTabs || (expectedTabs > 0 && filterTabsView.getVisibility() != View.VISIBLE)) {
+                updateFilterTabs(true, false);
             }
         }
         updateUnreadOnlyBanner(false);
@@ -9049,7 +9103,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 onArchiveLongPress(view);
                 return false;
             }
-            if (actionBar.isActionModeShowed() && isDialogPinned(dialog)) {
+            if (actionBar.isActionModeShowed() && isDialogPinned(dialog) && !isDialogLocallyPinnedOnly(dialog)) {
                 return false;
             }
             showOrUpdateActionMode(dialog.id, view);
@@ -9324,7 +9378,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 (containsFilter = (viewPages[0].dialogsType == 7 || viewPages[0].dialogsType == 8) && (!actionBar.isActionModeShowed() || actionBar.isActionModeShowed(null))) ?
                         getMessagesController().selectedDialogFilter[viewPages[0].dialogsType == 8 ? 1 : 0] : null
         );
-        if (!isDialogPinned(dialog)) {
+        if (!isDialogPinned(dialog) && !isLocalPinsActive(filter)) {
             int pinnedCount = 0;
             int pinnedSecretCount = 0;
             int newPinnedCount = 0;
@@ -9398,12 +9452,34 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         encryptedChat = getMessagesController().getEncryptedChat(DialogObject.getEncryptedChatId(dialogId));
                     }
                     UndoView undoView = getUndoView();
-                    if (undoView == null) {
-                        return;
-                    }
+                    boolean usedServerPin = false;
                     if (!isDialogPinned(dialog)) {
-                        pinDialog(dialogId, true, filter, minPinnedNum, true);
-                        undoView.showWithAction(0, UndoView.ACTION_PIN_DIALOGS, 1, 1600, null, null);
+                        if (isLocalPinsActive(filter)) {
+                            int[] pinCounts = countMainListPins();
+                            int serverLimit = getServerMainPinLimit();
+                            int totalLimit = com.th3nekit.finegram.tswan.TswanLocalPinsManager.getTotalPinLimit();
+                            int serverTotal = pinCounts[0] + pinCounts[1];
+                            int serverForType = DialogObject.isEncryptedDialog(dialogId) ? pinCounts[1] : pinCounts[0];
+                            if (serverTotal + pinCounts[2] >= totalLimit) {
+                                showLocalPinLimitReached();
+                                return;
+                            }
+                            if (serverForType < serverLimit) {
+                                pinDialog(dialogId, true, null, minPinnedNum, true);
+                                usedServerPin = true;
+                            } else {
+                                if (!pinDialogLocal(dialogId, true, true)) {
+                                    showLocalPinLimitReached();
+                                    return;
+                                }
+                            }
+                        } else {
+                            pinDialog(dialogId, true, filter, minPinnedNum, true);
+                            usedServerPin = filter == null;
+                        }
+                        if (undoView != null) {
+                            undoView.showWithAction(0, UndoView.ACTION_PIN_DIALOGS, 1, 1600, null, null);
+                        }
                         if (filter != null) {
                             if (encryptedChat != null) {
                                 if (!filter.alwaysShow.contains(encryptedChat.user_id)) {
@@ -9416,13 +9492,24 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                             }
                         }
                     } else {
-                        pinDialog(dialogId, false, filter, minPinnedNum, true);
-                        undoView.showWithAction(0, UndoView.ACTION_UNPIN_DIALOGS, 1, 1600, null, null);
+                        if (isDialogLocallyPinnedOnly(dialog)) {
+                            pinDialogLocal(dialogId, false, true);
+                        } else {
+                            if (filter == null && folderId == 0) {
+                                com.th3nekit.finegram.tswan.TswanLocalPinsManager.removeLocalPin(currentAccount, 0, dialogId);
+                            }
+                            pinDialog(dialogId, false, filter, minPinnedNum, true);
+                            usedServerPin = filter == null;
+                        }
+                        if (undoView != null) {
+                            undoView.showWithAction(0, UndoView.ACTION_UNPIN_DIALOGS, 1, 1600, null, null);
+                        }
                     }
                     if (filter != null) {
                         FilterCreateActivity.saveFilterToServer(filter, filter.flags, filter.emoticon, filter.name, filter.entities, filter.title_noanimate, filter.color, filter.alwaysShow, filter.neverShow, filter.pinnedDialogs, false, false, true, true, false, DialogsActivity.this, null);
+                    } else if (usedServerPin) {
+                        getMessagesController().reorderPinnedDialogs(folderId, null, 0);
                     }
-                    getMessagesController().reorderPinnedDialogs(folderId, null, 0);
                     updateCounters(true);
                     if (viewPages != null) {
                         for (int a = 0; a < viewPages.length; a++) {
@@ -9944,7 +10031,149 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (filter != null) {
             return filter.pinnedDialogs.indexOfKey(dialog.id) >= 0;
         }
-        return dialog.pinned;
+        return dialog.pinned || (folderId == 0 && com.th3nekit.finegram.tswan.TswanLocalPinsManager.isEnabled() && com.th3nekit.finegram.tswan.TswanLocalPinsManager.isLocallyPinned(currentAccount, 0, dialog.id));
+    }
+
+    private boolean isLocalPinsActive(MessagesController.DialogFilter filter) {
+        return folderId == 0 && filter == null && com.th3nekit.finegram.tswan.TswanLocalPinsManager.isEnabled();
+    }
+
+    private boolean isDialogLocallyPinnedOnly(TLRPC.Dialog dialog) {
+        if (dialog == null || dialog.pinned || folderId != 0) {
+            return false;
+        }
+        boolean containsFilter = (viewPages[0].dialogsType == 7 || viewPages[0].dialogsType == 8) && (!actionBar.isActionModeShowed() || actionBar.isActionModeShowed(null));
+        if (containsFilter && getMessagesController().selectedDialogFilter[viewPages[0].dialogsType == 8 ? 1 : 0] != null) {
+            return false;
+        }
+        return com.th3nekit.finegram.tswan.TswanLocalPinsManager.isEnabled() && com.th3nekit.finegram.tswan.TswanLocalPinsManager.isLocallyPinned(currentAccount, 0, dialog.id);
+    }
+
+    private int getServerMainPinLimit() {
+        return getUserConfig().isPremium()
+                ? getMessagesController().config.dialogFiltersPinnedLimitPremium.get()
+                : getMessagesController().config.dialogFiltersPinnedLimitDefault.get();
+    }
+
+    private int[] countMainListPins() {
+        int serverNormal = 0;
+        int serverSecret = 0;
+        ArrayList<TLRPC.Dialog> dialogs = getMessagesController().getDialogs(0);
+        for (int a = 0, N = dialogs.size(); a < N; a++) {
+            TLRPC.Dialog d = dialogs.get(a);
+            if (d instanceof TLRPC.TL_dialogFolder) {
+                continue;
+            }
+            if (d.pinned) {
+                if (DialogObject.isEncryptedDialog(d.id)) {
+                    serverSecret++;
+                } else {
+                    serverNormal++;
+                }
+            } else if (!getMessagesController().isPromoDialog(d.id, false)) {
+                break;
+            }
+        }
+        int localOnly = 0;
+        java.util.List<Long> localIds = com.th3nekit.finegram.tswan.TswanLocalPinsManager.getLocalPinnedIds(currentAccount, 0);
+        for (int i = 0, N = localIds.size(); i < N; i++) {
+            TLRPC.Dialog d = getMessagesController().dialogs_dict.get(localIds.get(i));
+            if (d == null || !d.pinned) {
+                localOnly++;
+            }
+        }
+        return new int[]{serverNormal, serverSecret, localOnly};
+    }
+
+    private int getReorderablePinnedCount() {
+        boolean containsFilter = (viewPages[0].dialogsType == 7 || viewPages[0].dialogsType == 8) && (!actionBar.isActionModeShowed() || actionBar.isActionModeShowed(null));
+        MessagesController.DialogFilter filter = containsFilter ? getMessagesController().selectedDialogFilter[viewPages[0].dialogsType == 8 ? 1 : 0] : null;
+        if (filter != null || folderId != 0) {
+            return getPinnedCount();
+        }
+        int[] counts = countMainListPins();
+        return counts[0] + counts[1];
+    }
+
+    private void showLocalPinLimitReached() {
+        String text = "Достигнут лимит закреплённых чатов (" + com.th3nekit.finegram.tswan.TswanLocalPinsManager.getTotalPinLimit() + ")";
+        if (BulletinFactory.canShowBulletin(this)) {
+            BulletinFactory.of(this).createSimpleBulletin(R.raw.info, text).show();
+        } else if (getParentActivity() != null) {
+            android.widget.Toast.makeText(getParentActivity(), text, android.widget.Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private boolean pinDialogLocal(long selectedDialog, boolean pin, boolean animated) {
+        int selectedDialogIndex = -1;
+        int currentDialogIndex = -1;
+
+        int scrollToPosition = viewPages[0].dialogsType == 0 && hasHiddenArchive() && viewPages[0].archivePullViewState == ARCHIVE_ITEM_STATE_HIDDEN ? 1 : 0;
+        int currentPosition = viewPages[0].layoutManager.findFirstVisibleItemPosition();
+
+        debugLastUpdateAction = pin ? 4 : 5;
+        boolean needScroll = currentPosition > scrollToPosition || !animated;
+        if (!needScroll) {
+            setDialogsListFrozen(true);
+            checkAnimationFinished();
+            if (frozenDialogsList != null) {
+                for (int i = 0; i < frozenDialogsList.size(); i++) {
+                    if (frozenDialogsList.get(i).id == selectedDialog) {
+                        selectedDialogIndex = i;
+                        break;
+                    }
+                }
+            }
+        }
+
+        boolean changed;
+        if (pin) {
+            int[] counts = countMainListPins();
+            changed = com.th3nekit.finegram.tswan.TswanLocalPinsManager.addLocalPin(currentAccount, 0, selectedDialog, counts[0] + counts[1]);
+        } else {
+            changed = com.th3nekit.finegram.tswan.TswanLocalPinsManager.removeLocalPin(currentAccount, 0, selectedDialog);
+        }
+
+        if (changed) {
+            getMessagesController().sortDialogs(null);
+            getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+            if (needScroll) {
+                if (initialDialogsType != 10) {
+                    hideFloatingButton(false);
+                }
+                scrollToTop(true, false);
+            } else {
+                ArrayList<TLRPC.Dialog> currentDialogs = getDialogsArray(currentAccount, viewPages[0].dialogsType, folderId, false);
+                for (int i = 0; i < currentDialogs.size(); i++) {
+                    if (currentDialogs.get(i).id == selectedDialog) {
+                        currentDialogIndex = i;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (!needScroll) {
+            boolean animate = false;
+            if (selectedDialogIndex >= 0) {
+                if (frozenDialogsList != null && currentDialogIndex >= 0 && selectedDialogIndex != currentDialogIndex) {
+                    frozenDialogsList.add(currentDialogIndex, frozenDialogsList.remove(selectedDialogIndex));
+                    viewPages[0].dialogsItemAnimator.prepareForRemove();
+                    viewPages[0].updateList(true);
+
+                    viewPages[0].layoutManager.scrollToPositionWithOffset(viewPages[0].dialogsType == 0 && hasHiddenArchive() && viewPages[0].archivePullViewState == ARCHIVE_ITEM_STATE_HIDDEN ? 1 : 0, (int) scrollYOffset);
+
+                    animate = true;
+                } else if (currentDialogIndex >= 0 && selectedDialogIndex == currentDialogIndex) {
+                    animate = true;
+                    AndroidUtilities.runOnUIThread(() -> setDialogsListFrozen(false), 200);
+                }
+            }
+            if (!animate) {
+                setDialogsListFrozen(false);
+            }
+        }
+        return changed;
     }
 
     private void performSelectedDialogsAction(ArrayList<Long> selectedDialogs, int action, boolean alert, boolean longPress) {
@@ -9964,6 +10193,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         int count = selectedDialogs.size();
         int pinnedActionCount = 0;
+        boolean useLocalPinFlow = isLocalPinsActive(filter);
+        int availServerNormal = 0;
+        int availServerSecret = 0;
+        int availLocalTotal = 0;
+        int serverTotalForLocal = 0;
+        boolean anyServerPinChanged = false;
+        boolean anyLocalPinChanged = false;
+        boolean hitTotalPinLimit = false;
         if (action == archive || action == archive2) {
             ArrayList<Long> copy = new ArrayList<>(selectedDialogs);
             getMessagesController().addDialogToFolder(copy, canUnarchiveCount == 0 ? 1 : 0, -1, null, 0);
@@ -9993,63 +10230,115 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
             hideActionMode(false);
             return;
+        } else if (action == tswan_hide) {
+            final long selfId = getUserConfig().getClientUserId();
+            final ArrayList<Long> targets = new ArrayList<>(selectedDialogs.size());
+            boolean allHidden = true;
+            for (int a = 0; a < selectedDialogs.size(); a++) {
+                final long did = selectedDialogs.get(a);
+                if (did == 0 || did == selfId) {
+                    continue;
+                }
+                targets.add(did);
+                if (!com.th3nekit.finegram.tswan.TswanHiddenChatsManager.isHidden(currentAccount, did)) {
+                    allHidden = false;
+                }
+            }
+            if (!targets.isEmpty()) {
+                if (allHidden) {
+                    com.th3nekit.finegram.tswan.TswanHiddenChatsManager.unhideAll(currentAccount, targets);
+                    BulletinFactory.of(this).createSimpleBulletin(
+                            R.raw.chats_unhide,
+                            targets.size() == 1 ? "Чат возвращён в список" : "Чаты возвращены: " + targets.size()
+                    ).show();
+                } else {
+                    com.th3nekit.finegram.tswan.TswanHiddenChatsManager.hideAll(currentAccount, targets);
+                    BulletinFactory.of(this).createSimpleBulletin(
+                            R.raw.chats_hide,
+                            targets.size() == 1 ? "Чат перенесён в «Спрятанные»" : "Спрятано чатов: " + targets.size()
+                    ).show();
+                }
+            }
+            hideActionMode(false);
+            return;
         } else if ((action == pin || action == pin2) && canPinCount != 0) {
-            int pinnedCount = 0;
-            int pinnedSecretCount = 0;
-            int newPinnedCount = 0;
-            int newPinnedSecretCount = 0;
-            ArrayList<TLRPC.Dialog> dialogs = getMessagesController().getDialogs(folderId);
-            for (int a = 0, N = dialogs.size(); a < N; a++) {
-                TLRPC.Dialog dialog = dialogs.get(a);
-                if (dialog instanceof TLRPC.TL_dialogFolder) {
-                    continue;
-                }
-                if (isDialogPinned(dialog)) {
-                    if (DialogObject.isEncryptedDialog(dialog.id)) {
-                        pinnedSecretCount++;
-                    } else {
-                        pinnedCount++;
+            if (useLocalPinFlow) {
+                int[] counts = countMainListPins();
+                int serverLimit = getServerMainPinLimit();
+                int totalLimit = com.th3nekit.finegram.tswan.TswanLocalPinsManager.getTotalPinLimit();
+                serverTotalForLocal = counts[0] + counts[1];
+                availServerNormal = Math.max(0, serverLimit - counts[0]);
+                availServerSecret = Math.max(0, serverLimit - counts[1]);
+                availLocalTotal = Math.max(0, totalLimit - (serverTotalForLocal + counts[2]));
+                int newTotalToPin = 0;
+                for (int a = 0; a < count; a++) {
+                    TLRPC.Dialog dialog = getMessagesController().dialogs_dict.get(selectedDialogs.get(a));
+                    if (dialog != null && !isDialogPinned(dialog)) {
+                        newTotalToPin++;
                     }
-                } else if (!getMessagesController().isPromoDialog(dialog.id, false)) {
-                    break;
                 }
-            }
-            int alreadyAdded = 0;
-            for (int a = 0; a < count; a++) {
-                long selectedDialog = selectedDialogs.get(a);
-                TLRPC.Dialog dialog = getMessagesController().dialogs_dict.get(selectedDialog);
-                if (dialog == null || isDialogPinned(dialog)) {
-                    continue;
-                }
-                if (DialogObject.isEncryptedDialog(selectedDialog)) {
-                    newPinnedSecretCount++;
-                } else {
-                    newPinnedCount++;
-                }
-                if (filter != null && filter.alwaysShow.contains(selectedDialog)) {
-                    alreadyAdded++;
-                }
-            }
-            int maxPinnedCount;
-            if (containsFilter) {
-                maxPinnedCount = 100 - filter.alwaysShow.size();
-            } else if (folderId != 0 || filter != null) {
-                if (UserConfig.getInstance(currentAccount).isPremium()) {
-                    maxPinnedCount = getMessagesController().maxFolderPinnedDialogsCountPremium;
-                } else {
-                    maxPinnedCount = getMessagesController().maxFolderPinnedDialogsCountDefault;
+                if (newTotalToPin > 0 && availLocalTotal <= 0) {
+                    showLocalPinLimitReached();
+                    return;
                 }
             } else {
-                maxPinnedCount = getUserConfig().isPremium() ? getMessagesController().config.dialogFiltersPinnedLimitPremium.get() : getMessagesController().config.dialogFiltersPinnedLimitDefault.get();
-            }
-            if (newPinnedSecretCount + pinnedSecretCount > maxPinnedCount || newPinnedCount + pinnedCount - alreadyAdded > maxPinnedCount) {
-                if (folderId != 0 || filter != null) {
-                    AlertsCreator.showSimpleAlert(DialogsActivity.this, LocaleController.formatString("PinFolderLimitReached", R.string.PinFolderLimitReached, LocaleController.formatPluralString("Chats", maxPinnedCount)));
-                } else {
-                    LimitReachedBottomSheet limitReachedBottomSheet = new LimitReachedBottomSheet(this, getParentActivity(), LimitReachedBottomSheet.TYPE_PIN_DIALOGS, currentAccount, null);
-                    showDialog(limitReachedBottomSheet);
+                int pinnedCount = 0;
+                int pinnedSecretCount = 0;
+                int newPinnedCount = 0;
+                int newPinnedSecretCount = 0;
+                ArrayList<TLRPC.Dialog> dialogs = getMessagesController().getDialogs(folderId);
+                for (int a = 0, N = dialogs.size(); a < N; a++) {
+                    TLRPC.Dialog dialog = dialogs.get(a);
+                    if (dialog instanceof TLRPC.TL_dialogFolder) {
+                        continue;
+                    }
+                    if (isDialogPinned(dialog)) {
+                        if (DialogObject.isEncryptedDialog(dialog.id)) {
+                            pinnedSecretCount++;
+                        } else {
+                            pinnedCount++;
+                        }
+                    } else if (!getMessagesController().isPromoDialog(dialog.id, false)) {
+                        break;
+                    }
                 }
-                return;
+                int alreadyAdded = 0;
+                for (int a = 0; a < count; a++) {
+                    long selectedDialog = selectedDialogs.get(a);
+                    TLRPC.Dialog dialog = getMessagesController().dialogs_dict.get(selectedDialog);
+                    if (dialog == null || isDialogPinned(dialog)) {
+                        continue;
+                    }
+                    if (DialogObject.isEncryptedDialog(selectedDialog)) {
+                        newPinnedSecretCount++;
+                    } else {
+                        newPinnedCount++;
+                    }
+                    if (filter != null && filter.alwaysShow.contains(selectedDialog)) {
+                        alreadyAdded++;
+                    }
+                }
+                int maxPinnedCount;
+                if (containsFilter) {
+                    maxPinnedCount = 100 - filter.alwaysShow.size();
+                } else if (folderId != 0 || filter != null) {
+                    if (UserConfig.getInstance(currentAccount).isPremium()) {
+                        maxPinnedCount = getMessagesController().maxFolderPinnedDialogsCountPremium;
+                    } else {
+                        maxPinnedCount = getMessagesController().maxFolderPinnedDialogsCountDefault;
+                    }
+                } else {
+                    maxPinnedCount = getServerMainPinLimit();
+                }
+                if (newPinnedSecretCount + pinnedSecretCount > maxPinnedCount || newPinnedCount + pinnedCount - alreadyAdded > maxPinnedCount) {
+                    if (folderId != 0 || filter != null) {
+                        AlertsCreator.showSimpleAlert(DialogsActivity.this, LocaleController.formatString("PinFolderLimitReached", R.string.PinFolderLimitReached, LocaleController.formatPluralString("Chats", maxPinnedCount)));
+                    } else {
+                        LimitReachedBottomSheet limitReachedBottomSheet = new LimitReachedBottomSheet(this, getParentActivity(), LimitReachedBottomSheet.TYPE_PIN_DIALOGS, currentAccount, null);
+                        showDialog(limitReachedBottomSheet);
+                    }
+                    return;
+                }
             }
         } else if (action == community_ungroup) {
             if (alert) {
@@ -10188,17 +10477,54 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     if (isDialogPinned(dialog)) {
                         continue;
                     }
-                    pinnedActionCount++;
-                    pinDialog(selectedDialog, true, filter, minPinnedNum, count == 1);
-                    if (filter != null) {
-                        minPinnedNum++;
-                        if (encryptedChat != null) {
-                            if (!filter.alwaysShow.contains(encryptedChat.user_id)) {
-                                filter.alwaysShow.add(encryptedChat.user_id);
+                    if (useLocalPinFlow) {
+                        if (availLocalTotal <= 0) {
+                            hitTotalPinLimit = true;
+                            continue;
+                        }
+                        boolean isSecret = DialogObject.isEncryptedDialog(selectedDialog);
+                        boolean canUseServer = isSecret ? availServerSecret > 0 : availServerNormal > 0;
+                        if (canUseServer) {
+                            pinnedActionCount++;
+                            pinDialog(selectedDialog, true, null, minPinnedNum, count == 1);
+                            if (isSecret) {
+                                availServerSecret--;
+                            } else {
+                                availServerNormal--;
                             }
+                            serverTotalForLocal++;
+                            availLocalTotal--;
+                            anyServerPinChanged = true;
                         } else {
-                            if (!filter.alwaysShow.contains(dialog.id)) {
-                                filter.alwaysShow.add(dialog.id);
+                            boolean addedLocal = count == 1
+                                    ? pinDialogLocal(selectedDialog, true, true)
+                                    : com.th3nekit.finegram.tswan.TswanLocalPinsManager.addLocalPin(currentAccount, 0, selectedDialog, serverTotalForLocal);
+                            if (addedLocal) {
+                                pinnedActionCount++;
+                                availLocalTotal--;
+                                if (count > 1) {
+                                    anyLocalPinChanged = true;
+                                }
+                            } else {
+                                hitTotalPinLimit = true;
+                            }
+                        }
+                    } else {
+                        pinnedActionCount++;
+                        pinDialog(selectedDialog, true, filter, minPinnedNum, count == 1);
+                        if (filter == null) {
+                            anyServerPinChanged = true;
+                        }
+                        if (filter != null) {
+                            minPinnedNum++;
+                            if (encryptedChat != null) {
+                                if (!filter.alwaysShow.contains(encryptedChat.user_id)) {
+                                    filter.alwaysShow.add(encryptedChat.user_id);
+                                }
+                            } else {
+                                if (!filter.alwaysShow.contains(dialog.id)) {
+                                    filter.alwaysShow.add(dialog.id);
+                                }
                             }
                         }
                     }
@@ -10207,7 +10533,21 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         continue;
                     }
                     pinnedActionCount++;
-                    pinDialog(selectedDialog, false, filter, minPinnedNum, count == 1);
+                    if (filter == null && folderId == 0 && !dialog.pinned && com.th3nekit.finegram.tswan.TswanLocalPinsManager.isLocallyPinned(currentAccount, 0, selectedDialog)) {
+                        if (count == 1) {
+                            pinDialogLocal(selectedDialog, false, true);
+                        } else if (com.th3nekit.finegram.tswan.TswanLocalPinsManager.removeLocalPin(currentAccount, 0, selectedDialog)) {
+                            anyLocalPinChanged = true;
+                        }
+                    } else {
+                        if (filter == null && folderId == 0) {
+                            com.th3nekit.finegram.tswan.TswanLocalPinsManager.removeLocalPin(currentAccount, 0, selectedDialog);
+                        }
+                        pinDialog(selectedDialog, false, filter, minPinnedNum, count == 1);
+                        if (filter == null) {
+                            anyServerPinChanged = true;
+                        }
+                    }
                 }
             } else if (action == read) {
                 if (canReadCount != 0) {
@@ -10381,13 +10721,24 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             BulletinFactory.createMuteBulletin(this, canUnmuteCount == 0, null).show();
         }
         if (action == pin || action == pin2) {
+            if (anyLocalPinChanged) {
+                getMessagesController().sortDialogs(null);
+                getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+                if (initialDialogsType != 10) {
+                    hideFloatingButton(false);
+                }
+                scrollToTop = true;
+            }
             if (filter != null) {
                 FilterCreateActivity.saveFilterToServer(filter, filter.flags, filter.emoticon, filter.name, filter.entities, filter.title_noanimate, filter.color, filter.alwaysShow, filter.neverShow, filter.pinnedDialogs, false, false, true, true, false, DialogsActivity.this, null);
-            } else {
+            } else if (anyServerPinChanged) {
                 getMessagesController().reorderPinnedDialogs(folderId, null, 0);
             }
+            if (hitTotalPinLimit) {
+                showLocalPinLimitReached();
+            }
             UndoView undoView = getUndoView();
-            if (searchIsShowed && undoView != null) {
+            if (searchIsShowed && undoView != null && pinnedActionCount > 0) {
                 undoView.showWithAction(0, canPinCount != 0 ? UndoView.ACTION_PIN_DIALOGS : UndoView.ACTION_UNPIN_DIALOGS, pinnedActionCount);
             }
         }
@@ -10803,6 +11154,28 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 blockItem.setVisibility(View.VISIBLE);
             }
         }
+        if (tswanHideItem != null) {
+            final long selfId = getUserConfig().getClientUserId();
+            boolean canHideAny = false;
+            boolean allHidden = true;
+            for (int a = 0; a < selectedDialogs.size(); a++) {
+                final long did = selectedDialogs.get(a);
+                if (did == 0 || did == selfId) {
+                    continue;
+                }
+                canHideAny = true;
+                if (!com.th3nekit.finegram.tswan.TswanHiddenChatsManager.isHidden(currentAccount, did)) {
+                    allHidden = false;
+                }
+            }
+            if (!canHideAny) {
+                tswanHideItem.setVisibility(View.GONE);
+            } else {
+                tswanHideItem.setVisibility(View.VISIBLE);
+                tswanHideItem.setText(allHidden ? "Убрать из скрытых" : "Спрятать");
+                tswanHideItem.setIcon(allHidden ? R.drawable.msg_unarchive : R.drawable.msg_archive_hide);
+            }
+        }
         if (removeFromFolderItem != null) {
             boolean cantRemoveFromFolder = filterTabsView == null || filterTabsView.getVisibility() != View.VISIBLE || filterTabsView.currentTabIsDefault();
             if (!cantRemoveFromFolder) {
@@ -10898,7 +11271,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             AndroidUtilities.hideKeyboard(fragmentView.findFocus());
             actionBar.setActionModeOverrideColor(getThemedColor(Theme.key_windowBackgroundWhite));
             actionBar.showActionMode();
-            if (getPinnedCount() > 1) {
+            if (getReorderablePinnedCount() > 1) {
                 if (viewPages != null) {
                     for (int a = 0; a < viewPages.length; a++) {
                         viewPages[a].dialogsAdapter.onReorderStateChanged(true);
@@ -11980,7 +12353,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         AndroidUtilities.runOnUIThread(() -> {
             UndoView undoView = getUndoView();
             if (undoView != null) {
-                undoView.showWithAction(0, UndoView.ACTION_FILTERS_AVAILABLE, null, () -> presentFragment(new FiltersSetupActivity()));
+                undoView.showWithAction(0, UndoView.ACTION_FILTERS_AVAILABLE, null, () -> {
+                    FiltersSetupActivity fragment = new FiltersSetupActivity();
+                    fragment.setCurrentAccount(currentAccount);
+                    presentFragment(fragment);
+                });
             }
         }, 1000);
     }
@@ -12042,7 +12419,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     @NonNull
     public ArrayList<TLRPC.Dialog> getDialogsArray(int currentAccount, int dialogsType, int folderId, boolean frozen) {
-        final ArrayList<TLRPC.Dialog> visible = com.th3nekit.finegram.privacy.FGShadowbanStore.visibleDialogs(currentAccount,
+        final ArrayList<TLRPC.Dialog> visible = com.th3nekit.finegram.tswan.TswanHiddenChatsManager.filterVisibleDialogs(currentAccount,
                 getDialogsArrayInternal(currentAccount, dialogsType, folderId, frozen));
         if (frozen || initialDialogsType != DIALOGS_TYPE_DEFAULT) {
             return visible;

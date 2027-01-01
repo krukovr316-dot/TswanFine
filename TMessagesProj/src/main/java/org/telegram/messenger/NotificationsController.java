@@ -1097,20 +1097,13 @@ public class NotificationsController extends BaseController implements Notificat
     }
 
     public void processNewMessages(ArrayList<MessageObject> messageObjects, boolean isLast, boolean isFcm, CountDownLatch countDownLatch) {
-        if (messageObjects != null && !com.th3nekit.finegram.privacy.FGShadowbanStore.empty()) {
-
+        if (messageObjects != null && !com.th3nekit.finegram.tswan.TswanHiddenChatsManager.isEmpty(currentAccount)) {
             for (int a = messageObjects.size() - 1; a >= 0; a--) {
                 final MessageObject message = messageObjects.get(a);
                 if (message == null || message.isOutOwner()) {
                     continue;
                 }
-                final long fromId = message.getFromChatId();
-                if (fromId <= 0) {
-                    continue;
-                }
-                final boolean personal = message.getDialogId() > 0;
-                if (com.th3nekit.finegram.privacy.FGShadowbanStore.hidesInGroups(fromId)
-                        || personal && com.th3nekit.finegram.privacy.FGShadowbanStore.hidesDialog(fromId)) {
+                if (com.th3nekit.finegram.tswan.TswanHiddenChatsManager.isHidden(currentAccount, message.getDialogId())) {
                     messageObjects.remove(a);
                 }
             }

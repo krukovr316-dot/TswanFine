@@ -3,6 +3,8 @@ package org.telegram.messenger;
 import android.text.TextUtils;
 import android.util.LongSparseArray;
 
+import com.th3nekit.finegram.tswan.TswanMusicCacheGuard;
+
 import org.telegram.tgnet.TLRPC;
 
 import java.io.File;
@@ -172,6 +174,17 @@ public class CacheByChatsController {
                 }
                 if (exception != null) {
                     file.keepMedia = exception.keepMedia;
+                }
+                if (TswanMusicCacheGuard.isProtectedFile(file.file)) {
+                    file.keepMedia = KEEP_MEDIA_FOREVER;
+                }
+            }
+        }
+        if (TswanMusicCacheGuard.isEnabled()) {
+            for (int i = 0; i < keepMediaFiles.size(); i++) {
+                KeepMediaFile file = keepMediaFiles.get(i);
+                if (file != null && TswanMusicCacheGuard.isProtectedFile(file.file)) {
+                    file.keepMedia = KEEP_MEDIA_FOREVER;
                 }
             }
         }

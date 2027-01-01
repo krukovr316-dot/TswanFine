@@ -3369,7 +3369,7 @@ public class MessagesStorage extends BaseController {
         try {
             if (!dialogFilters.contains(filter)) {
                 if (atBegin) {
-                    if (dialogFilters.get(0).isDefault()) {
+                    if (!dialogFilters.isEmpty() && dialogFilters.get(0).isDefault()) {
                         dialogFilters.add(1, filter);
                     } else {
                         dialogFilters.add(0, filter);

@@ -640,11 +640,13 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         });
         frameLayout.addView(tswanEffectsOverlay = new com.th3nekit.finegram.tswan.TswanEffectsOverlay(this),
                 LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        tswanEffectsOverlay.setSuppressed(isTswanEffectsSuppressed());
         setupActionBarLayout();
         drawerLayoutContainer.setParentActionBarLayout(actionBarLayout);
         actionBarLayout.setDrawerLayoutContainer(drawerLayoutContainer);
         actionBarLayout.setFragmentStack(mainFragmentsStack);
         actionBarLayout.setFragmentStackChangedListener(() -> {
+            updateTswanEffectsSuppression();
             checkSystemBarColors(true, false);
             scheduleFeatureLink();
             if (getLastFragment() != null && getLastFragment().getLastStoryViewer() != null) {
@@ -1262,12 +1264,73 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         return fireworksOverlay;
     }
 
+    private boolean isTswanEffectsSuppressed() {
+        try {
+            if (!UserConfig.getInstance(currentAccount).isClientActivated()) {
+                return true;
+            }
+            BaseFragment last = !mainFragmentsStack.isEmpty() ? mainFragmentsStack.get(mainFragmentsStack.size() - 1) : null;
+            return last instanceof IntroActivity || last instanceof LoginActivity;
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    private void updateTswanEffectsSuppression() {
+        if (tswanEffectsOverlay != null) {
+            tswanEffectsOverlay.setSuppressed(isTswanEffectsSuppressed());
+        }
+    }
+
     public void refreshTswanEffects() {
         if (tswanEffectsOverlay != null) {
-            tswanEffectsOverlay.refreshState();
+            tswanEffectsOverlay.setSuppressed(isTswanEffectsSuppressed());
+            if (!isTswanEffectsSuppressed()) {
+                tswanEffectsOverlay.refreshState();
+            }
         }
+        applyTswanAntiBurnIn();
         if (fgDrawerView != null) {
             fgDrawerView.updateColors();
+        }
+        try {
+            if (actionBarLayout != null && actionBarLayout.getView() != null) {
+                actionBarLayout.getView().invalidate();
+            }
+            if (actionBarLayout != null && actionBarLayout.getFragmentStack() != null) {
+                for (BaseFragment f : actionBarLayout.getFragmentStack()) {
+                    if (f != null && f.getActionBar() != null) {
+                        f.getActionBar().invalidate();
+                    }
+                    if (f != null && f.getFragmentView() != null) {
+                        f.getFragmentView().invalidate();
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public void applyTswanAntiBurnIn() {
+        try {
+            android.view.Window window = getWindow();
+            if (window == null) {
+                return;
+            }
+            View decorView = window.getDecorView();
+            androidx.core.view.WindowInsetsControllerCompat controller =
+                    androidx.core.view.WindowCompat.getInsetsController(window, decorView);
+            if (controller == null) {
+                return;
+            }
+            if (com.th3nekit.finegram.tswan.TswanAppearanceConfig.getAntiBurnInEnabled()) {
+                controller.setSystemBarsBehavior(
+                        androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                controller.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars());
+            } else {
+                controller.show(androidx.core.view.WindowInsetsCompat.Type.statusBars());
+            }
+        } catch (Throwable ignored) {
         }
     }
 
@@ -1395,6 +1458,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         UserConfig.getInstance(0).saveConfig(false);
 
         checkCurrentAccount();
+        if (UserConfig.getInstance(account).isClientActivated()) {
+            MessagesController.getInstance(account).loadRemoteFilters(true);
+            MessagesController.getInstance(account).loadSuggestedFilters();
+        }
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.activeAccountChanged, account);
         if (AndroidUtilities.isTablet()) {
             layersActionBarLayout.removeAllFragments();
@@ -7448,6 +7515,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         com.th3nekit.finegram.multichat.ChatModes.onActivityVisibilityChanged(this, isResumed, hasFocus);
+        if (hasFocus) {
+            applyTswanAntiBurnIn();
+            com.th3nekit.finegram.privacy.FGGhost.ensureOfflineAllIfNeeded();
+        }
     }
 
     @Override
@@ -7866,8 +7937,11 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
         StoryRecorder.onResume();
         if (tswanEffectsOverlay != null) {
+            tswanEffectsOverlay.setSuppressed(isTswanEffectsSuppressed());
             tswanEffectsOverlay.setPaused(false);
         }
+        applyTswanAntiBurnIn();
+        com.th3nekit.finegram.privacy.FGGhost.ensureOfflineAllIfNeeded();
         if (UserConfig.getInstance(UserConfig.selectedAccount).unacceptedTermsOfService != null) {
             showTosActivity(UserConfig.selectedAccount, UserConfig.getInstance(UserConfig.selectedAccount).unacceptedTermsOfService);
         }
@@ -10228,6 +10302,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     private void processFeats() {
         Thread.setDefaultUncaughtExceptionHandler(new CrashLogs());
+        com.th3nekit.finegram.tswan.TswanCrashLogger.install(this);
         CrashLogs.updateOOMReserve();
 
         FinegramCoreConfig.INSTANCE.init();

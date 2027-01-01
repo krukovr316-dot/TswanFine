@@ -17,6 +17,7 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Locale;
 
 public final class TswanSecretChatHelper {
 
@@ -302,7 +303,7 @@ public final class TswanSecretChatHelper {
             if (!TextUtils.isEmpty(fileName)) {
                 int dot = fileName.lastIndexOf('.');
                 if (dot >= 0 && dot < fileName.length() - 1) {
-                    return fileName.substring(dot).toLowerCase();
+                    return fileName.substring(dot).toLowerCase(Locale.ROOT);
                 }
             }
             if ("video/mp4".equals(doc.mime_type)) return ".mp4";

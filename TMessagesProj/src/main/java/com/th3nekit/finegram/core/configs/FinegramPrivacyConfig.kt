@@ -40,7 +40,26 @@ object FinegramPrivacyConfig: CoroutineScope by CoroutineScope(
 
     var stealthStoryView by sharedPreferences.boolean("FG_StealthStoryView", false)
 
-    var ghostOfflineAfterSend by sharedPreferences.boolean("FG_GhostOfflineAfterSend", false)
+    var ghostOfflineAfterSend by sharedPreferences.boolean("FG_GhostOfflineAfterSend", true)
+
+    var ghostReadOnReply by sharedPreferences.boolean("FG_GhostReadOnReply", false)
+
+    init {
+        migrateGhostDefaultsV110()
+    }
+
+    private fun migrateGhostDefaultsV110() {
+        try {
+            val migrationKey = "tswan_ghost_defaults_v110"
+            if (!sharedPreferences.getBoolean(migrationKey, false)) {
+                sharedPreferences.edit()
+                    .putBoolean("FG_GhostOfflineAfterSend", true)
+                    .putBoolean(migrationKey, true)
+                    .apply()
+            }
+        } catch (_: Throwable) {
+        }
+    }
 
     var saveDeleted by sharedPreferences.boolean("FG_SaveDeleted", false)
 

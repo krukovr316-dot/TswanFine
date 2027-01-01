@@ -514,8 +514,13 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private boolean openBot;
     private final ButtonBounce openButtonBounce = new ButtonBounce(this);
     private final Paint openButtonBackgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint openButtonStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF openButtonRect = new RectF();
     private Text openButtonText;
+    private int tswanMuteFilterColor;
+    private PorterDuffColorFilter tswanMuteFilter;
+    private int tswanPinFilterColor;
+    private PorterDuffColorFilter tswanPinFilter;
     public void setOpenBotButton(boolean show) {
         if (openBot == show) return;
         if (openButtonText == null) {
@@ -641,11 +646,15 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         final int fillTop;
         final int fillBottom;
         if (dark) {
-            fillTop = ColorUtils.blendARGB(baseBg, accentColor, pinnedCard ? (0.03f + pinRatio * 0.19f) : 0.045f);
-            fillBottom = ColorUtils.blendARGB(baseBg, Color.BLACK, pinnedCard ? 0.04f : 0.02f);
+            final double accentLum = ColorUtils.calculateLuminance(accentColor);
+            final float topBlend = pinnedCard
+                    ? (accentLum > 0.55 ? (0.02f + pinRatio * 0.08f) : (0.03f + pinRatio * 0.16f))
+                    : (accentLum > 0.55 ? 0.025f : 0.045f);
+            fillTop = ColorUtils.blendARGB(baseBg, accentColor, topBlend);
+            fillBottom = ColorUtils.blendARGB(baseBg, Color.BLACK, pinnedCard ? 0.06f : 0.03f);
         } else {
-            fillTop = ColorUtils.blendARGB(baseBg, Color.WHITE, pinnedCard ? (0.20f - pinRatio * 0.10f) : 0.24f);
-            fillBottom = ColorUtils.blendARGB(baseBg, accentColor, pinnedCard ? (0.02f + pinRatio * 0.09f) : 0.02f);
+            fillTop = ColorUtils.blendARGB(baseBg, Color.WHITE, pinnedCard ? (0.18f - pinRatio * 0.08f) : 0.22f);
+            fillBottom = ColorUtils.blendARGB(baseBg, accentColor, pinnedCard ? (0.02f + pinRatio * 0.07f) : 0.018f);
         }
 
         if (tswanCardFillShader == null
@@ -3813,7 +3822,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                             MessagesController.DialogFilter filter = MessagesController.getInstance(currentAccount).selectedDialogFilter[dialogsType == 8 ? 1 : 0];
                             drawPin = filter != null && filter.pinnedDialogs.indexOfKey(dialog.id) >= 0;
                         } else {
-                            drawPin = currentDialogFolderId == 0 && dialog.pinned;
+                            drawPin = currentDialogFolderId == 0 && (dialog.pinned || (folderId == 0 && com.th3nekit.finegram.tswan.TswanLocalPinsManager.isEnabled() && com.th3nekit.finegram.tswan.TswanLocalPinsManager.isLocallyPinned(currentAccount, folderId, dialog.id)));
                         }
                         if (message != null) {
                             lastSendState = message.messageOwner.send_state;
@@ -4323,6 +4332,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         final boolean tswanReadableCardMode = tswanCardMode || tswanTopicCardMode;
         final com.th3nekit.finegram.tswan.TswanAppearanceConfig.Palette tswanPalette = tswanReadableCardMode
                 ? com.th3nekit.finegram.tswan.TswanAppearanceConfig.resolvePalette(resourcesProvider) : null;
+        final int tswanBaseBackdrop = tswanReadableCardMode
+                ? Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider) : 0;
+        int tswanActualCardBg = 0;
+        int tswanCardTitleInk = 0;
+        int tswanCardSubInk = 0;
         boolean needInvalidate = false;
 
         if (drawArchive && (currentDialogFolderId != 0 || isTopic && forumTopic != null && forumTopic.id == 1) && archivedChatsDrawable != null && archivedChatsDrawable.outProgress == 0.0f && translationX == 0.0f) {
@@ -4548,10 +4562,17 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             tswanCardRect.set(dp(8), dp(3.5f) - translateY + collapseOffset, getMeasuredWidth() - dp(8), cardBottom - translateY + collapseOffset);
             final float cardRadius = dp(17);
 
+            final int rawCardBg = pinnedCard ? tswanPalette.getPinnedCardBg() : tswanPalette.getChatCardBg();
+            tswanActualCardBg = Color.alpha(rawCardBg) < 255
+                    ? ColorUtils.compositeColors(rawCardBg, tswanBaseBackdrop)
+                    : rawCardBg;
+            tswanCardTitleInk = com.th3nekit.finegram.tswan.TswanAppearanceConfig.readableOn(tswanActualCardBg, tswanBaseBackdrop);
+            tswanCardSubInk = ColorUtils.blendARGB(tswanCardTitleInk, tswanActualCardBg, 0.22f);
+
             drawTswanLiquidGlassCard(canvas, tswanCardRect, cardRadius,
-                    pinnedCard ? tswanPalette.getPinnedCardBg() : tswanPalette.getChatCardBg(),
+                    rawCardBg,
                     pinnedCard ? tswanPalette.getPinnedCardStroke() : tswanPalette.getChatCardStroke(),
-                    tswanPalette.getAccent(), pinnedCard);
+                    pinnedCard ? tswanPalette.getPinnedAccent() : tswanPalette.getAccent(), pinnedCard);
 
             if (pinnedCard) {
                 tswanPinnedStripePaint.setColor(tswanPalette.getPinnedStripe());
@@ -4677,7 +4698,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     Theme.dialogs_namePaint[paintIndex].setColor(Theme.dialogs_namePaint[paintIndex].linkColor = Theme.getColor(Theme.key_chats_name, resourcesProvider));
                 }
                 if (tswanReadableCardMode) {
-                    final int color = tswanPalette.getChatTitleText();
+                    final int color = tswanCardTitleInk;
                     Theme.dialogs_namePaint[paintIndex].setColor(Theme.dialogs_namePaint[paintIndex].linkColor = color);
                 }
                 canvas.save();
@@ -4704,6 +4725,20 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 canvas.translate(timeLeft, timeTop);
 
                 final TextPaint timeTextPaint = getTimeTextPaint();
+                final int origTimePaintColor = timeTextPaint.getColor();
+                final int effectiveTimeColor;
+                if (tswanReadableCardMode) {
+                    if (drawCount && !isCounterMuted() && ColorUtils.calculateContrast(origTimePaintColor, tswanActualCardBg) >= 4.0) {
+                        effectiveTimeColor = origTimePaintColor;
+                    } else if (drawCount && !isCounterMuted()) {
+                        effectiveTimeColor = tswanCardTitleInk;
+                    } else {
+                        effectiveTimeColor = tswanCardSubInk;
+                    }
+                    timeTextPaint.setColor(effectiveTimeColor);
+                } else {
+                    effectiveTimeColor = origTimePaintColor;
+                }
                 if (getIsPinned()) {
                     canvas.translate(dp(20), 0);
 
@@ -4723,21 +4758,42 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         dy + pd.getIntrinsicHeight());
 
                     int a = timeTextPaint.getAlpha();
-                    timeTextPaint.setAlpha(27);
+                    if (tswanReadableCardMode) {
+                        timeTextPaint.setColor(tswanCardTitleInk);
+                    }
+                    timeTextPaint.setAlpha(tswanReadableCardMode ? 32 : 27);
                     canvas.drawRoundRect(l, y, r, y + dp(17), dp(17 / 2f), dp(17 / 2f), timeTextPaint);
+                    timeTextPaint.setColor(effectiveTimeColor);
                     timeTextPaint.setAlpha(a);
 
-                    pd.draw(canvas);
+                    if (tswanReadableCardMode) {
+                        final int pinBase = tswanPalette.getPinnedAccent();
+                        final int desiredPinColor = ColorUtils.calculateContrast(pinBase, tswanActualCardBg) >= 3.2
+                                ? pinBase : effectiveTimeColor;
+                        if (tswanPinFilter == null || tswanPinFilterColor != desiredPinColor) {
+                            tswanPinFilterColor = desiredPinColor;
+                            tswanPinFilter = new PorterDuffColorFilter(desiredPinColor, PorterDuff.Mode.SRC_IN);
+                        }
+                        final ColorFilter prevPinFilter = pd.getColorFilter();
+                        pd.setColorFilter(tswanPinFilter);
+                        pd.draw(canvas);
+                        pd.setColorFilter(prevPinFilter);
+                    } else {
+                        pd.draw(canvas);
+                    }
                 }
 
                 final int tpColor = timeLayout.getPaint().getColor();
-                final boolean updateTextColor = tpColor != timeTextPaint.getColor();
+                final boolean updateTextColor = tpColor != effectiveTimeColor;
                 if (updateTextColor) {
-                    timeLayout.getPaint().setColor(timeTextPaint.getColor());
+                    timeLayout.getPaint().setColor(effectiveTimeColor);
                 }
                 SpoilerEffect.layoutDrawMaybe(timeLayout, canvas);
                 if (updateTextColor) {
                     timeLayout.getPaint().setColor(tpColor);
+                }
+                if (tswanReadableCardMode) {
+                    timeTextPaint.setColor(origTimePaintColor);
                 }
                 canvas.restore();
             }
@@ -4761,7 +4817,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     Theme.dialogs_messageNamePaint.setColor(Theme.dialogs_messageNamePaint.linkColor = Theme.getColor(Theme.key_chats_nameMessage_threeLines, resourcesProvider));
                 }
                 if (tswanReadableCardMode) {
-                    final int color = tswanPalette.getChatMessageText();
+                    final int color = tswanCardSubInk;
                     Theme.dialogs_messageNamePaint.setColor(Theme.dialogs_messageNamePaint.linkColor = color);
                 }
                 canvas.save();
@@ -4786,7 +4842,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     Theme.dialogs_messagePaint[paintIndex].setColor(Theme.dialogs_messagePaint[paintIndex].linkColor = Theme.getColor(Theme.key_chats_message, resourcesProvider));
                 }
                 if (tswanReadableCardMode) {
-                    final int color = tswanPalette.getChatMessageText();
+                    final int color = tswanCardSubInk;
                     Theme.dialogs_messagePaint[paintIndex].setColor(Theme.dialogs_messagePaint[paintIndex].linkColor = color);
                 }
                 float top;
@@ -5024,31 +5080,29 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     Theme.dialogs_muteDrawable.getBounds().exactCenterX() + dp(2),
                     Theme.dialogs_muteDrawable.getBounds().exactCenterY(), Gravity.CENTER);
 
+                final Drawable activeMuteDrawable = isHiddenInCommunity
+                        ? Theme.dialogs_hiddenDrawable
+                        : (drawUnmute ? Theme.dialogs_unmuteDrawable : Theme.dialogs_muteDrawable);
+                final ColorFilter prevMuteFilter = tswanReadableCardMode ? activeMuteDrawable.getColorFilter() : null;
+                if (tswanReadableCardMode) {
+                    if (tswanMuteFilter == null || tswanMuteFilterColor != tswanCardSubInk) {
+                        tswanMuteFilterColor = tswanCardSubInk;
+                        tswanMuteFilter = new PorterDuffColorFilter(tswanCardSubInk, PorterDuff.Mode.SRC_IN);
+                    }
+                    activeMuteDrawable.setColorFilter(tswanMuteFilter);
+                }
                 if (dialogMutedProgress != 1f) {
                     canvas.save();
                     canvas.scale(dialogMutedProgress, dialogMutedProgress, Theme.dialogs_muteDrawable.getBounds().centerX(), Theme.dialogs_muteDrawable.getBounds().centerY());
-                    if (isHiddenInCommunity) {
-                        Theme.dialogs_hiddenDrawable.setAlpha((int) (255 * dialogMutedProgress));
-                        Theme.dialogs_hiddenDrawable.draw(canvas);
-                        Theme.dialogs_hiddenDrawable.setAlpha(255);
-                    } else if (drawUnmute) {
-                        Theme.dialogs_unmuteDrawable.setAlpha((int) (255 * dialogMutedProgress));
-                        Theme.dialogs_unmuteDrawable.draw(canvas);
-                        Theme.dialogs_unmuteDrawable.setAlpha(255);
-                    } else {
-                        Theme.dialogs_muteDrawable.setAlpha((int) (255 * dialogMutedProgress));
-                        Theme.dialogs_muteDrawable.draw(canvas);
-                        Theme.dialogs_muteDrawable.setAlpha(255);
-                    }
+                    activeMuteDrawable.setAlpha((int) (255 * dialogMutedProgress));
+                    activeMuteDrawable.draw(canvas);
+                    activeMuteDrawable.setAlpha(255);
                     canvas.restore();
                 } else {
-                    if (isHiddenInCommunity) {
-                        Theme.dialogs_hiddenDrawable.draw(canvas);
-                    } else if (drawUnmute) {
-                        Theme.dialogs_unmuteDrawable.draw(canvas);
-                    } else {
-                        Theme.dialogs_muteDrawable.draw(canvas);
-                    }
+                    activeMuteDrawable.draw(canvas);
+                }
+                if (tswanReadableCardMode) {
+                    activeMuteDrawable.setColorFilter(prevMuteFilter);
                 }
 
             }
@@ -5137,12 +5191,16 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         rect.set(x, countTop, x + mentionWidth + dp(BADGE_TEXT_PADDING * 2), countTop + dp(BADGE_SIZE));
                         Paint paint = drawCounterMuted && folderId != 0 ? Theme.dialogs_countGrayPaint : Theme.dialogs_countPaint;
                         canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, paint);
+                        final int prevMentionTextColor = Theme.dialogs_countTextPaint2.getColor();
+                        final int mentionBackdrop = tswanReadableCardMode ? tswanActualCardBg : Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+                        Theme.dialogs_countTextPaint2.setColor(com.th3nekit.finegram.tswan.TswanAppearanceConfig.readableOn(paint.getColor(), mentionBackdrop));
                         Theme.dialogs_countTextPaint2.setAlpha((int) ((1.0f - reorderIconProgress) * 255));
 
                         canvas.save();
                         canvas.translate(mentionLeft + dp(BADGE_TEXT_PADDING), countTop + dp(4));
                         mentionLayout.draw(canvas);
                         canvas.restore();
+                        Theme.dialogs_countTextPaint2.setColor(prevMentionTextColor);
                     } else {
                         final Drawable drawable = Theme.dialogs_mentionDrawable;
 
@@ -5192,10 +5250,21 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 canvas.save();
                 final float scale = openButtonBounce.getScale(.05f);
                 canvas.scale(scale, scale, openButtonRect.centerX(), openButtonRect.centerY());
-                openButtonBackgroundPaint.setColor(Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider));
-                canvas.drawRoundRect(openButtonRect, openButtonRect.height() / 2.0f, openButtonRect.height() / 2.0f, openButtonBackgroundPaint);
+                final int cardBehind = tswanReadableCardMode ? tswanActualCardBg : Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+                final int openBg = Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider);
+                final int openTextColor = com.th3nekit.finegram.tswan.TswanAppearanceConfig.readableOn(openBg, cardBehind);
+                openButtonBackgroundPaint.setColor(openBg);
+                final float openRadius = openButtonRect.height() / 2.0f;
+                canvas.drawRoundRect(openButtonRect, openRadius, openRadius, openButtonBackgroundPaint);
+                final int opaqueOpenBg = Color.alpha(openBg) < 255 ? ColorUtils.compositeColors(openBg, cardBehind) : openBg;
+                if (ColorUtils.calculateContrast(opaqueOpenBg, cardBehind) < 1.8) {
+                    openButtonStrokePaint.setStyle(Paint.Style.STROKE);
+                    openButtonStrokePaint.setStrokeWidth(dpf2(1f));
+                    openButtonStrokePaint.setColor(ColorUtils.setAlphaComponent(openTextColor, 88));
+                    canvas.drawRoundRect(openButtonRect, openRadius, openRadius, openButtonStrokePaint);
+                }
                 if (openButtonText != null) {
-                    openButtonText.draw(canvas, openButtonRect.left + dp(13), openButtonRect.centerY(), Theme.getColor(Theme.key_featuredStickers_buttonText, resourcesProvider), 1.0f);
+                    openButtonText.draw(canvas, openButtonRect.left + dp(13), openButtonRect.centerY(), openTextColor, 1.0f);
                 }
                 canvas.restore();
             }
@@ -5863,6 +5932,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 restoreCountTextPaint = true;
             } else {
                 paint = drawCounterMuted || currentDialogFolderId != 0 ? Theme.dialogs_countGrayPaint : Theme.dialogs_countPaint;
+                Theme.dialogs_countTextPaint2.setColor(com.th3nekit.finegram.tswan.TswanAppearanceConfig.readableOn(paint.getColor(), Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider)));
+                restoreCountTextPaint = true;
             }
 
             if (countOldLayout == null || unreadCount == 0) {
@@ -6041,9 +6112,18 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         }
     }
 
+    private boolean isLocallyPinnedOnly() {
+        if (dialogsType == 7 || dialogsType == 8 || folderId != 0 || currentDialogFolderId != 0 || currentDialogId == 0) {
+            return false;
+        }
+        TLRPC.Dialog dialog = MessagesController.getInstance(currentAccount).dialogs_dict.get(currentDialogId);
+        return dialog != null && !dialog.pinned && com.th3nekit.finegram.tswan.TswanLocalPinsManager.isEnabled() && com.th3nekit.finegram.tswan.TswanLocalPinsManager.isLocallyPinned(currentAccount, folderId, currentDialogId);
+    }
+
     public void onReorderStateChanged(boolean reordering, boolean animated) {
-        if (!getIsPinned() && reordering || drawReorder == reordering) {
-            if (!getIsPinned()) {
+        boolean canReorder = getIsPinned() && !isLocallyPinnedOnly();
+        if (!canReorder && reordering || drawReorder == reordering) {
+            if (!canReorder) {
                 drawReorder = false;
             }
             return;

@@ -990,7 +990,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             AndroidUtilities.requestAltFocusable(getParentActivity(), classGuid);
         }
 
-        if (currentViewNum >= 0 && currentViewNum < views.length) {
+        if (currentViewNum >= 0 && currentViewNum < views.length && views[currentViewNum] != null) {
             views[currentViewNum].onResume();
         }
     }
@@ -2465,6 +2465,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 String line;
                 while ((line = reader.readLine()) != null) {
                     String[] args = line.split(";");
+                    if (args.length < 3) {
+                        continue;
+                    }
                     CountrySelectActivity.Country countryWithCode = new CountrySelectActivity.Country();
                     countryWithCode.name = args[2];
                     countryWithCode.code = args[0];
@@ -2489,7 +2492,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     }
                     languageMap.put(args[1], args[2]);
                 }
-            } catch (Exception e) {
+            } catch (Throwable e) {
                 FileLog.e(e);
             }
 
@@ -2502,23 +2505,31 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 if (telephonyManager != null) {
                     country = null;
                 }
-            } catch (Exception e) {
+            } catch (Throwable e) {
                 FileLog.e(e);
             }
 
             if (country != null) {
-                setCountry(languageMap, country.toUpperCase());
+                setCountry(languageMap, country.toUpperCase(Locale.US));
             } else {
-                TLRPC.TL_help_getNearestDc req = new TLRPC.TL_help_getNearestDc();
-                getAccountInstance().getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-                    if (response == null) {
-                        return;
-                    }
-                    TLRPC.TL_nearestDc res = (TLRPC.TL_nearestDc) response;
-                    if (codeField.length() == 0) {
-                        setCountry(languageMap, res.country.toUpperCase());
-                    }
-                }), ConnectionsManager.RequestFlagWithoutLogin | ConnectionsManager.RequestFlagFailOnServerErrors);
+                try {
+                    TLRPC.TL_help_getNearestDc req = new TLRPC.TL_help_getNearestDc();
+                    getAccountInstance().getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+                        try {
+                            if (!(response instanceof TLRPC.TL_nearestDc)) {
+                                return;
+                            }
+                            TLRPC.TL_nearestDc res = (TLRPC.TL_nearestDc) response;
+                            if (codeField != null && codeField.length() == 0 && !TextUtils.isEmpty(res.country)) {
+                                setCountry(languageMap, res.country.toUpperCase(Locale.US));
+                            }
+                        } catch (Throwable e) {
+                            FileLog.e(e);
+                        }
+                    }), ConnectionsManager.RequestFlagWithoutLogin | ConnectionsManager.RequestFlagFailOnServerErrors);
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                }
             }
             if (codeField.length() == 0) {
                 setCountryButtonText(null);
@@ -2541,14 +2552,21 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             req.lang_code = LocaleController.getInstance().getCurrentLocaleInfo() != null ? LocaleController.getInstance().getCurrentLocaleInfo().getLangCode() : Locale.getDefault().getCountry();
             getConnectionsManager().sendRequest(req, (response, error) -> {
                 AndroidUtilities.runOnUIThread(() -> {
-                    if (error == null) {
+                    try {
+                    if (error == null && response instanceof TLRPC.TL_help_countriesList) {
                         countriesArray.clear();
                         codesMap.clear();
                         phoneFormatMap.clear();
 
                         TLRPC.TL_help_countriesList help_countriesList = (TLRPC.TL_help_countriesList) response;
+                        if (help_countriesList.countries == null) {
+                            return;
+                        }
                         for (int i = 0; i < help_countriesList.countries.size(); i++) {
                             TLRPC.TL_help_country c = help_countriesList.countries.get(i);
+                            if (c == null || c.country_codes == null) {
+                                continue;
+                            }
                             for (int k = 0; k < c.country_codes.size(); k++) {
                                 TLRPC.TL_help_countryCode countryCode = c.country_codes.get(k);
                                 if (countryCode != null) {
@@ -2630,6 +2648,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                                 }
                             }
                         }
+                    }
+                    } catch (Throwable e) {
+                        FileLog.e(e);
                     }
                 });
             }, ConnectionsManager.RequestFlagWithoutLogin | ConnectionsManager.RequestFlagFailOnServerErrors);
@@ -2828,9 +2849,13 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 return;
             }
 
-            TelephonyManager tm = (TelephonyManager) ApplicationLoader.applicationContext.getSystemService(Context.TELEPHONY_SERVICE);
-            if (BuildVars.DEBUG_VERSION) {
-                FileLog.d("sim status = " + tm.getSimState());
+            try {
+                TelephonyManager tm = (TelephonyManager) ApplicationLoader.applicationContext.getSystemService(Context.TELEPHONY_SERVICE);
+                if (BuildVars.DEBUG_VERSION && tm != null) {
+                    FileLog.d("sim status = " + tm.getSimState());
+                }
+            } catch (Throwable e) {
+                FileLog.e(e);
             }
             if (codeField.length() == 0 || phoneField.length() == 0) {
                 onFieldError(phoneOutlineView, false);
@@ -3219,14 +3244,21 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 return;
             }
             try {
+                final Activity activity = getParentActivity();
+                if (activity == null || activity.isFinishing() || codeField == null || phoneField == null) {
+                    return;
+                }
                 TelephonyManager tm = (TelephonyManager) ApplicationLoader.applicationContext.getSystemService(Context.TELEPHONY_SERVICE);
+                if (tm == null) {
+                    return;
+                }
                 if (AndroidUtilities.isSimAvailable()) {
                     boolean allowCall = true;
                     boolean allowReadPhoneNumbers = true;
                     if (Build.VERSION.SDK_INT >= 23) {
-                        allowCall = getParentActivity().checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED;
+                        allowCall = activity.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED;
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                            allowReadPhoneNumbers = getParentActivity().checkSelfPermission(Manifest.permission.READ_PHONE_NUMBERS) == PackageManager.PERMISSION_GRANTED;
+                            allowReadPhoneNumbers = activity.checkSelfPermission(Manifest.permission.READ_PHONE_NUMBERS) == PackageManager.PERMISSION_GRANTED;
                         }
                         if (checkShowPermissions && (!allowCall || !allowReadPhoneNumbers)) {
                             permissionsShowItems.clear();
@@ -3239,24 +3271,32 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                             if (!permissionsShowItems.isEmpty()) {
                                 List<String> callbackPermissionItems = new ArrayList<>(permissionsShowItems);
                                 Runnable r = () -> {
-                                    SharedPreferences preferences = MessagesController.getGlobalMainSettings();
-                                    if (preferences.getBoolean("firstloginshow", true) || getParentActivity().shouldShowRequestPermissionRationale(Manifest.permission.READ_PHONE_STATE)) {
-                                        preferences.edit().putBoolean("firstloginshow", false).apply();
-                                        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
+                                    try {
+                                        final Activity currentActivity = getParentActivity();
+                                        if (currentActivity == null || currentActivity.isFinishing()) {
+                                            return;
+                                        }
+                                        SharedPreferences preferences = MessagesController.getGlobalMainSettings();
+                                        if (preferences.getBoolean("firstloginshow", true) || currentActivity.shouldShowRequestPermissionRationale(Manifest.permission.READ_PHONE_STATE)) {
+                                            preferences.edit().putBoolean("firstloginshow", false).apply();
+                                            AlertDialog.Builder builder = new AlertDialog.Builder(currentActivity);
 
-                                        builder.setTopAnimation(R.raw.incoming_calls, 46, false, Theme.getColor(Theme.key_dialogTopBackground)); builder.setTopBackgroundColorKey(Theme.key_dialogTopBackground, null);
-                                        builder.setPositiveButton(getString("Continue", R.string.Continue), null);
-                                        builder.setMessage(getString("AllowFillNumber", R.string.AllowFillNumber));
-                                        permissionsShowDialog = showDialog(builder.create(), true, null);
-                                        needRequestPermissions = true;
-                                    } else {
-                                        getParentActivity().requestPermissions(callbackPermissionItems.toArray(new String[0]), BasePermissionsActivity.REQUEST_CODE_CALLS);
+                                            builder.setTopAnimation(R.raw.incoming_calls, 46, false, Theme.getColor(Theme.key_dialogTopBackground)); builder.setTopBackgroundColorKey(Theme.key_dialogTopBackground, null);
+                                            builder.setPositiveButton(getString("Continue", R.string.Continue), null);
+                                            builder.setMessage(getString("AllowFillNumber", R.string.AllowFillNumber));
+                                            permissionsShowDialog = showDialog(builder.create(), true, null);
+                                            needRequestPermissions = permissionsShowDialog != null;
+                                        } else {
+                                            currentActivity.requestPermissions(callbackPermissionItems.toArray(new String[0]), BasePermissionsActivity.REQUEST_CODE_CALLS);
+                                        }
+                                    } catch (Throwable e) {
+                                        FileLog.e(e);
                                     }
                                 };
                                 if (isAnimatingIntro) {
                                     animationFinishCallback = r;
                                 } else {
-                                    r.run();
+                                    AndroidUtilities.runOnUIThread(r, SHOW_DELAY + 250);
                                 }
                             }
                             return;
@@ -3267,7 +3307,13 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                         codeField.setAlpha(0);
                         phoneField.setAlpha(0);
 
-                        String number = PhoneFormat.stripExceptNumbers(tm.getLine1Number());
+                        String line1 = null;
+                        try {
+                            line1 = tm.getLine1Number();
+                        } catch (Throwable e) {
+                            FileLog.e(e);
+                        }
+                        String number = PhoneFormat.stripExceptNumbers(line1);
                         String textToSet = null;
                         boolean ok = false;
                         if (!TextUtils.isEmpty(number)) {
@@ -3328,8 +3374,14 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                         }
                     }
                 }
-            } catch (Exception e) {
+            } catch (Throwable e) {
                 FileLog.e(e);
+                if (codeField != null) {
+                    codeField.setAlpha(1);
+                }
+                if (phoneField != null) {
+                    phoneField.setAlpha(1);
+                }
             }
         }
 
@@ -3341,25 +3393,29 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 syncContactsBox.setChecked(syncContacts, false);
             }
             AndroidUtilities.runOnUIThread(() -> {
-                if (phoneField != null) {
-                    if (needRequestPermissions) {
-                        codeField.clearFocus();
-                        phoneField.clearFocus();
-                    } else {
-                        if (codeField.length() != 0) {
-                            phoneField.requestFocus();
-                            if (!numberFilled) {
-                                phoneField.setSelection(phoneField.length());
-                            }
-                            showKeyboard(phoneField);
+                try {
+                    if (phoneField != null && codeField != null) {
+                        if (needRequestPermissions) {
+                            codeField.clearFocus();
+                            phoneField.clearFocus();
                         } else {
-                            codeField.requestFocus();
-                            showKeyboard(codeField);
+                            if (codeField.length() != 0) {
+                                phoneField.requestFocus();
+                                if (!numberFilled) {
+                                    phoneField.setSelection(phoneField.length());
+                                }
+                                showKeyboard(phoneField);
+                            } else {
+                                codeField.requestFocus();
+                                showKeyboard(codeField);
+                            }
                         }
                     }
-                }
-                if (activityMode == MODE_LOGIN) {
-                    requestFpnv();
+                    if (activityMode == MODE_LOGIN) {
+                        requestFpnv();
+                    }
+                } catch (Throwable e) {
+                    FileLog.e(e);
                 }
             }, SHOW_DELAY);
         }
@@ -3401,31 +3457,42 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             if (activityMode != MODE_LOGIN || requestedFpnv || fpnvDestroyed) {
                 return;
             }
-            final MessagesController messagesController = MessagesController.getInstance(currentAccount);
-            if (!messagesController.remoteConfigLoaded) {
-                if (!waitingConfigForFpnv) {
-                    waitingConfigForFpnv = true;
-                    NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.configLoaded);
-                    ConnectionsManager.getInstance(currentAccount).updateDcSettings();
-                }
-                return;
-            }
-
-            requestedFpnv = true;
-            if (!BuildVars.SUPPORTS_FPNV || !messagesController.fpnvAllowed) {
-                requestPasskey(false);
-                return;
-            }
-            FirebasePhoneNumberVerificationHelper.getVerificationSupportInfo(results -> {
-                if (!canStartAutoLogin()) {
+            try {
+                final MessagesController messagesController = MessagesController.getInstance(currentAccount);
+                if (!messagesController.remoteConfigLoaded) {
+                    if (!waitingConfigForFpnv) {
+                        waitingConfigForFpnv = true;
+                        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.configLoaded);
+                        ConnectionsManager.getInstance(currentAccount).updateDcSettings();
+                    }
                     return;
                 }
-                if (results != null && !results.isEmpty()) {
-                    showFpnvConsent(results.get(0));
-                } else {
+
+                requestedFpnv = true;
+                if (!BuildVars.SUPPORTS_FPNV || !messagesController.fpnvAllowed) {
                     requestPasskey(false);
+                    return;
                 }
-            });
+                FirebasePhoneNumberVerificationHelper.getVerificationSupportInfo(results -> {
+                    try {
+                        if (!canStartAutoLogin()) {
+                            return;
+                        }
+                        if (results != null && !results.isEmpty()) {
+                            showFpnvConsent(results.get(0));
+                        } else {
+                            requestPasskey(false);
+                        }
+                    } catch (Throwable e) {
+                        FileLog.e(e);
+                        requestPasskey(false);
+                    }
+                });
+            } catch (Throwable e) {
+                FileLog.e(e);
+                requestedFpnv = true;
+                requestPasskey(false);
+            }
         }
 
         private void showFpnvConsent(VerificationSupportResult verificationSupportResult) {
@@ -3550,6 +3617,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         private void requestPasskey(boolean clickedButton, boolean force) {
             if (activityMode != MODE_LOGIN) return;
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || !BuildVars.SUPPORTS_PASSKEYS) return;
+            final Context ctx = getContext();
+            final Activity activity = getParentActivity();
+            if (ctx == null || activity == null || activity.isFinishing()) return;
             if (force) {
                 if (cancelRequestingPasskey != null) {
                     cancelRequestingPasskey.run();
@@ -3562,47 +3632,63 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
             requestingPasskey = true;
             requestedPasskey = true;
-            cancelRequestingPasskey = PasskeysController.login(getContext(), currentAccount, clickedButton, (userId, authObject, err) -> {
+            try {
+                cancelRequestingPasskey = PasskeysController.login(ctx, currentAccount, clickedButton, (userId, authObject, err) -> {
+                    cancelRequestingPasskey = null;
+                    requestingPasskey = false;
+                    if (err != null && ("EMPTY".equals(err) || "CANCELLED".equals(err))) {
+                        try {
+                            if (subtitleView != null && "CANCELLED".equals(err)) {
+                                subtitleView.setText(AndroidUtilities.replaceArrows(AndroidUtilities.replaceSingleTag(getString(R.string.StartTextPasskey), () -> {
+                                    requestPasskey(true, false);
+                                }), true));
+                            }
+                            if ("EMPTY".equals(err) && clickedButton) {
+                                FGBulletinCreator.INSTANCE.createPasskeyBulletin(LoginActivity.this);
+                            }
+                        } catch (Throwable e) {
+                            FileLog.e(e);
+                        }
+                        return;
+                    }
+                    if (userId != 0 && getParentActivity() instanceof LaunchActivity) {
+                        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                            UserConfig userConfig = UserConfig.getInstance(a);
+                            if (!userConfig.isClientActivated()) {
+                                continue;
+                            }
+                            if (userConfig.getClientUserId() == userId && ConnectionsManager.getInstance(a).isTestBackend() == testBackend) {
+                                if (UserConfig.selectedAccount != a) {
+                                    ((LaunchActivity) getParentActivity()).switchToAccount(a, true);
+                                }
+                                finishFragment();
+                                needHideProgress(false);
+                                return;
+                            }
+                        }
+                    }
+                    if (err != null && err.contains("SESSION_PASSWORD_NEEDED")) {
+                        requestPassword();
+                    } else if (err != null) {
+                        try {
+                            BulletinFactory.of(LoginActivity.this).showForError(err);
+                        } catch (Throwable e) {
+                            FileLog.e(e);
+                        }
+                        return;
+                    }
+                    if (authObject instanceof TLRPC.TL_auth_authorization) {
+                        onAuthSuccess((TLRPC.TL_auth_authorization) authObject);
+                    }
+                });
+                if (cancelRequestingPasskey == null) {
+                    requestingPasskey = false;
+                }
+            } catch (Throwable e) {
+                FileLog.e(e);
                 cancelRequestingPasskey = null;
                 requestingPasskey = false;
-                if (err != null && ("EMPTY".equals(err) || "CANCELLED".equals(err))) {
-                    if (subtitleView != null && "CANCELLED".equals(err)) {
-                        subtitleView.setText(AndroidUtilities.replaceArrows(AndroidUtilities.replaceSingleTag(getString(R.string.StartTextPasskey), () -> {
-                            requestPasskey(true, false);
-                        }), true));
-                    }
-                    if ("EMPTY".equals(err)) {
-                        FGBulletinCreator.INSTANCE.createPasskeyBulletin(LoginActivity.this);
-                    }
-                    return;
-                }
-                if (userId != 0 && getParentActivity() instanceof LaunchActivity) {
-                    for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-                        UserConfig userConfig = UserConfig.getInstance(a);
-                        if (!userConfig.isClientActivated()) {
-                            continue;
-                        }
-                        if (userConfig.getClientUserId() == userId && ConnectionsManager.getInstance(a).isTestBackend() == testBackend) {
-                            if (UserConfig.selectedAccount != a) {
-                                ((LaunchActivity) getParentActivity()).switchToAccount(a, true);
-                            }
-                            finishFragment();
-                            needHideProgress(false);
-                            return;
-                        }
-                    }
-                }
-                if (err != null && err.contains("SESSION_PASSWORD_NEEDED")) {
-                    requestPassword();
-                } else if (err != null) {
-
-                        BulletinFactory.of(LoginActivity.this).showForError(err);
-                    return;
-                }
-                if (authObject instanceof TLRPC.TL_auth_authorization) {
-                    onAuthSuccess((TLRPC.TL_auth_authorization) authObject);
-                }
-            });
+            }
         }
 
         private void requestPassword() {

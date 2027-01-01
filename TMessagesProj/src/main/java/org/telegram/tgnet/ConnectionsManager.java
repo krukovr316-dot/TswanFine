@@ -470,6 +470,15 @@ public class ConnectionsManager extends BaseController {
                 } else if (onCompleteTimestamp != null) {
                     Utilities.stageQueue.postRunnable(() -> onCompleteTimestamp.run(ghostAnswer, null, 0));
                 }
+            } else if (onComplete != null || onCompleteTimestamp != null) {
+                final TLRPC.TL_error ghostError = new TLRPC.TL_error();
+                ghostError.code = 0;
+                ghostError.text = "GHOST_DROPPED";
+                if (onComplete != null) {
+                    Utilities.stageQueue.postRunnable(() -> onComplete.run(null, ghostError));
+                } else {
+                    Utilities.stageQueue.postRunnable(() -> onCompleteTimestamp.run(null, ghostError, 0));
+                }
             }
             return;
         }
@@ -482,7 +491,30 @@ public class ConnectionsManager extends BaseController {
         final TLObject object = pluginsVerdict.replacement instanceof TLObject
                 ? (TLObject) pluginsVerdict.replacement
                 : requestedObject;
+        if (object != requestedObject && com.th3nekit.finegram.privacy.FGGhost.decide(object)
+                == com.th3nekit.finegram.privacy.FGGhost.DROP) {
+            final TLObject ghostAnswer = com.th3nekit.finegram.privacy.FGGhost.fakeAnswer(object);
+            if (ghostAnswer != null) {
+                if (onComplete != null) {
+                    Utilities.stageQueue.postRunnable(() -> onComplete.run(ghostAnswer, null));
+                } else if (onCompleteTimestamp != null) {
+                    Utilities.stageQueue.postRunnable(() -> onCompleteTimestamp.run(ghostAnswer, null, 0));
+                }
+            } else if (onComplete != null || onCompleteTimestamp != null) {
+                final TLRPC.TL_error ghostError = new TLRPC.TL_error();
+                ghostError.code = 0;
+                ghostError.text = "GHOST_DROPPED";
+                if (onComplete != null) {
+                    Utilities.stageQueue.postRunnable(() -> onComplete.run(null, ghostError));
+                } else {
+                    Utilities.stageQueue.postRunnable(() -> onCompleteTimestamp.run(null, ghostError, 0));
+                }
+            }
+            return;
+        }
         com.th3nekit.finegram.privacy.FGGhost.amend(object);
+        final com.th3nekit.finegram.privacy.FGGhost.SendContext ghostSendCtx =
+                com.th3nekit.finegram.privacy.FGGhost.captureSendContext(object);
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d("send request " + object + " with token = " + requestToken);
         }
@@ -551,7 +583,7 @@ public class ConnectionsManager extends BaseController {
                     final TLObject finalResponse = resp;
                     final TLRPC.TL_error finalError = error;
                     if (finalError == null) {
-                        com.th3nekit.finegram.privacy.FGGhost.afterSend(currentAccount, requestedObject);
+                        com.th3nekit.finegram.privacy.FGGhost.afterSend(currentAccount, object, ghostSendCtx);
                     }
                     FGPluginsDispatcher.onRequestResponse(currentAccount, object, finalResponse, finalError);
                     Utilities.stageQueue.postRunnable(() -> {
@@ -996,6 +1028,9 @@ public class ConnectionsManager extends BaseController {
     public static void onConnectionStateChanged(final int state, final int currentAccount) {
         AndroidUtilities.runOnUIThread(() -> {
             getInstance(currentAccount).connectionState = state;
+            if (state == ConnectionStateConnected) {
+                com.th3nekit.finegram.privacy.FGGhost.ensureOfflineIfNeeded(currentAccount);
+            }
             FeedReports.connectionChanged(currentAccount, state);
             AccountInstance.getInstance(currentAccount).getNotificationCenter().postNotificationName(NotificationCenter.didUpdateConnectionState);
         });

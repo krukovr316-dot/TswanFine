@@ -1870,7 +1870,9 @@ public class ChatActivity extends BaseFragment implements
     private final static int fg_ghost_exception = 1501;
     private final static int fg_chat_mode_split = 1502;
     private final static int fg_chat_mode_floating = 1503;
+    private final static int tswan_hide_chat = 1504;
     private ActionBarMenuItem.Item fgGhostExceptionItem;
+    private ActionBarMenuItem.Item tswanHideChatItem;
     private final static int delete_chat = 16;
     private final static int share_contact = 17;
     private final static int mute = 18;
@@ -4400,6 +4402,25 @@ public class ChatActivity extends BaseFragment implements
                                     ? R.string.FG_Ghost_Exception_Added
                                     : R.string.FG_Ghost_Exception_Removed)
                     ).show();
+                } else if (id == tswan_hide_chat) {
+                    final long did = getDialogId();
+                    if (did == 0 || (currentUser != null && currentUser.self)) {
+                        return;
+                    }
+                    final boolean wasHidden = com.th3nekit.finegram.tswan.TswanHiddenChatsManager.isHidden(currentAccount, did);
+                    if (wasHidden) {
+                        com.th3nekit.finegram.tswan.TswanHiddenChatsManager.unhide(currentAccount, did);
+                        updateTswanHideChatItem();
+                        BulletinFactory.of(ChatActivity.this)
+                                .createSimpleBulletin(R.raw.chats_unhide, "Чат возвращён в список")
+                                .show();
+                    } else {
+                        com.th3nekit.finegram.tswan.TswanHiddenChatsManager.hide(currentAccount, did);
+                        BulletinFactory.global()
+                                .createSimpleBulletin(R.raw.chats_hide, "Чат перенесён в «Спрятанные»")
+                                .show();
+                        finishFragment();
+                    }
                 } else if (id == clear_history || id == delete_chat || id == auto_delete_timer) {
                     if (getParentActivity() == null) {
                         return;
@@ -4882,6 +4903,7 @@ public class ChatActivity extends BaseFragment implements
                 @Override
                 public void onShowSubMenu() {
                     updateScrimSourceBitmap();
+                    updateTswanHideChatItem();
                 }
 
                 @Override
@@ -5042,6 +5064,15 @@ public class ChatActivity extends BaseFragment implements
                         LocaleController.getString(
                                 com.th3nekit.finegram.privacy.FGGhostExceptions.excluded(getDialogId())
                                         ? R.string.FG_Ghost_Exception_Off : R.string.FG_Ghost_Exception_On));
+            }
+            if (!isTopic && chatMode == MODE_DEFAULT && !inPreviewMode
+                    && getDialogId() != 0 && (currentUser == null || !currentUser.self)) {
+                final boolean isHidden = com.th3nekit.finegram.tswan.TswanHiddenChatsManager.isHidden(currentAccount, getDialogId());
+                tswanHideChatItem = headerItem.lazilyAddSubItem(
+                        tswan_hide_chat,
+                        isHidden ? R.drawable.msg_unarchive : R.drawable.msg_archive_hide,
+                        isHidden ? "Убрать из скрытых" : "Спрятать"
+                );
             }
             boolean addedSettings = false;
             if (!isTopic) {
@@ -22913,6 +22944,24 @@ public class ChatActivity extends BaseFragment implements
         if (finegramPluginsMenuGap != null) finegramPluginsMenuGap.setVisibility(visibility);
     }
 
+    private void updateTswanHideChatItem() {
+        if (tswanHideChatItem == null && (headerItem == null || headerItem.getSubItem(tswan_hide_chat) == null)) {
+            return;
+        }
+        final boolean isHidden = com.th3nekit.finegram.tswan.TswanHiddenChatsManager.isHidden(currentAccount, getDialogId());
+        final CharSequence text = isHidden ? "Убрать из скрытых" : "Спрятать";
+        final int iconRes = isHidden ? R.drawable.msg_unarchive : R.drawable.msg_archive_hide;
+        if (tswanHideChatItem != null) {
+            tswanHideChatItem.setText(text);
+            tswanHideChatItem.setIcon(iconRes);
+        }
+        if (headerItem != null && headerItem.getSubItem(tswan_hide_chat) instanceof ActionBarMenuSubItem) {
+            final ActionBarMenuSubItem subItem = (ActionBarMenuSubItem) headerItem.getSubItem(tswan_hide_chat);
+            subItem.setText(text);
+            subItem.setIcon(iconRes);
+        }
+    }
+
     @Override
     public void didReceivedNotification(int id, int account, final Object... args) {
         if (id == NotificationCenter.finegramPluginMenuUpdated) {
@@ -24259,13 +24308,66 @@ public class ChatActivity extends BaseFragment implements
                 messageEnterTransitionContainer.invalidate();
             }
         } else if (id == NotificationCenter.loadingMessagesFailed) {
-            if ((Integer) args[0] == classGuid && args[2] instanceof TLRPC.TL_error) {
-                TLRPC.TL_error e = (TLRPC.TL_error) args[2];
-                if ("FROZEN_METHOD_INVALID".equals(e.text)) {
+            if ((Integer) args[0] == classGuid) {
+                TLRPC.TL_error e = args.length > 2 && args[2] instanceof TLRPC.TL_error ? (TLRPC.TL_error) args[2] : null;
+                if (e != null && "FROZEN_METHOD_INVALID".equals(e.text)) {
                     finishFragment();
                     AccountFrozenAlert.show(currentAccount);
                     return;
                 }
+                int failedLoadIndex = args.length > 3 && args[3] instanceof Integer ? (Integer) args[3] : -1;
+                int failedMode = args.length > 4 && args[4] instanceof Integer ? (Integer) args[4] : chatMode;
+                if (failedLoadIndex >= 0) {
+                    int idx = waitingForLoad.indexOf(failedLoadIndex);
+                    if (idx >= 0) {
+                        waitingForLoad.remove(idx);
+                    }
+                } else {
+                    waitingForLoad.clear();
+                }
+                if (failedMode != chatMode && !waitingForLoad.isEmpty()) {
+                    return;
+                }
+                if (failedMode == MODE_SCHEDULED && chatMode != MODE_SCHEDULED) {
+                    return;
+                }
+                loading = false;
+                loadingForward = false;
+                firstLoading = false;
+                waitingForReplyMessageLoad = false;
+                if (e != null && ("PEER_ID_INVALID".equals(e.text)
+                        || "USER_ID_INVALID".equals(e.text)
+                        || "USER_PRIVACY_RESTRICTED".equals(e.text)
+                        || "CHANNEL_PRIVATE".equals(e.text)
+                        || "CHAT_ADMIN_REQUIRED".equals(e.text)
+                        || "USER_DEACTIVATED".equals(e.text)
+                        || "USER_DEACTIVATED_BAN".equals(e.text)
+                        || "INPUT_USER_DEACTIVATED".equals(e.text)
+                        || "MSG_ID_INVALID".equals(e.text))) {
+                    endReached[0] = true;
+                    forwardEndReached[0] = true;
+                }
+                showProgressView(false);
+                checkDispatchHideSkeletons(true);
+                if (messages.isEmpty() && chatListView != null) {
+                    createEmptyView(false);
+                    if (emptyViewContainer != null) {
+                        if (!fragmentOpened) {
+                            chatListView.setAnimateEmptyView(false, 1);
+                            chatListView.setEmptyView(emptyViewContainer);
+                            chatListView.setAnimateEmptyView(true, RecyclerListView.EMPTY_VIEW_ANIMATION_TYPE_ALPHA_SCALE);
+                        } else {
+                            chatListView.setEmptyView(emptyViewContainer);
+                        }
+                        chatListView.checkIfEmpty();
+                    }
+                }
+                if (chatAdapter != null) {
+                    chatAdapter.notifyDataSetChanged(true);
+                }
+                resumeDelayedFragmentAnimation();
+                AndroidUtilities.cancelRunOnUIThread(fragmentTransitionRunnable);
+                fragmentTransitionRunnable.run();
             }
         } else if (id == NotificationCenter.customStickerCreated) {
             boolean isSending = args.length > 0 ? (Boolean) args[0] : false;

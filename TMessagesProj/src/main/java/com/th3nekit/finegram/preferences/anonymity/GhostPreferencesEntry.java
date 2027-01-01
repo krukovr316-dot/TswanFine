@@ -28,7 +28,7 @@ public class GhostPreferencesEntry extends BaseCGPreferencesEntry {
 
     private final int mainRow = 1;
     private final int onlineRow = 2, typingRow = 3, readingRow = 4;
-    private final int storiesRow = 5, offlineAfterSendRow = 6;
+    private final int storiesRow = 5, offlineAfterSendRow = 6, readOnReplyRow = 9;
     private final int exceptionsRow = 7;
     private final int stealthStoriesStandaloneRow = 8;
 
@@ -39,6 +39,7 @@ public class GhostPreferencesEntry extends BaseCGPreferencesEntry {
         if (FinegramPrivacyConfig.INSTANCE.getGhostHideReading()) on++;
         if (FinegramPrivacyConfig.INSTANCE.getGhostHideStoryViews()) on++;
         if (FinegramPrivacyConfig.INSTANCE.getGhostOfflineAfterSend()) on++;
+        if (FinegramPrivacyConfig.INSTANCE.getGhostReadOnReply()) on++;
         return on;
     }
 
@@ -66,6 +67,8 @@ public class GhostPreferencesEntry extends BaseCGPreferencesEntry {
                 .setChecked(FinegramPrivacyConfig.INSTANCE.getGhostHideStoryViews()).setEnabled(on));
         items.add(UItem.asCheck(offlineAfterSendRow, getString(R.string.FG_Ghost_OfflineAfterSend))
                 .setChecked(FinegramPrivacyConfig.INSTANCE.getGhostOfflineAfterSend()).setEnabled(on));
+        items.add(UItem.asCheck(readOnReplyRow, "Помечать прочитанным при ответе")
+                .setChecked(FinegramPrivacyConfig.INSTANCE.getGhostReadOnReply()).setEnabled(on));
         items.add(UItem.asShadow(null));
         items.add(SettingsHelper.asSwitchCG(stealthStoriesStandaloneRow,
                 "Скрыть просмотр историй (без Premium)",
@@ -83,16 +86,11 @@ public class GhostPreferencesEntry extends BaseCGPreferencesEntry {
         if (item.id == mainRow) {
             final boolean on = !FinegramPrivacyConfig.INSTANCE.getGhostMode();
             FGGhost.setEnabled(currentAccount, on);
-            if (on && enabledCount() == 0) {
-                FinegramPrivacyConfig.INSTANCE.setGhostHideOnline(true);
-                FinegramPrivacyConfig.INSTANCE.setGhostHideTyping(true);
-                FinegramPrivacyConfig.INSTANCE.setGhostHideReading(true);
-            }
             updateRows(true);
         } else if (item.id == onlineRow) {
             final boolean nextHide = !FinegramPrivacyConfig.INSTANCE.getGhostHideOnline();
             FinegramPrivacyConfig.INSTANCE.setGhostHideOnline(nextHide);
-            FGGhost.setEnabled(currentAccount, FinegramPrivacyConfig.INSTANCE.getGhostMode());
+            FGGhost.syncAllAccountsOnlineState();
             updateRows(false);
         } else if (item.id == typingRow) {
             FinegramPrivacyConfig.INSTANCE.setGhostHideTyping(!FinegramPrivacyConfig.INSTANCE.getGhostHideTyping());
@@ -105,6 +103,9 @@ public class GhostPreferencesEntry extends BaseCGPreferencesEntry {
             updateRows(false);
         } else if (item.id == offlineAfterSendRow) {
             FinegramPrivacyConfig.INSTANCE.setGhostOfflineAfterSend(!FinegramPrivacyConfig.INSTANCE.getGhostOfflineAfterSend());
+            updateRows(false);
+        } else if (item.id == readOnReplyRow) {
+            FinegramPrivacyConfig.INSTANCE.setGhostReadOnReply(!FinegramPrivacyConfig.INSTANCE.getGhostReadOnReply());
             updateRows(false);
         } else if (item.id == stealthStoriesStandaloneRow) {
             FinegramPrivacyConfig.INSTANCE.setStealthStoryView(!FinegramPrivacyConfig.INSTANCE.getStealthStoryView());

@@ -1028,9 +1028,12 @@ return true;
             case 6:
                 presentSettingFragment(new DataSettingsActivity());
                 break;
-            case 7:
-                presentSettingFragment(new FiltersSetupActivity());
+            case 7: {
+                FiltersSetupActivity filtersActivity = new FiltersSetupActivity();
+                filtersActivity.setCurrentAccount(currentAccount);
+                presentSettingFragment(filtersActivity);
                 break;
+            }
             case 8:
                 presentSettingFragment(new SessionsActivity(0));
                 break;

@@ -88,6 +88,11 @@ import com.th3nekit.finegram.preferences.folders.helpers.FolderIconHelper;
 public class FilterTabsView extends FrameLayout {
 
     private final Theme.ResourcesProvider resourcesProvider;
+    private int currentAccount = UserConfig.selectedAccount;
+
+    public void setCurrentAccount(int account) {
+        this.currentAccount = account;
+    }
 
     public int getCurrentTabStableId() {
         return positionToStableId.get(currentPosition, -1);
@@ -2132,6 +2137,9 @@ public class FilterTabsView extends FrameLayout {
 
         if ((((progress >= 0.5f && oldAnimatedTab != position) || (progress <= 0.5f && oldAnimatedTab != currentPosition)) && manualScrollingToPosition != currentPosition)) {
             position = progress >= 0.5f ? position : currentPosition;
+            // Keep the tab id in sync before notifying the delegate. DialogsActivity
+            // uses this value while resolving the title and the active folder.
+            selectedTabId = tabs.get(position).id;
             delegate.onTabSelected(tabs.get(position), currentPosition < position, true);
             oldAnimatedTab = position;
         }
@@ -2186,10 +2194,10 @@ public class FilterTabsView extends FrameLayout {
         adapter.notifyDataSetChanged();
         invalidate();
         if (!isEditing && orderChanged) {
-            MessagesStorage.getInstance(UserConfig.selectedAccount).saveDialogFiltersOrder();
+            MessagesStorage.getInstance(currentAccount).saveDialogFiltersOrder();
             TLRPC.TL_messages_updateDialogFiltersOrder req = new TLRPC.TL_messages_updateDialogFiltersOrder();
-            ArrayList<MessagesController.DialogFilter> filters = MessagesController.getInstance(UserConfig.selectedAccount).getDialogFilters();
-            boolean localPremium = UserConfig.getInstance(UserConfig.selectedAccount).isPremium() && !UserConfig.getInstance(UserConfig.selectedAccount).isPremiumReal();
+            ArrayList<MessagesController.DialogFilter> filters = MessagesController.getInstance(currentAccount).getDialogFilters();
+            boolean localPremium = UserConfig.getInstance(currentAccount).isPremium() && !UserConfig.getInstance(currentAccount).isPremiumReal();
             for (int a = 0, N = filters.size(); a < N; a++) {
                 MessagesController.DialogFilter filter = filters.get(a);
                 if (filter.isDefault()) {
@@ -2200,8 +2208,8 @@ public class FilterTabsView extends FrameLayout {
                     req.order.add(filter.id);
                 }
             }
-            MessagesController.getInstance(UserConfig.selectedAccount).lockFiltersInternal();
-            ConnectionsManager.getInstance(UserConfig.selectedAccount).sendRequest(req, (response, error) -> {
+            MessagesController.getInstance(currentAccount).lockFiltersInternal();
+            ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> {
             });
             orderChanged = false;
         }
@@ -2322,7 +2330,7 @@ public class FilterTabsView extends FrameLayout {
             if (idx1 < 0 || idx2 < 0 || idx1 >= count || idx2 >= count) {
                 return;
             }
-            ArrayList<MessagesController.DialogFilter> filters = MessagesController.getInstance(UserConfig.selectedAccount).getDialogFilters();
+            ArrayList<MessagesController.DialogFilter> filters = MessagesController.getInstance(currentAccount).getDialogFilters();
             if (FinegramAppearanceConfig.INSTANCE.getTabsHideAllChats()) {
                 int defaultPosition = 0;
                 for (int i = 0; i < filters.size(); i++) {
@@ -2391,7 +2399,7 @@ public class FilterTabsView extends FrameLayout {
             if (theIndex < 0 || theIndex >= count) {
                 return;
             }
-            ArrayList<MessagesController.DialogFilter> filters = MessagesController.getInstance(UserConfig.selectedAccount).getDialogFilters();
+            ArrayList<MessagesController.DialogFilter> filters = MessagesController.getInstance(currentAccount).getDialogFilters();
             int temp = positionToStableId.get(theIndex),
                 temp2 = tabs.get(theIndex).id;
             for (int i = theIndex - 1; i >= 0; --i) {
@@ -2435,7 +2443,7 @@ public class FilterTabsView extends FrameLayout {
 
         @Override
         public int getMovementFlags(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder) {
-            if (!FinegramAppearanceConfig.INSTANCE.getTabsHideAllChats() && MessagesController.getInstance(UserConfig.selectedAccount).premiumFeaturesBlocked() && (!isEditing || (viewHolder.getAdapterPosition() == 0 && tabs.get(0).isDefault && !UserConfig.getInstance(UserConfig.selectedAccount).isPremium()))) {
+            if (!FinegramAppearanceConfig.INSTANCE.getTabsHideAllChats() && MessagesController.getInstance(currentAccount).premiumFeaturesBlocked() && (!isEditing || (viewHolder.getAdapterPosition() == 0 && tabs.get(0).isDefault && !UserConfig.getInstance(currentAccount).isPremium()))) {
                 return makeMovementFlags(0, 0);
             }
             return makeMovementFlags(ItemTouchHelper.LEFT | ItemTouchHelper.RIGHT, 0);
@@ -2443,7 +2451,7 @@ public class FilterTabsView extends FrameLayout {
 
         @Override
         public boolean onMove(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder source, @NonNull RecyclerView.ViewHolder target) {
-            if (!FinegramAppearanceConfig.INSTANCE.getTabsHideAllChats() && MessagesController.getInstance(UserConfig.selectedAccount).premiumFeaturesBlocked() && ((source.getAdapterPosition() == 0 || target.getAdapterPosition() == 0) && !UserConfig.getInstance(UserConfig.selectedAccount).isPremium())) {
+            if (!FinegramAppearanceConfig.INSTANCE.getTabsHideAllChats() && MessagesController.getInstance(currentAccount).premiumFeaturesBlocked() && ((source.getAdapterPosition() == 0 || target.getAdapterPosition() == 0) && !UserConfig.getInstance(currentAccount).isPremium())) {
                 return false;
             }
             adapter.swapElements(source.getAdapterPosition(), target.getAdapterPosition());
@@ -2451,7 +2459,7 @@ public class FilterTabsView extends FrameLayout {
         }
 
         private final Runnable resetDefaultPosition = () ->  {
-            if (UserConfig.getInstance(UserConfig.selectedAccount).isPremium()) {
+            if (UserConfig.getInstance(currentAccount).isPremium()) {
                 return;
             }
             for (int i = 0; i < tabs.size(); ++i) {

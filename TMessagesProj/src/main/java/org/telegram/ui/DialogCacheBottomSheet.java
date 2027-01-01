@@ -8,11 +8,15 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.th3nekit.finegram.tswan.TswanMusicCacheGuard;
+
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.BotWebViewVibrationEffect;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.ActionBar;
@@ -174,15 +178,17 @@ public class DialogCacheBottomSheet extends BottomSheetWithRecyclerListView {
                 }
             }
             if (size > 0) {
+                boolean defaultChecked = !(a == CacheControlActivity.TYPE_MUSIC && TswanMusicCacheGuard.isEnabled());
                 clearViewData[a] = new StorageDiagramView.ClearViewData(circleDiagramView);
                 clearViewData[a].size = size;
                 clearViewData[a].colorKey = color;
+                clearViewData[a].setClear(defaultChecked);
                 CheckBoxCell checkBoxCell = new CheckBoxCell(context, 4, 21, null);
                 lastCreatedCheckbox = checkBoxCell;
                 checkBoxCell.setTag(a);
                 checkBoxCell.setBackgroundDrawable(Theme.getSelectorDrawable(false));
                 linearLayout.addView(checkBoxCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50));
-                checkBoxCell.setText(name, AndroidUtilities.formatFileSize(size), true, true);
+                checkBoxCell.setText(name, AndroidUtilities.formatFileSize(size), defaultChecked, true);
                 if (checkBoxCell.getTextView() != null) {
                     ThemeBind.textColor(checkBoxCell.getTextView(), Theme.key_dialogTextBlack);
                 } else {
@@ -198,6 +204,14 @@ public class DialogCacheBottomSheet extends BottomSheetWithRecyclerListView {
                     }
                     CheckBoxCell cell = (CheckBoxCell) v;
                     int num = (Integer) cell.getTag();
+                    if (num == CacheControlActivity.TYPE_MUSIC && TswanMusicCacheGuard.isEnabled()) {
+                        clearViewData[num].setClear(false);
+                        cell.setChecked(false, true);
+                        BotWebViewVibrationEffect.APP_ERROR.vibrate();
+                        AndroidUtilities.shakeViewSpring(cell, -3);
+                        Toast.makeText(getContext(), TswanMusicCacheGuard.getProtectedNotice(), Toast.LENGTH_SHORT).show();
+                        return;
+                    }
 
                     clearViewData[num].setClear(!clearViewData[num].clear);
                     cell.setChecked(clearViewData[num].clear, true);
@@ -229,6 +243,10 @@ public class DialogCacheBottomSheet extends BottomSheetWithRecyclerListView {
             @Override
             public void onItemSelected(CacheControlActivity.DialogFileEntities entities, CacheModel.FileInfo fileInfo, boolean longPress) {
                 if (fileInfo != null) {
+                    if (!cacheModel.isSelected(fileInfo) && TswanMusicCacheGuard.isProtectedForManualCacheItem(fileInfo.file, fileInfo.type)) {
+                        Toast.makeText(getContext(), TswanMusicCacheGuard.getProtectedNotice(), Toast.LENGTH_SHORT).show();
+                        return;
+                    }
                     cacheModel.toggleSelect(fileInfo);
                     cachedMediaLayout.updateVisibleRows();
                     syncCheckBoxes();

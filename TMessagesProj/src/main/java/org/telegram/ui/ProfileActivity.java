@@ -2871,12 +2871,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 } else if (id == fg_peek_online) {
                     com.th3nekit.finegram.privacy.ui.FGOnlinePeek.show(ProfileActivity.this, getMessagesController().getUser(userId));
                 } else if (id == fg_shadowban) {
-                    final boolean wasHidden = com.th3nekit.finegram.privacy.FGShadowbanStore.hidden(userId);
+                    final boolean wasHidden = com.th3nekit.finegram.tswan.TswanHiddenChatsManager.isHidden(currentAccount, userId);
                     if (wasHidden) {
-                        com.th3nekit.finegram.privacy.FGShadowbanStore.remove(userId);
+                        com.th3nekit.finegram.tswan.TswanHiddenChatsManager.unhide(currentAccount, userId);
                     } else {
-
-                        com.th3nekit.finegram.privacy.FGShadowbanStore.put(userId, true, true);
+                        com.th3nekit.finegram.tswan.TswanHiddenChatsManager.hide(currentAccount, userId);
                     }
                     getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload, true);
                     BulletinFactory.of(ProfileActivity.this).createSimpleBulletin(
@@ -13808,7 +13807,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     }
                     otherItem.addSubItem(block_contact, !userBlocked ? R.drawable.msg_block : R.drawable.msg_block, !userBlocked ? LocaleController.getString(R.string.BlockContact) : LocaleController.getString(R.string.Unblock));
                     otherItem.addSubItem(fg_shadowban, R.drawable.msg_viewintopic, getString(
-                            com.th3nekit.finegram.privacy.FGShadowbanStore.hidden(userId)
+                            com.th3nekit.finegram.tswan.TswanHiddenChatsManager.isHidden(currentAccount, userId)
                                     ? R.string.FG_Shadowban_Remove : R.string.FG_Shadowban_Add));
                     editContactVisible = profileModern;
                     otherItem.addSubItem(edit_contact, R.drawable.msg_edit, LocaleController.getString(R.string.EditContact));

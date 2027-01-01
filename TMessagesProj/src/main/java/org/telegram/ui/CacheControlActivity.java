@@ -55,6 +55,8 @@ import androidx.recyclerview.widget.DefaultItemAnimator;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.th3nekit.finegram.tswan.TswanMusicCacheGuard;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BotWebViewVibrationEffect;
@@ -328,6 +330,9 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
     public boolean onFragmentCreate() {
         super.onFragmentCreate();
         canceled = false;
+        if (TswanMusicCacheGuard.isEnabled()) {
+            selected[TYPE_MUSIC] = false;
+        }
         getNotificationCenter().addWeakObserver(this, NotificationCenter.didClearDatabase);
         databaseSize = MessagesStorage.getInstance(currentAccount).getDatabaseSize();
         loadingDialogs = true;
@@ -600,7 +605,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
                 FilePathDatabase.FileMeta fileMetadata = getFileLoader().getFileDatabase().getFileDialogId(fileEntry, null);
                 int addToType = type;
                 String fileName = fileEntry.getName().toLowerCase();
-                if (fileName.endsWith(".mp3") || fileName.endsWith(".m4a") ) {
+                if (fileName.endsWith(".mp3") || fileName.endsWith(".m4a") || (TswanMusicCacheGuard.isEnabled() && TswanMusicCacheGuard.isProtectedMusicExtension(fileEntry.getName()))) {
                     addToType = TYPE_MUSIC;
                 }
                 CacheModel.FileInfo fileInfo = new CacheModel.FileInfo(fileEntry);
@@ -900,6 +905,9 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
                 if (entry.isDirectory()) {
                     count += countDirJava(fileName + "/" + name, docType);
                 } else {
+                    if (TswanMusicCacheGuard.isEnabled() && (docType == LISTDIR_DOCTYPE_MUSIC || TswanMusicCacheGuard.isProtectedMusicExtension(name))) {
+                        continue;
+                    }
                     count++;
                 }
             }
@@ -947,10 +955,13 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
                     }
                     cleanDirJava(fileName + "/" + name, docType, p, onProgress);
                 } else {
+                    if (TswanMusicCacheGuard.isEnabled() && (docType == LISTDIR_DOCTYPE_MUSIC || TswanMusicCacheGuard.isProtectedMusicExtension(name))) {
+                        continue;
+                    }
                     entry.delete();
 
                     p[0]++;
-                    if (onProgress != null) {
+                    if (onProgress != null && count > 0) {
                         onProgress.run(p[0] / (float) count);
                     }
                 }
@@ -962,23 +973,26 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
         boolean imagesCleared = false;
         long clearedSize = 0;
         boolean allItemsClear = true;
+        final boolean protectMusic = TswanMusicCacheGuard.isEnabled();
         final int[] clearDirI = new int[] { 0 };
-        int clearDirCount = (selected[0] ? 2 : 0) + (selected[1] ? 2 : 0) + (selected[2] ? 2 : 0) + (selected[3] ? 2 : 0) + (selected[4] ? 1 : 0) + (selected[5] ? 2 : 0) + (selected[6] ? 1 : 0) + (selected[7] ? 1 : 0) + (selected[8] ? 1 : 0) + (selected[9] ? 1 : 0);
+        int clearDirCount = (selected[0] ? 2 : 0) + (selected[1] ? 2 : 0) + (selected[2] ? 2 : 0) + (selected[3] && !protectMusic ? 2 : 0) + (selected[4] ? 1 : 0) + (selected[5] ? 2 : 0) + (selected[6] ? 1 : 0) + (selected[7] ? 1 : 0) + (selected[8] ? 1 : 0) + (selected[9] ? 1 : 0);
+        final float clearDirDenom = Math.max(1, clearDirCount);
         long time = System.currentTimeMillis();
         Utilities.Callback<Float> updateProgress = t -> {
-            onProgress.run(clearDirI[0] / (float) clearDirCount + (1f / clearDirCount) * MathUtils.clamp(t, 0, 1), false);
+            onProgress.run(clearDirI[0] / clearDirDenom + (1f / clearDirDenom) * MathUtils.clamp(t, 0, 1), false);
         };
         Runnable next = () -> {
             final long now = System.currentTimeMillis();
-            onProgress.run(clearDirI[0] / (float) clearDirCount, now - time > 250);
+            onProgress.run(clearDirI[0] / clearDirDenom, now - time > 250);
         };
         for (int a = 0; a < 10; a++) {
-            if (!selected[a]) {
+            if (!selected[a] || (a == TYPE_MUSIC && protectMusic)) {
                 allItemsClear = false;
                 continue;
             }
             int type = -1;
             int documentsMusicType = 0;
+            long categoryBeforeSize = 0;
             if (a == 0) {
                 type = FileLoader.MEDIA_DIR_IMAGE;
                 clearedSize += photoSize;
@@ -988,14 +1002,14 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
             } else if (a == 2) {
                 type = FileLoader.MEDIA_DIR_DOCUMENT;
                 documentsMusicType = 1;
-                clearedSize += documentsSize;
+                categoryBeforeSize = documentsSize;
             } else if (a == 3) {
                 type = FileLoader.MEDIA_DIR_DOCUMENT;
                 documentsMusicType = 2;
                 clearedSize += musicSize;
             } else if (a == 4) {
                 type = FileLoader.MEDIA_DIR_AUDIO;
-                clearedSize += audioSize;
+                categoryBeforeSize = audioSize;
             } else if (a == 5) {
                 type = FileLoader.MEDIA_DIR_STORIES;
                 clearedSize += storiesSize;
@@ -1078,12 +1092,14 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
                 imagesCleared = true;
             } else if (type == FileLoader.MEDIA_DIR_AUDIO) {
                 audioSize = getDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_AUDIO), documentsMusicType);
+                clearedSize += Math.max(0, categoryBeforeSize - audioSize);
             } else if (type == FileLoader.MEDIA_DIR_STORIES) {
                 storiesSize = getDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_STORIES), documentsMusicType);
             } else if (type == FileLoader.MEDIA_DIR_DOCUMENT) {
                 if (documentsMusicType == 1) {
                     documentsSize = getDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_DOCUMENT), documentsMusicType);
                     documentsSize += getDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_FILES), documentsMusicType);
+                    clearedSize += Math.max(0, categoryBeforeSize - documentsSize);
                 } else {
                     musicSize = getDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_DOCUMENT), documentsMusicType);
                     musicSize += getDirectorySize(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_FILES), documentsMusicType);
@@ -1106,6 +1122,9 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
         totalSize = lastTotalSizeCalculated = cacheSize + cacheTempSize + logsSize + videoSize + audioSize + photoSize + documentsSize + musicSize + stickersCacheSize + storiesSize;
         lastTotalSizeCalculatedTime = System.currentTimeMillis();
         Arrays.fill(selected, true);
+        if (protectMusic) {
+            selected[TYPE_MUSIC] = false;
+        }
 
         File path = Environment.getDataDirectory();
         StatFs stat = new StatFs(path.getPath());
@@ -1117,7 +1136,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
         totalDeviceFreeSize = availableBlocks * blockSize;
         long finalClearedSize = clearedSize;
 
-        if (allItemsClear) {
+        if (allItemsClear && !protectMusic) {
             FileLoader.getInstance(currentAccount).clearFilePaths();
         }
         FileLoader.getInstance(currentAccount).checkCurrentDownloadsFiles();
@@ -1137,7 +1156,12 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
 
             getMediaDataController().ringtoneDataStore.checkRingtoneSoundsLoaded();
             AndroidUtilities.runOnUIThread(() -> {
-                Bulletin b = BulletinFactory.of(this).createSimpleBulletin(R.raw.ic_delete, formatString(R.string.CacheWasCleared, AndroidUtilities.formatFileSize(finalClearedSize)));
+                Bulletin b;
+                if (finalClearedSize <= 0 && protectMusic) {
+                    b = BulletinFactory.of(this).createSimpleBulletin(R.raw.info, TswanMusicCacheGuard.getProtectedNotice());
+                } else {
+                    b = BulletinFactory.of(this).createSimpleBulletin(R.raw.ic_delete, formatString(R.string.CacheWasCleared, AndroidUtilities.formatFileSize(finalClearedSize)));
+                }
                 b.hideAfterBottomSheet = false;
                 b.show();
             }, 150);
@@ -1413,7 +1437,12 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
             public void onItemSelected(DialogFileEntities entities, CacheModel.FileInfo fileInfo, boolean longPress) {
                 if (entities != null) {
                     if ((cacheModel.getSelectedFiles() > 0 || longPress)) {
+                        int prevSelectedCount = cacheModel.getSelectedFiles();
+                        boolean wasDialogSelected = cacheModel.isSelected(entities.dialogId);
                         cacheModel.toggleSelect(entities);
+                        if (!wasDialogSelected && cacheModel.getSelectedFiles() == prevSelectedCount && TswanMusicCacheGuard.isEnabled()) {
+                            BulletinFactory.of(CacheControlActivity.this).createSimpleBulletin(R.raw.info, TswanMusicCacheGuard.getProtectedNotice()).show();
+                        }
                         cachedMediaLayout.updateVisibleRows();
                         updateActionMode();
                     } else {
@@ -1422,6 +1451,10 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
                     return;
                 }
                 if (fileInfo != null) {
+                    if (!cacheModel.isSelected(fileInfo) && TswanMusicCacheGuard.isProtectedForManualCacheItem(fileInfo.file, fileInfo.type)) {
+                        BulletinFactory.of(CacheControlActivity.this).createSimpleBulletin(R.raw.info, TswanMusicCacheGuard.getProtectedNotice()).show();
+                        return;
+                    }
                     cacheModel.toggleSelect(fileInfo);
                     cachedMediaLayout.updateVisibleRows();
                     updateActionMode();
@@ -1449,7 +1482,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
     }
 
     private void clearSelectedFiles() {
-        if (cacheModel.getSelectedFiles() == 0 || getParentActivity() == null) {
+        if (cacheModel == null || cacheModel.getSelectedFiles() == 0 || getParentActivity() == null) {
             return;
         }
         AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
@@ -1516,37 +1549,64 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
 
         HashSet<CacheModel.FileInfo> filesToRemove = new HashSet<>();
         long totalSizeBefore = totalSize;
+        final boolean protectMusic = TswanMusicCacheGuard.isEnabled();
         for (int a = 0; a < 8; a++) {
             if (clearViewData != null) {
                 if (clearViewData[a] == null || !clearViewData[a].clear) {
                     continue;
                 }
             }
+            if (protectMusic && TswanMusicCacheGuard.isMusicCategory(a)) {
+                continue;
+            }
             FileEntities entitiesToDelete = dialogEntities.entitiesByType.get(a);
             if (entitiesToDelete == null) {
                 continue;
             }
-            filesToRemove.addAll(entitiesToDelete.files);
-            dialogEntities.totalSize -= entitiesToDelete.totalSize;
-            totalSize -= entitiesToDelete.totalSize;
-            totalDeviceFreeSize += entitiesToDelete.totalSize;
-            dialogEntities.entitiesByType.delete(a);
+            long removedCategorySize = 0;
+            ArrayList<CacheModel.FileInfo> removedFromCategory = new ArrayList<>();
+            for (int i = 0; i < entitiesToDelete.files.size(); i++) {
+                CacheModel.FileInfo fileInfo = entitiesToDelete.files.get(i);
+                if (fileInfo == null || fileInfo.file == null) {
+                    continue;
+                }
+                if (TswanMusicCacheGuard.isProtectedForManualCacheItem(fileInfo.file, fileInfo.type)) {
+                    continue;
+                }
+                filesToRemove.add(fileInfo);
+                removedFromCategory.add(fileInfo);
+                removedCategorySize += fileInfo.size;
+            }
+            if (removedFromCategory.isEmpty()) {
+                continue;
+            }
+            dialogEntities.totalSize -= removedCategorySize;
+            dialogEntities.filesCount = Math.max(0, dialogEntities.filesCount - removedFromCategory.size());
+            totalSize -= removedCategorySize;
+            totalDeviceFreeSize += removedCategorySize;
+            if (removedFromCategory.size() == entitiesToDelete.files.size()) {
+                dialogEntities.entitiesByType.delete(a);
+            } else {
+                entitiesToDelete.files.removeAll(removedFromCategory);
+                entitiesToDelete.count = entitiesToDelete.files.size();
+                entitiesToDelete.totalSize = Math.max(0, entitiesToDelete.totalSize - removedCategorySize);
+            }
             if (a == TYPE_PHOTOS) {
-                photoSize -= entitiesToDelete.totalSize;
+                photoSize -= removedCategorySize;
             } else if (a == TYPE_VIDEOS) {
-                videoSize -= entitiesToDelete.totalSize;
+                videoSize -= removedCategorySize;
             } else if (a == TYPE_DOCUMENTS) {
-                documentsSize -= entitiesToDelete.totalSize;
+                documentsSize -= removedCategorySize;
             } else if (a == TYPE_MUSIC) {
-                musicSize -= entitiesToDelete.totalSize;
+                musicSize -= removedCategorySize;
             } else if (a == TYPE_VOICE) {
-                audioSize -= entitiesToDelete.totalSize;
+                audioSize -= removedCategorySize;
             } else if (a == TYPE_ANIMATED_STICKERS_CACHE) {
-                stickersCacheSize -= entitiesToDelete.totalSize;
+                stickersCacheSize -= removedCategorySize;
             } else if (a == TYPE_STORIES) {
-                for (int i = 0; i < entitiesToDelete.files.size(); i++) {
-                    CacheModel.FileInfo fileInfo = entitiesToDelete.files.get(i);
-                    int type = getTypeByPath(entitiesToDelete.files.get(i).file.getAbsolutePath());
+                for (int i = 0; i < removedFromCategory.size(); i++) {
+                    CacheModel.FileInfo fileInfo = removedFromCategory.get(i);
+                    int type = getTypeByPath(fileInfo.file.getAbsolutePath());
                     if (type == TYPE_STORIES) {
                         storiesSize -= fileInfo.size;
                     } else if (type == TYPE_PHOTOS) {
@@ -1558,15 +1618,21 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
                     }
                 }
             }else {
-                cacheSize -= entitiesToDelete.totalSize;
+                cacheSize -= removedCategorySize;
             }
         }
-        if (dialogEntities.entitiesByType.size() == 0) {
+        if (dialogEntities.entitiesByType.size() == 0 && cacheModel != null) {
             cacheModel.remove(dialogEntities);
         }
         updateRows();
         if (dialogCacheModel != null) {
             for (CacheModel.FileInfo fileInfo : dialogCacheModel.selectedFiles) {
+                if (fileInfo == null || fileInfo.file == null) {
+                    continue;
+                }
+                if (TswanMusicCacheGuard.isProtectedForManualCacheItem(fileInfo.file, fileInfo.type)) {
+                    continue;
+                }
                 if (!filesToRemove.contains(fileInfo)) {
                     totalSize -= fileInfo.size;
                     totalDeviceFreeSize += fileInfo.size;
@@ -1586,8 +1652,24 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
                 }
             }
         }
-        for (CacheModel.FileInfo fileInfo : filesToRemove) {
-            this.cacheModel.onFileDeleted(fileInfo);
+        if (this.cacheModel != null) {
+            for (CacheModel.FileInfo fileInfo : filesToRemove) {
+                this.cacheModel.onFileDeleted(fileInfo);
+            }
+        }
+
+        if (filesToRemove.isEmpty()) {
+            try {
+                progressDialog.dismiss();
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+            if (protectMusic) {
+                final Bulletin b = BulletinFactory.of(this).createSimpleBulletin(R.raw.info, TswanMusicCacheGuard.getProtectedNotice());
+                b.hideAfterBottomSheet = false;
+                b.show();
+            }
+            return;
         }
 
         final Bulletin b = BulletinFactory.of(this).createSimpleBulletin(R.raw.ic_delete, formatString(R.string.CacheWasCleared, AndroidUtilities.formatFileSize(totalSizeBefore - totalSize)));
@@ -1599,7 +1681,14 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
         getFileLoader().cancelLoadAllFiles();
         getFileLoader().getFileLoaderQueue().postRunnable(() -> {
             for (int i = 0; i < fileInfos.size(); i++) {
-                fileInfos.get(i).file.delete();
+                CacheModel.FileInfo info = fileInfos.get(i);
+                if (info == null || info.file == null) {
+                    continue;
+                }
+                if (TswanMusicCacheGuard.isProtectedForManualCacheItem(info.file, info.type)) {
+                    continue;
+                }
+                info.file.delete();
             }
 
             AndroidUtilities.runOnUIThread(() -> {
@@ -1678,6 +1767,9 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
     @Override
     public void onResume() {
         super.onResume();
+        if (TswanMusicCacheGuard.isEnabled()) {
+            selected[TYPE_MUSIC] = false;
+        }
         listAdapter.notifyDataSetChanged();
         if (!calculating) {
         }
@@ -2123,12 +2215,16 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
     }
 
     private boolean isAllSectionsSelected() {
+        final boolean protectMusic = TswanMusicCacheGuard.isEnabled();
         for (int i = 0; i < itemInners.size(); ++i) {
             ItemInner item = itemInners.get(i);
             if (item.viewType != VIEW_TYPE_SECTION) {
                 continue;
             }
             int index = item.index;
+            if (protectMusic && index == TYPE_MUSIC) {
+                continue;
+            }
             if (index < 0) {
                 index = selected.length - 1;
             }
@@ -2270,6 +2366,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
     }
 
     private boolean isOtherSelected() {
+        final boolean protectMusic = TswanMusicCacheGuard.isEnabled();
         boolean[] indexes = new boolean[CacheControlActivity.this.selected.length];
         for (int i = 0; i < itemInners.size(); ++i) {
             ItemInner item2 = itemInners.get(i);
@@ -2278,6 +2375,9 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
             }
         }
         for (int i = 0; i < indexes.length; ++i) {
+            if (protectMusic && i == TYPE_MUSIC) {
+                continue;
+            }
             if (!indexes[i] && !CacheControlActivity.this.selected[i]) {
                 return false;
             }
@@ -2288,6 +2388,18 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
     private void toggleSection(ItemInner item, View cell) {
         if (item.index < 0) {
             toggleOtherSelected(cell);
+            return;
+        }
+        if (item.index == TYPE_MUSIC && TswanMusicCacheGuard.isEnabled()) {
+            selected[TYPE_MUSIC] = false;
+            if (cell instanceof CheckBoxCell) {
+                ((CheckBoxCell) cell).setChecked(false, true);
+            }
+            BotWebViewVibrationEffect.APP_ERROR.vibrate();
+            if (cell != null) {
+                AndroidUtilities.shakeViewSpring(cell, -3);
+            }
+            BulletinFactory.of(this).createSimpleBulletin(R.raw.info, TswanMusicCacheGuard.getProtectedNotice()).show();
             return;
         }
         if (selected[item.index] && sectionsSelected() <= 1) {
@@ -2348,6 +2460,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
             }
         }
 
+        final boolean protectMusic = TswanMusicCacheGuard.isEnabled();
         if (collapsed) {
             boolean[] indexes = new boolean[CacheControlActivity.this.selected.length];
             for (int i = 0; i < itemInners.size(); ++i) {
@@ -2357,6 +2470,10 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
                 }
             }
             for (int i = 0; i < indexes.length; ++i) {
+                if (protectMusic && i == TYPE_MUSIC) {
+                    CacheControlActivity.this.selected[i] = false;
+                    continue;
+                }
                 if (!indexes[i]) {
                     CacheControlActivity.this.selected[i] = !selected;
                 }
@@ -2365,6 +2482,10 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
             for (int i = 0; i < itemInners.size(); ++i) {
                 ItemInner item2 = itemInners.get(i);
                 if (item2.viewType == VIEW_TYPE_SECTION && item2.pad && item2.index >= 0) {
+                    if (protectMusic && item2.index == TYPE_MUSIC) {
+                        CacheControlActivity.this.selected[item2.index] = false;
+                        continue;
+                    }
                     CacheControlActivity.this.selected[item2.index] = !selected;
                 }
             }

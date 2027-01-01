@@ -39,12 +39,9 @@ import com.th3nekit.finegram.core.helpers.backup.BackupHelper;
 import com.th3nekit.finegram.preferences.AboutPreferencesEntry;
 import com.th3nekit.finegram.preferences.AppearancePreferencesEntry;
 import com.th3nekit.finegram.preferences.FGPreferencesEntry;
-import com.th3nekit.finegram.preferences.anonymity.HiddenPeoplePreferencesEntry;
 import com.th3nekit.finegram.preferences.anonymity.SavedMessagesPreferencesEntry;
-import com.th3nekit.finegram.privacy.FGDeletedStore;
-import com.th3nekit.finegram.privacy.FGEditHistory;
 import com.th3nekit.finegram.privacy.FGGhost;
-import com.th3nekit.finegram.privacy.ui.FGDeletedLogFragment;
+import com.th3nekit.finegram.privacy.FGGhostExceptions;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BuildVars;
@@ -52,7 +49,6 @@ import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.FlagSecureReason;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
-import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.UserConfig;
@@ -75,26 +71,22 @@ import org.telegram.ui.PhotoViewer;
 import org.telegram.ui.SecretMediaViewer;
 import org.telegram.ui.TswanWallpaperPresets;
 
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Material 3 Expressive hub "Твой TswanFine" with in-screen floating pill bottom navigation
- * across Home, Deleted/Edited SQLite Viewer, Appearance, and Archive.
+ * across Home, Appearance, and Archive.
  */
 public class TswanFineSettingsHubActivity extends BaseFragment {
 
     public static final int TAB_HOME = 0;
-    public static final int TAB_DELETED = 1;
-    public static final int TAB_APPEARANCE = 2;
-    public static final int TAB_ARCHIVE = 3;
+    public static final int TAB_APPEARANCE = 1;
+    public static final int TAB_ARCHIVE = 2;
 
     private int activeTab;
-    private int deletedFilter = 0; // 0 = All, 1 = Deleted, 2 = Edited
     private int wallpaperCategoryFilter = TswanWallpaperPresets.CATEGORY_ALL;
+    private boolean ghostSettingsExpanded = false;
 
     private FrameLayout rootLayout;
     private LinearLayout topBar;
@@ -103,43 +95,45 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
     private ImageView menuBtn;
     private ScrollView scrollView;
     private LinearLayout contentColumn;
-    private LinearLayout bottomPillBar;
-
-    private final View[] navTabContainers = new View[4];
-    private final ImageView[] navTabIcons = new ImageView[4];
-    private final TextView[] navTabLabels = new TextView[4];
+    private TswanHubTabBar bottomPillBar;
+    private TswanHubPager pager;
 
     private int insetTop = AndroidUtilities.statusBarHeight;
     private int insetBottom = AndroidUtilities.navigationBarHeight;
     private TswanAppearanceConfig.Palette palette;
 
-    private boolean logLoading = false;
-    private final ArrayList<LogEntry> loadedLogs = new ArrayList<>();
-
-    private static final class LogEntry {
-        final boolean isEdit;
-        final long dialogId;
-        final int messageId;
-        final long atMs;
-        final String text;
-        final String extra;
-
-        LogEntry(boolean isEdit, long dialogId, int messageId, long atMs, String text, String extra) {
-            this.isEdit = isEdit;
-            this.dialogId = dialogId;
-            this.messageId = messageId;
-            this.atMs = atMs;
-            this.text = text;
-            this.extra = extra;
-        }
-    }
+    private final Runnable hiddenChatsListener = () -> {
+        if (pager != null) pager.refresh(TAB_ARCHIVE);
+    };
 
     public TswanFineSettingsHubActivity() {
         this(TAB_HOME);
     }
 
     public TswanFineSettingsHubActivity(int initialTab) {
-        this.activeTab = Math.max(0, Math.min(3, initialTab));
+        this.activeTab = Math.max(0, Math.min(2, initialTab));
+    }
+
+    @Override
+    public boolean onFragmentCreate() {
+        if (!super.onFragmentCreate()) return false;
+        TswanHiddenChatsManager.addListener(hiddenChatsListener);
+        return true;
+    }
+
+    @Override
+    public void onFragmentDestroy() {
+        TswanHiddenChatsManager.removeListener(hiddenChatsListener);
+        if (pager != null) pager.dispose();
+        pager = null;
+        contentColumn = null;
+        scrollView = null;
+        super.onFragmentDestroy();
+    }
+
+    @Override
+    public boolean isSwipeBackEnabled(android.view.MotionEvent event) {
+        return pager == null || pager.allowSwipeBack(event);
     }
 
     @Override
@@ -165,16 +159,8 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         rootLayout = new FrameLayout(context);
         rootLayout.setBackgroundColor(palette.getHubBg());
 
-        // Scrollable content column
-        contentColumn = new LinearLayout(context);
-        contentColumn.setOrientation(LinearLayout.VERTICAL);
-        contentColumn.setPadding(dp(16), dp(8), dp(16), dp(24));
-
-        scrollView = new ScrollView(context);
-        scrollView.setVerticalScrollBarEnabled(false);
-        scrollView.setClipToPadding(false);
-        scrollView.addView(contentColumn, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-        rootLayout.addView(scrollView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        pager = new TswanHubPager(context, activeTab, null);
+        rootLayout.addView(pager, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         // Crisp non-overlapping top header bar
         topBar = new LinearLayout(context);
@@ -207,47 +193,10 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         rootLayout.addView(topBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
 
         // Floating Pill Bottom Navigation inside TswanFine Settings
-        bottomPillBar = new LinearLayout(context);
-        bottomPillBar.setOrientation(LinearLayout.HORIZONTAL);
-        bottomPillBar.setGravity(Gravity.CENTER_VERTICAL);
-        bottomPillBar.setPadding(dp(6), dp(6), dp(6), dp(6));
-
-        final int[] icons = {
-                R.drawable.msg_home,
-                R.drawable.msg_delete,
-                R.drawable.settings_palette_filled_solar,
-                R.drawable.msg_archive
-        };
-        final String[] titles = {"Главная", "Удалённые", "Дизайн", "Архив"};
-        for (int i = 0; i < 4; i++) {
-            final int tabIndex = i;
-            LinearLayout tab = new LinearLayout(context);
-            tab.setOrientation(LinearLayout.VERTICAL);
-            tab.setGravity(Gravity.CENTER);
-            tab.setPadding(dp(2), dp(6), dp(2), dp(6));
-
-            ImageView iv = new ImageView(context);
-            iv.setImageResource(icons[i]);
-            iv.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            tab.addView(iv, LayoutHelper.createLinear(21, 21));
-
-            TextView tv = new TextView(context);
-            tv.setText(titles[i]);
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.5f);
-            tv.setTypeface(AndroidUtilities.bold());
-            tv.setSingleLine(true);
-            tv.setEllipsize(TextUtils.TruncateAt.END);
-            tv.setGravity(Gravity.CENTER);
-            tab.addView(tv, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
-
-            tab.setOnClickListener(v -> switchTab(tabIndex));
-
-            navTabContainers[i] = tab;
-            navTabIcons[i] = iv;
-            navTabLabels[i] = tv;
-            bottomPillBar.addView(tab, new LinearLayout.LayoutParams(0, LayoutHelper.MATCH_PARENT, 1f));
-        }
-        rootLayout.addView(bottomPillBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 66, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 14, 0, 14, 14));
+        bottomPillBar = new TswanHubTabBar(context, pager);
+        rootLayout.addView(bottomPillBar, LayoutHelper.createFrame(
+                LayoutHelper.MATCH_PARENT, 66, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL,
+                14, 0, 14, 14));
 
         ViewCompat.setOnApplyWindowInsetsListener(rootLayout, (v, insets) -> {
             Insets sys = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
@@ -258,18 +207,41 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         });
 
         applyThemeColors();
-        renderActiveTab();
-        if (activeTab == TAB_DELETED) {
-            loadDeletedAndEditedAsync();
-        }
+        pager.bind(bottomPillBar, new TswanHubPager.Listener() {
+            @Override
+            public void buildPage(int tab, LinearLayout column) {
+                contentColumn = column;
+                scrollView = pager.scroll(tab);
+                if (column == null || getContext() == null) return;
+                switch (tab) {
+                    case TAB_APPEARANCE:
+                        buildAppearanceTab(getContext());
+                        break;
+                    case TAB_ARCHIVE:
+                        buildArchiveTab(getContext());
+                        break;
+                    default:
+                        buildHomeTab(getContext());
+                        break;
+                }
+            }
+
+            @Override
+            public void onPageSelected(int tab) {
+                activeTab = tab;
+                contentColumn = pager.column(tab);
+                scrollView = pager.scroll(tab);
+                topTitleView.setText(titleForTab(tab));
+            }
+        });
         return fragmentView = rootLayout;
     }
 
     private void applyInsets() {
-        if (topBar == null || scrollView == null || bottomPillBar == null) return;
+        if (topBar == null || pager == null || bottomPillBar == null) return;
         topBar.setPadding(dp(10), insetTop + dp(8), dp(10), dp(8));
         final int headerTotal = insetTop + dp(56);
-        scrollView.setPadding(0, headerTotal, 0, insetBottom + dp(118));
+        pager.setPageInsets(headerTotal, insetBottom + dp(118));
 
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) bottomPillBar.getLayoutParams();
         if (lp != null) {
@@ -279,31 +251,18 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
     }
 
     private void switchTab(int tab) {
-        if (this.activeTab == tab) {
-            scrollView.smoothScrollTo(0, 0);
-            return;
-        }
-        this.activeTab = tab;
-        scrollView.scrollTo(0, 0);
-        applyThemeColors();
-        renderActiveTab();
-        if (tab == TAB_DELETED && loadedLogs.isEmpty() && !logLoading) {
-            loadDeletedAndEditedAsync();
-        }
+        if (pager != null) pager.select(Math.max(0, Math.min(2, tab)));
     }
 
     private void refreshPaletteAndRender() {
-        final int prevScrollY = scrollView != null ? scrollView.getScrollY() : 0;
+        if (pager == null || isFinished) return;
         TswanAppearanceConfig.applyGlobalPalette(false);
         palette = TswanAppearanceConfig.resolvePalette(getResourceProvider());
         applyThemeColors();
-        renderActiveTab();
+        pager.refresh(activeTab);
         TswanAppearanceConfig.notifyChanged();
         if (getParentLayout() != null && getParentLayout().getView() != null) {
             getParentLayout().getView().invalidate();
-        }
-        if (scrollView != null && prevScrollY > 0) {
-            scrollView.post(() -> scrollView.scrollTo(0, prevScrollY));
         }
     }
 
@@ -329,35 +288,12 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         backBtn.setBackground(Theme.createSelectorDrawable(palette.getAccentChipTint(), Theme.RIPPLE_MASK_CIRCLE_20DP));
         menuBtn.setBackground(Theme.createSelectorDrawable(palette.getAccentChipTint(), Theme.RIPPLE_MASK_CIRCLE_20DP));
 
-        GradientDrawable pillBg = new GradientDrawable();
-        pillBg.setColor(palette.getHubPillBg());
-        pillBg.setCornerRadius(dp(30));
-        pillBg.setStroke(dp(1.1f), palette.getHubPillStroke());
-        bottomPillBar.setBackground(pillBg);
-
-        for (int i = 0; i < 4; i++) {
-            boolean selected = i == activeTab;
-            int fg = selected ? palette.getAccent() : palette.getHubSubtitle();
-            navTabIcons[i].setColorFilter(new PorterDuffColorFilter(fg, PorterDuff.Mode.SRC_IN));
-            navTabLabels[i].setTextColor(fg);
-            navTabLabels[i].setTypeface(AndroidUtilities.bold());
-            if (selected) {
-                GradientDrawable activeBg = new GradientDrawable();
-                activeBg.setColor(palette.getAccentChipTint());
-                activeBg.setCornerRadius(dp(24));
-                activeBg.setStroke(dp(1), ColorUtils.setAlphaComponent(palette.getAccent(), 110));
-                navTabContainers[i].setBackground(activeBg);
-            } else {
-                navTabContainers[i].setBackground(null);
-            }
-        }
+        bottomPillBar.setPalette(palette);
         applyInsets();
     }
 
     private String titleForTab(int tab) {
         switch (tab) {
-            case TAB_DELETED:
-                return "Удалённые и правки";
             case TAB_APPEARANCE:
                 return "Дизайн";
             case TAB_ARCHIVE:
@@ -371,9 +307,6 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         if (contentColumn == null || getContext() == null) return;
         contentColumn.removeAllViews();
         switch (activeTab) {
-            case TAB_DELETED:
-                buildDeletedTab(getContext());
-                break;
             case TAB_APPEARANCE:
                 buildAppearanceTab(getContext());
                 break;
@@ -425,7 +358,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         accentPill.addView(dot, LayoutHelper.createLinear(9, 9, 0, 0, 7, 0));
 
         TextView accentNameTv = new TextView(context);
-        accentNameTv.setText(TswanAppearanceConfig.currentAccent().getTitle() + " • " + TswanAppearanceConfig.currentSurface().getTitle());
+        accentNameTv.setText("v1.2.0 • " + TswanAppearanceConfig.currentAccent().getTitle() + " • " + TswanAppearanceConfig.currentSurface().getTitle());
         accentNameTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
         accentNameTv.setTypeface(AndroidUtilities.bold());
         accentNameTv.setTextColor(palette.getHubTitle());
@@ -436,27 +369,21 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         contentColumn.addView(hero, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
 
         addSectionHeader(context, "ФИЧИ И ПЛАГИНЫ");
-        LinearLayout row1 = new LinearLayout(context);
-        row1.setOrientation(LinearLayout.HORIZONTAL);
-        row1.addView(createGridTile(context, R.drawable.msg_delete, "Удалённые", "Всё, что стёрли и правили",
-                () -> switchTab(TAB_DELETED)), LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 6, 0));
-        row1.addView(createGridTile(context, R.drawable.fg_plugin_puzzle, "Плагины", "Подключения и расширения",
-                () -> presentFragment(new com.exteragram.messenger.plugins.ui.PluginsActivity())), LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 6, 0, 0, 0));
-        contentColumn.addView(row1, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
+        contentColumn.addView(createActionRowCard(context, R.drawable.fg_plugin_puzzle, "Плагины",
+                "Подключения и расширения",
+                () -> presentFragment(new com.exteragram.messenger.plugins.ui.PluginsActivity())),
+                LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
 
         addSectionHeader(context, "ПРИВАТНОСТЬ И ПРИЗРАК");
 
         addSwitchCard(context, R.drawable.msg_viewintopic, "Режим призрака",
-                "Скрывает онлайн, прочтение, набор текста и просмотр историй",
+                "Общий включатель выбранных ниже правил приватности",
                 FinegramPrivacyConfig.INSTANCE.getGhostMode(), checked -> {
                     FGGhost.setEnabled(currentAccount, checked);
-                    if (checked) {
-                        FinegramPrivacyConfig.INSTANCE.setGhostHideOnline(true);
-                        FinegramPrivacyConfig.INSTANCE.setGhostHideTyping(true);
-                        FinegramPrivacyConfig.INSTANCE.setGhostHideReading(true);
-                        FinegramPrivacyConfig.INSTANCE.setGhostHideStoryViews(true);
-                    }
+                    refreshPaletteAndRender();
                 });
+
+        addGhostSettingsExpandableCard(context);
 
         addSwitchCard(context, R.drawable.msg_stories_stealth2, "Скрыть просмотр историй (без Premium)",
                 "Работает даже без Telegram Premium — не отправляет просмотры на сервер",
@@ -464,11 +391,21 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
                 checked -> FinegramPrivacyConfig.INSTANCE.setStealthStoryView(checked));
 
         addSwitchCard(context, R.drawable.msg_delete, "Анти-удаление сообщений",
-                "Сохраняет удалённые сообщения и историю правок в базе",
+                "Сохраняет удалённые сообщения и историю правок внутри чатов",
                 FinegramPrivacyConfig.INSTANCE.getSaveDeleted(), checked -> {
                     FinegramPrivacyConfig.INSTANCE.setSaveDeleted(checked);
                     FinegramPrivacyConfig.INSTANCE.setKeepEdits(checked);
                 });
+
+        contentColumn.addView(createActionRowCard(context, R.drawable.msg_settings,
+                "Сроки хранения и исключения",
+                "Срок хранения, пометка удаления и исключения по чатам",
+                () -> {
+                    SavedMessagesPreferencesEntry f = new SavedMessagesPreferencesEntry();
+                    f.setCurrentAccount(currentAccount);
+                    presentFragment(f);
+                }),
+                LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 10));
 
         final boolean bypassInitial = FinegramPrivacyConfig.INSTANCE.getPseudoForward()
                 && FinegramPrivacyConfig.INSTANCE.getAllowScreenshots();
@@ -523,231 +460,29 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
                     TswanAppearanceConfig.setPerTrackMusicSpeedEnabled(checked);
                     org.telegram.messenger.MediaController.getInstance().syncCurrentMusicPlaybackSpeed();
                 });
-    }
 
-    // ==================== TAB 1: DELETED & EDITED VIEWER ("УДАЛЁННЫЕ") ====================
+        addSwitchCard(context, R.drawable.msg_media, "Не удалять музыку при очистке кэша",
+                "Защищает скачанные треки при ручной и автоматической очистке кэша",
+                TswanAppearanceConfig.getProtectMusicCache(),
+                checked -> TswanAppearanceConfig.setProtectMusicCache(checked));
 
-    private void buildDeletedTab(Context context) {
-        LinearLayout topActions = new LinearLayout(context);
-        topActions.setOrientation(LinearLayout.HORIZONTAL);
-        topActions.setGravity(Gravity.CENTER_VERTICAL);
+        addSectionHeader(context, "ЧАТЫ");
 
-        final String[] labels = {"Все", "Удалённые", "Правки"};
-        for (int i = 0; i < 3; i++) {
-            final int filterIdx = i;
-            TextView chip = new TextView(context);
-            chip.setText(labels[i]);
-            chip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-            chip.setTypeface(AndroidUtilities.bold());
-            boolean sel = deletedFilter == i;
-            chip.setTextColor(sel ? palette.getOnAccent() : palette.getHubTitle());
-            chip.setPadding(dp(14), dp(8), dp(14), dp(8));
-            GradientDrawable bg = new GradientDrawable();
-            bg.setCornerRadius(dp(16));
-            bg.setColor(sel ? palette.getAccent() : palette.getHubCardBg());
-            bg.setStroke(dp(1), sel ? palette.getAccent() : palette.getHubCardStroke());
-            chip.setBackground(bg);
-            chip.setOnClickListener(v -> {
-                deletedFilter = filterIdx;
-                renderActiveTab();
-            });
-            topActions.addView(chip, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 8, 0));
-        }
-
-        View spacer = new View(context);
-        topActions.addView(spacer, LayoutHelper.createLinear(0, 1, 1f));
-
-        TextView clearBtn = new TextView(context);
-        clearBtn.setText("Очистить");
-        clearBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
-        clearBtn.setTypeface(AndroidUtilities.bold());
-        clearBtn.setTextColor(0xFFFF5A79);
-        clearBtn.setPadding(dp(10), dp(8), dp(10), dp(8));
-        clearBtn.setOnClickListener(v -> confirmClearLogs(context));
-        topActions.addView(clearBtn);
-        contentColumn.addView(topActions, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
-
-        // Quick tools row
-        LinearLayout toolsRow = new LinearLayout(context);
-        toolsRow.setOrientation(LinearLayout.HORIZONTAL);
-        toolsRow.addView(createGridTile(context, R.drawable.msg_message, "По чатам", "Журнал по диалогам",
-                () -> {
-                    FGDeletedLogFragment f = new FGDeletedLogFragment();
-                    f.setCurrentAccount(currentAccount);
-                    presentFragment(f);
-                }), LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 6, 0));
-        toolsRow.addView(createGridTile(context, R.drawable.msg_settings, "Настройки", "Сроки и исключения",
-                () -> {
-                    SavedMessagesPreferencesEntry f = new SavedMessagesPreferencesEntry();
-                    f.setCurrentAccount(currentAccount);
-                    presentFragment(f);
-                }), LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 6, 0, 0, 0));
-        contentColumn.addView(toolsRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 14));
-
-        if (logLoading) {
-            LinearLayout card = createCard(context, false);
-            TextView tv = new TextView(context);
-            tv.setText("Загрузка из локальной SQLite-базы...");
-            tv.setTextColor(palette.getHubSubtitle());
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-            card.addView(tv);
-            contentColumn.addView(card, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-            return;
-        }
-
-        ArrayList<LogEntry> filtered = new ArrayList<>();
-        for (LogEntry e : loadedLogs) {
-            if (deletedFilter == 1 && e.isEdit) continue;
-            if (deletedFilter == 2 && !e.isEdit) continue;
-            filtered.add(e);
-        }
-
-        if (filtered.isEmpty()) {
-            LinearLayout emptyCard = createCard(context, false);
-            TextView title = new TextView(context);
-            title.setText("Сохранённых записей пока нет");
-            title.setTypeface(AndroidUtilities.bold());
-            title.setTextColor(palette.getHubTitle());
-            title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15.5f);
-            emptyCard.addView(title);
-
-            TextView hint = new TextView(context);
-            hint.setText("Включите «Анти-удаление сообщений» и «Хранить историю правок» — все удалённые и изменённые сообщения появятся здесь.");
-            hint.setTextColor(palette.getHubSubtitle());
-            hint.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-            emptyCard.addView(hint, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 6, 0, 0));
-            contentColumn.addView(emptyCard, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-            return;
-        }
-
-        final SimpleDateFormat sdf = new SimpleDateFormat("dd.MM HH:mm", Locale.getDefault());
-        for (LogEntry entry : filtered) {
-            LinearLayout card = createCard(context, false);
-            card.setPadding(dp(14), dp(12), dp(14), dp(12));
-
-            LinearLayout topLine = new LinearLayout(context);
-            topLine.setOrientation(LinearLayout.HORIZONTAL);
-            topLine.setGravity(Gravity.CENTER_VERTICAL);
-
-            TextView badge = new TextView(context);
-            badge.setText(entry.isEdit ? "ИЗМЕНЕНО" : "УДАЛЕНО");
-            badge.setTypeface(AndroidUtilities.bold());
-            badge.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.5f);
-            final int badgeColor = entry.isEdit ? palette.getAccent() : 0xFFE11D48;
-            badge.setTextColor(Color.WHITE);
-            badge.setPadding(dp(8), dp(2.5f), dp(8), dp(2.5f));
-            GradientDrawable badgeBg = new GradientDrawable();
-            badgeBg.setColor(badgeColor);
-            badgeBg.setCornerRadius(dp(8));
-            badge.setBackground(badgeBg);
-            topLine.addView(badge, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 8, 0));
-
-            TextView chatTitleTv = new TextView(context);
-            chatTitleTv.setText(resolveDialogName(entry.dialogId));
-            chatTitleTv.setTypeface(AndroidUtilities.bold());
-            chatTitleTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-            chatTitleTv.setTextColor(palette.getHubTitle());
-            chatTitleTv.setSingleLine(true);
-            chatTitleTv.setEllipsize(TextUtils.TruncateAt.END);
-            topLine.addView(chatTitleTv, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
-
-            TextView dateTv = new TextView(context);
-            dateTv.setText(entry.atMs > 0 ? sdf.format(new Date(entry.atMs)) : "");
-            dateTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
-            dateTv.setTextColor(palette.getHubSubtitle());
-            topLine.addView(dateTv, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 6, 0, 0, 0));
-
-            card.addView(topLine, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 6));
-
-            TextView bodyTv = new TextView(context);
-            bodyTv.setText(!TextUtils.isEmpty(entry.text) ? entry.text : "[Медиа или сообщение #" + entry.messageId + "]");
-            bodyTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
-            bodyTv.setTextColor(palette.getHubTitle());
-            bodyTv.setMaxLines(4);
-            bodyTv.setEllipsize(TextUtils.TruncateAt.END);
-            card.addView(bodyTv);
-
-            if (!TextUtils.isEmpty(entry.extra)) {
-                TextView extraTv = new TextView(context);
-                extraTv.setText(entry.extra);
-                extraTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
-                extraTv.setTextColor(palette.getHubSubtitle());
-                extraTv.setMaxLines(2);
-                extraTv.setEllipsize(TextUtils.TruncateAt.END);
-                card.addView(extraTv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 0));
-            }
-
-            card.setOnClickListener(v -> openChatMessage(entry.dialogId, entry.messageId));
-            contentColumn.addView(card, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 8));
-        }
-    }
-
-    private void loadDeletedAndEditedAsync() {
-        logLoading = true;
-        final int account = currentAccount;
-        MessagesStorage.getInstance(account).getStorageQueue().postRunnable(() -> {
-            final ArrayList<LogEntry> result = new ArrayList<>();
-            try {
-                final ArrayList<long[]> deletedDialogs = FGDeletedStore.dialogs(account);
-                for (long[] row : deletedDialogs) {
-                    if (result.size() >= 60) break;
-                    long did = row[0];
-                    if (did == 0) continue;
-                    long lastAt = row.length > 2 ? row[2] : 0L;
-                    ArrayList<Integer> msgIds = FGDeletedStore.inDialog(account, did, 10);
-                    for (Integer mid : msgIds) {
-                        if (mid == null || result.size() >= 60) break;
-                        TLRPC.Message msg = MessagesStorage.getInstance(account).getMessageOnQueue(did, mid);
-                        String text = "";
-                        long msgAt = lastAt;
-                        if (msg != null) {
-                            if (msg.date > 0) msgAt = msg.date * 1000L;
-                            if (!TextUtils.isEmpty(msg.message)) {
-                                text = msg.message;
-                            } else if (msg.media != null) {
-                                text = "[Медиа-вложение]";
-                            }
+        addSwitchCard(context, R.drawable.msg_pin, "Снять лимит закреплённых чатов (до 50)",
+                "Сохраняет закрепы сверх лимита Telegram (5 / 10) локально без окна Premium",
+                TswanAppearanceConfig.getUnlimitedLocalPinsEnabled(), checked -> {
+                    TswanAppearanceConfig.setUnlimitedLocalPinsEnabled(checked);
+                    for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                        if (UserConfig.getInstance(a).isClientActivated()) {
+                            MessagesController.getInstance(a).sortDialogs(null);
+                            org.telegram.messenger.NotificationCenter.getInstance(a)
+                                    .postNotificationName(org.telegram.messenger.NotificationCenter.dialogsNeedReload);
                         }
-                        result.add(new LogEntry(false, did, mid, msgAt, text, null));
                     }
-                }
-                final List<FGEditHistory.Record> edits = FGEditHistory.recentAll(60);
-                for (FGEditHistory.Record rec : edits) {
-                    TLRPC.Message cur = MessagesStorage.getInstance(account).getMessageOnQueue(rec.dialogId, rec.messageId);
-                    String currentPreview = (cur != null && !TextUtils.isEmpty(cur.message))
-                            ? ("Сейчас: " + cur.message)
-                            : null;
-                    result.add(new LogEntry(true, rec.dialogId, rec.messageId, rec.at, "Было: " + rec.text, currentPreview));
-                }
-                result.sort((a, b) -> Long.compare(b.atMs, a.atMs));
-            } catch (Throwable ignored) {
-            }
-            AndroidUtilities.runOnUIThread(() -> {
-                logLoading = false;
-                loadedLogs.clear();
-                loadedLogs.addAll(result);
-                if (activeTab == TAB_DELETED) {
-                    renderActiveTab();
-                }
-            });
-        });
+                });
     }
 
-    private void confirmClearLogs(Context context) {
-        AlertDialog.Builder b = new AlertDialog.Builder(context, getResourceProvider());
-        b.setTitle("Очистить журнал");
-        b.setMessage("Удалить сохранённые удалённые сообщения и историю правок из локальной базы?");
-        b.setPositiveButton("Очистить", (d, w) -> {
-            FGDeletedStore.forgetAll(currentAccount);
-            FGEditHistory.clear();
-            loadedLogs.clear();
-            renderActiveTab();
-        });
-        b.setNegativeButton(getString(R.string.Cancel), null);
-        showDialog(b.create());
-    }
-
-    // ==================== TAB 2: DESIGN ("ДИЗАЙН") ====================
+    // ==================== TAB 1: DESIGN ("ДИЗАЙН") ====================
 
     private void buildAppearanceTab(Context context) {
         // 1. Тема и акцентные цвета интерфейса
@@ -868,7 +603,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
                         TswanAppearanceConfig.setBubbleStyleId(opt.getId());
                         refreshPaletteAndRender();
                     });
-                    row.addView(chip, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f,
+                    row.addView(chip, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f,
                             c == 0 ? 0 : 4, 0, c == 1 ? 0 : 4, 0));
                 } else {
                     row.addView(new View(context), LayoutHelper.createLinear(0, 1, 1f,
@@ -878,7 +613,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
             contentColumn.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 8));
         }
 
-        addSubCaption(context, "Сочные заливки сообщений");
+        addSubCaption(context, "Сочные заливки сообщений (" + solidOptions.size() + ")");
         for (int i = 0; i < solidOptions.size(); i += 2) {
             LinearLayout row = new LinearLayout(context);
             row.setOrientation(LinearLayout.HORIZONTAL);
@@ -891,7 +626,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
                         TswanAppearanceConfig.setBubbleStyleId(opt.getId());
                         refreshPaletteAndRender();
                     });
-                    row.addView(chip, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f,
+                    row.addView(chip, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f,
                             c == 0 ? 0 : 4, 0, c == 1 ? 0 : 4, 0));
                 } else {
                     row.addView(new View(context), LayoutHelper.createLinear(0, 1, 1f,
@@ -920,7 +655,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         contentColumn.addView(createProfileBrightnessSliderCard(context, profilePreviewUpdater),
                 LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 14));
 
-        // 6. Иконка приложения (стандартная TswanFine + 15 премиальных неоновых/хромовых иконок бесплатно)
+        // 6. Иконка приложения (36 адаптивных иконок TswanFine бесплатно)
         addSectionHeader(context, "ИКОНКА ПРИЛОЖЕНИЯ");
         addAppIconPickerSection(context);
 
@@ -950,8 +685,46 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
                     refreshPaletteAndRender();
                 });
 
+        addSubCaption(context, "Цвет подсветки закреплённых чатов");
+        final List<TswanAppearanceConfig.PinnedColorOption> pinColors = TswanAppearanceConfig.PINNED_COLORS;
+        final String curPinColor = TswanAppearanceConfig.getPinnedColorId();
+        final List<TswanAppearanceConfig.PinnedColorOption> customPinColors = new ArrayList<>();
+        for (TswanAppearanceConfig.PinnedColorOption opt : pinColors) {
+            if ("accent".equals(opt.getId())) {
+                boolean sel = opt.getId().equals(curPinColor);
+                View autoPinChip = createChip(context, palette.getAccent(), opt.getTitle(), sel, () -> {
+                    TswanAppearanceConfig.setPinnedColorId(opt.getId());
+                    refreshPaletteAndRender();
+                });
+                contentColumn.addView(autoPinChip, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 7));
+            } else {
+                customPinColors.add(opt);
+            }
+        }
+        for (int i = 0; i < customPinColors.size(); i += 2) {
+            LinearLayout row = new LinearLayout(context);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            for (int c = 0; c < 2; c++) {
+                int idx = i + c;
+                if (idx < customPinColors.size()) {
+                    TswanAppearanceConfig.PinnedColorOption opt = customPinColors.get(idx);
+                    boolean sel = opt.getId().equals(curPinColor);
+                    View chip = createChip(context, opt.getColor(), opt.getTitle(), sel, () -> {
+                        TswanAppearanceConfig.setPinnedColorId(opt.getId());
+                        refreshPaletteAndRender();
+                    });
+                    row.addView(chip, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f,
+                            c == 0 ? 0 : 4, 0, c == 1 ? 0 : 4, 0));
+                } else {
+                    row.addView(new View(context), LayoutHelper.createLinear(0, 1, 1f,
+                            c == 0 ? 0 : 4, 0, c == 1 ? 0 : 4, 0));
+                }
+            }
+            contentColumn.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 7));
+        }
+
         contentColumn.addView(createPinnedSaturationSliderCard(context),
-                LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 10));
+                LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 10));
 
         addSwitchCard(context, R.drawable.msg_colors, "Неоновое свечение и акцентный контур",
                 "Мягкое свечение и градиентная обводка карточек Material 3 и нижней панели",
@@ -967,7 +740,23 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
                     refreshPaletteAndRender();
                 });
 
-        // 8. Эффекты и атмосфера
+        // 8. Защита AMOLED-экрана
+        addSectionHeader(context, "ЗАЩИТА ЭКРАНА");
+
+        addSwitchCard(context, R.drawable.msg_brightness_high, "Антивыгорание экрана",
+                "Скрывает верхнюю строку со временем, батареей и уведомлениями для защиты AMOLED-экрана от выгорания",
+                TswanAppearanceConfig.getAntiBurnInEnabled(), checked -> {
+                    TswanAppearanceConfig.setAntiBurnInEnabled(checked);
+                    if (getParentActivity() instanceof org.telegram.ui.LaunchActivity) {
+                        ((org.telegram.ui.LaunchActivity) getParentActivity()).applyTswanAntiBurnIn();
+                    }
+                });
+
+        // 9. Настройки гирлянды
+        addSectionHeader(context, "НАСТРОЙКИ ГИРЛЯНДЫ");
+        addGarlandSettingsSection(context);
+
+        // 10. Эффекты и атмосфера
         addSectionHeader(context, "ЭФФЕКТЫ И АТМОСФЕРА");
 
         addSwitchCard(context, R.drawable.msg_gift_premium, getString(R.string.TswanEffectTreeTitle),
@@ -975,22 +764,6 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
                 TswanAppearanceConfig.getChristmasTreeEnabled(), checked -> {
                     TswanAppearanceConfig.setChristmasTreeEnabled(checked);
                     notifyEffectsHost();
-                });
-
-        addSwitchCard(context, R.drawable.msg_premium_liststar, "Гирлянда",
-                "Светящиеся огоньки поверх шапки и нижней панели",
-                TswanAppearanceConfig.getGarlandEnabled(), checked -> {
-                    TswanAppearanceConfig.setGarlandEnabled(checked);
-                    notifyEffectsHost();
-                    refreshPaletteAndRender();
-                });
-
-        addSwitchCard(context, R.drawable.msg_gift_premium, "Падающий снег",
-                "Снежинки поверх всего приложения",
-                TswanAppearanceConfig.getFallingSnowEnabled(), checked -> {
-                    TswanAppearanceConfig.setFallingSnowEnabled(checked);
-                    notifyEffectsHost();
-                    refreshPaletteAndRender();
                 });
 
         addSwitchCard(context, R.drawable.msg_background, getString(R.string.TswanEffectAuroraTitle),
@@ -1067,7 +840,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         }
         final int outTextColor = b.getHasBorder()
                 ? Color.WHITE
-                : (ColorUtils.calculateLuminance(topColor) > 0.62 ? 0xFF111827 : Color.WHITE);
+                : TswanAppearanceConfig.pickReadableTextColor(topColor, botColor);
 
         LinearLayout outBubble = new LinearLayout(context);
         outBubble.setOrientation(LinearLayout.VERTICAL);
@@ -1093,20 +866,20 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         LinearLayout chip = new LinearLayout(context);
         chip.setOrientation(LinearLayout.HORIZONTAL);
         chip.setGravity(Gravity.CENTER_VERTICAL);
-        chip.setPadding(dp(10), dp(10), dp(10), dp(10));
+        chip.setPadding(dp(8), dp(9), dp(8), dp(9));
 
         final int borderStrokeColor = selected
                 ? (opt.getHasBorder() ? opt.getBorderColor() : menuStrokeColor())
                 : palette.getHubCardStroke();
         GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(16));
+        bg.setCornerRadius(dp(15));
         bg.setColor(selected
                 ? ColorUtils.blendARGB(palette.getHubCardBg(), opt.getHasBorder() ? opt.getBorderColor() : opt.getFillColor(), palette.getHubDark() ? 0.18f : 0.12f)
                 : palette.getHubCardBg());
         bg.setStroke(dp(selected ? 1.5f : 1f), borderStrokeColor);
         GradientDrawable mask = new GradientDrawable();
         mask.setColor(Color.WHITE);
-        mask.setCornerRadius(dp(16));
+        mask.setCornerRadius(dp(15));
         chip.setBackground(new RippleDrawable(
                 pressedRippleColor(palette.getHubDark() ? 46 : 32), bg, mask));
 
@@ -1115,19 +888,21 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         dotBg.setShape(GradientDrawable.OVAL);
         dotBg.setColor(opt.getFillColor());
         if (opt.getHasBorder()) {
-            dotBg.setStroke(dp(2.2f), opt.getBorderColor());
+            dotBg.setStroke(dp(2.0f), opt.getBorderColor());
         } else {
             dotBg.setStroke(dp(0.8f), ColorUtils.setAlphaComponent(palette.getHubTitle(), 60));
         }
         dot.setBackground(dotBg);
-        chip.addView(dot, LayoutHelper.createLinear(16, 16, 0, 0, 8, 0));
+        chip.addView(dot, LayoutHelper.createLinear(14, 14, 0, 0, 6, 0));
 
         TextView tv = new TextView(context);
         tv.setText(opt.getTitle());
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.2f);
         tv.setTypeface(selected ? AndroidUtilities.bold() : null);
         tv.setTextColor(palette.getHubTitle());
-        tv.setMaxLines(1);
+        tv.setLineSpacing(dp(1.2f), 1f);
+        tv.setIncludeFontPadding(false);
+        tv.setMaxLines(2);
         tv.setEllipsize(TextUtils.TruncateAt.END);
         chip.addView(tv, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
 
@@ -1483,7 +1258,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         return row;
     }
 
-    // ==================== TAB 3: ARCHIVE ("АРХИВ") ====================
+    // ==================== TAB 2: ARCHIVE ("АРХИВ") ====================
 
     private void buildArchiveTab(Context context) {
         final ArrayList<TLRPC.Dialog> archived = MessagesController.getInstance(currentAccount).getDialogs(1);
@@ -1530,10 +1305,19 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
                 FinegramPrivacyConfig.INSTANCE.getAskBiometricsToOpenArchive(),
                 checked -> FinegramPrivacyConfig.INSTANCE.setAskBiometricsToOpenArchive(checked));
 
-        contentColumn.addView(createActionRowCard(context, R.drawable.msg_block, "Спрятанные люди",
-                "Список скрытых контактов и чатов",
-                () -> presentFragment(new HiddenPeoplePreferencesEntry())),
+        final int hiddenCount = TswanHiddenChatsManager.getCount(currentAccount);
+        final String hiddenSubtitle = hiddenCount > 0
+                ? ("Скрытые люди, группы, каналы и боты · " + hiddenCount)
+                : "Скрытые люди, группы, каналы и боты";
+        contentColumn.addView(createActionRowCard(context, R.drawable.msg_archive_hide, "Спрятанные",
+                hiddenSubtitle,
+                () -> TswanHiddenChatsActivity.openWithOptionalBiometric(this)),
                 LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
+
+        addSwitchCard(context, R.drawable.msg_secret, "Биометрия для спрятанных",
+                "Запрашивать подтверждение личности при открытии раздела «Спрятанные»",
+                TswanHiddenChatsManager.isBiometricEnabled(),
+                TswanHiddenChatsManager::setBiometricEnabled);
 
         if (archived != null && !archived.isEmpty()) {
             addSectionHeader(context, "НЕДАВНИЕ В АРХИВЕ");
@@ -1687,7 +1471,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         infoCol.addView(titleTv);
 
         TextView subTv = new TextView(context);
-        subTv.setText(icons.size() + " красно-чёрных адаптивных иконок");
+        subTv.setText(icons.size() + " адаптивных иконок в стиле TswanFine");
         subTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
         subTv.setTextColor(palette.getHubSubtitle());
         infoCol.addView(subTv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
@@ -1711,7 +1495,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         headerCard.addView(defBtn, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
         contentColumn.addView(headerCard, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 8));
 
-        // 4x4 symmetrical grid showcasing ALL 16 red-black adaptive icons
+        // 4-column symmetrical grid showcasing ALL TswanFine adaptive icons
         final int cols = 4;
         for (int i = 0; i < icons.size(); i += cols) {
             LinearLayout row = new LinearLayout(context);
@@ -1721,7 +1505,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
                 if (idx < icons.size()) {
                     LauncherIconController.LauncherIcon ic = icons.get(idx);
                     View tile = createAppIconGridTile(context, ic, ic == activeIcon);
-                    row.addView(tile, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f,
+                    row.addView(tile, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f,
                             c == 0 ? 0 : 3, 0, c == cols - 1 ? 0 : 3, 0));
                 } else {
                     row.addView(new View(context), LayoutHelper.createLinear(0, 1, 1f,
@@ -1737,7 +1521,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         LinearLayout tile = new LinearLayout(context);
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setGravity(Gravity.CENTER_HORIZONTAL);
-        tile.setPadding(dp(4), dp(8), dp(4), dp(7));
+        tile.setPadding(dp(4), dp(9), dp(4), dp(12));
 
         GradientDrawable tileBg = new GradientDrawable();
         tileBg.setCornerRadius(dp(15));
@@ -1779,9 +1563,11 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         label.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.2f);
         label.setTextColor(selected ? palette.getAccent() : palette.getHubTitle());
         label.setGravity(Gravity.CENTER);
+        label.setIncludeFontPadding(false);
+        label.setLineSpacing(dp(1.5f), 1f);
         label.setMaxLines(2);
         label.setEllipsize(TextUtils.TruncateAt.END);
-        tile.addView(label, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        tile.addView(label, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 1, 0, 1));
 
         tile.setOnClickListener(v -> selectLauncherIcon(context, icon));
         return tile;
@@ -1962,8 +1748,12 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
             TswanAppearanceConfig.Palette livePal = TswanAppearanceConfig.resolvePalette(getResourceProvider());
             float ratio = livePal.getPinnedRatio();
             boolean dark = Theme.isCurrentThemeDark();
+            int pinAccent = livePal.getPinnedAccent();
+            avatarBg.setColor(ColorUtils.setAlphaComponent(pinAccent, 210));
+            double pinLum = ColorUtils.calculateLuminance(pinAccent);
+            float darkBlend = pinLum > 0.55 ? (0.02f + ratio * 0.08f) : (0.03f + ratio * 0.16f);
             int fillTop = dark
-                    ? ColorUtils.blendARGB(livePal.getPinnedCardBg(), livePal.getAccent(), 0.03f + ratio * 0.19f)
+                    ? ColorUtils.blendARGB(livePal.getPinnedCardBg(), pinAccent, darkBlend)
                     : ColorUtils.blendARGB(livePal.getPinnedCardBg(), Color.WHITE, 0.20f - ratio * 0.10f);
             GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                     new int[]{fillTop, livePal.getPinnedCardBg()});
@@ -2097,17 +1887,17 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         LinearLayout chip = new LinearLayout(context);
         chip.setOrientation(LinearLayout.HORIZONTAL);
         chip.setGravity(Gravity.CENTER_VERTICAL);
-        chip.setPadding(dp(10), dp(10), dp(10), dp(10));
+        chip.setPadding(dp(9), dp(9), dp(9), dp(9));
 
         GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(16));
+        bg.setCornerRadius(dp(15));
         bg.setColor(selected
                 ? ColorUtils.blendARGB(palette.getHubCardBg(), palette.getAccent(), palette.getHubDark() ? 0.16f : 0.12f)
                 : palette.getHubCardBg());
         bg.setStroke(dp(selected ? 1.5f : 1f), selected ? menuStrokeColor() : palette.getHubCardStroke());
         GradientDrawable mask = new GradientDrawable();
         mask.setColor(Color.WHITE);
-        mask.setCornerRadius(dp(16));
+        mask.setCornerRadius(dp(15));
         chip.setBackground(new RippleDrawable(
                 pressedRippleColor(palette.getHubDark() ? 46 : 32), bg, mask));
 
@@ -2117,14 +1907,15 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         dotBg.setColor(dotColor);
         dotBg.setStroke(dp(0.8f), ColorUtils.setAlphaComponent(palette.getHubTitle(), 60));
         dot.setBackground(dotBg);
-        chip.addView(dot, LayoutHelper.createLinear(13, 13, 0, 0, 8, 0));
+        chip.addView(dot, LayoutHelper.createLinear(13, 13, 0, 0, 7, 0));
 
         TextView tv = new TextView(context);
         tv.setText(title);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
         tv.setTypeface(selected ? AndroidUtilities.bold() : null);
         tv.setTextColor(palette.getHubTitle());
-        tv.setMaxLines(1);
+        tv.setIncludeFontPadding(false);
+        tv.setMaxLines(2);
         tv.setEllipsize(TextUtils.TruncateAt.END);
         chip.addView(tv, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
 
@@ -2539,6 +2330,337 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         });
         card.addView(seekBar, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         return card;
+    }
+
+    private void addGhostSettingsExpandableCard(Context context) {
+        final FinegramPrivacyConfig cfg = FinegramPrivacyConfig.INSTANCE;
+        final boolean masterOn = cfg.getGhostMode();
+        int activeCount = 0;
+        if (cfg.getGhostHideOnline()) activeCount++;
+        if (cfg.getGhostHideReading()) activeCount++;
+        if (cfg.getGhostHideTyping()) activeCount++;
+        if (cfg.getGhostHideStoryViews()) activeCount++;
+        if (cfg.getGhostOfflineAfterSend()) activeCount++;
+        if (cfg.getGhostReadOnReply()) activeCount++;
+
+        LinearLayout container = createCard(context, ghostSettingsExpanded);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(dp(14), dp(12), dp(14), ghostSettingsExpanded ? dp(12) : dp(12));
+
+        LinearLayout headerRow = new LinearLayout(context);
+        headerRow.setOrientation(LinearLayout.HORIZONTAL);
+        headerRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        FrameLayout iconBox = new FrameLayout(context);
+        GradientDrawable ibg = new GradientDrawable();
+        ibg.setColor(palette.getHubIconBg());
+        ibg.setCornerRadius(dp(12));
+        ibg.setStroke(dp(0.8f), ColorUtils.setAlphaComponent(palette.getAccent(), 60));
+        iconBox.setBackground(ibg);
+        ImageView iv = new ImageView(context);
+        iv.setImageResource(R.drawable.msg_settings);
+        iv.setColorFilter(new PorterDuffColorFilter(palette.getAccent(), PorterDuff.Mode.SRC_IN));
+        iconBox.addView(iv, LayoutHelper.createFrame(20, 20, Gravity.CENTER));
+        headerRow.addView(iconBox, LayoutHelper.createLinear(38, 38, 0, 0, 12, 0));
+
+        LinearLayout titleCol = new LinearLayout(context);
+        titleCol.setOrientation(LinearLayout.VERTICAL);
+        TextView titleTv = new TextView(context);
+        titleTv.setText("Настройки режима призрака");
+        titleTv.setTypeface(AndroidUtilities.bold());
+        titleTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+        titleTv.setTextColor(palette.getHubTitle());
+        titleCol.addView(titleTv);
+
+        TextView subTv = new TextView(context);
+        subTv.setText((masterOn ? "Активно правил: " : "Выбрано правил (призрак выкл): ") + activeCount + " из 6");
+        subTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
+        subTv.setTextColor(palette.getHubSubtitle());
+        titleCol.addView(subTv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
+        headerRow.addView(titleCol, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 8, 0));
+
+        TextView arrow = new TextView(context);
+        arrow.setText(ghostSettingsExpanded ? "▲" : "▼");
+        arrow.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
+        arrow.setTextColor(palette.getAccent());
+        headerRow.addView(arrow, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+
+        headerRow.setOnClickListener(v -> {
+            ghostSettingsExpanded = !ghostSettingsExpanded;
+            refreshPaletteAndRender();
+        });
+        container.addView(headerRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        if (ghostSettingsExpanded) {
+            View divider = new View(context);
+            divider.setBackgroundColor(ColorUtils.setAlphaComponent(palette.getHubCardStroke(), 150));
+            container.addView(divider, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 1, 0, 10, 0, 6));
+
+            addInlineGhostToggle(container, context,
+                    "Не показывать «в сети»",
+                    "Блокирует отправку онлайн-статуса на всех аккаунтах",
+                    cfg.getGhostHideOnline(), masterOn, checked -> {
+                        cfg.setGhostHideOnline(checked);
+                        FGGhost.syncAllAccountsOnlineState();
+                        refreshPaletteAndRender();
+                    });
+
+            addInlineGhostToggle(container, context,
+                    "Не читать сообщения",
+                    "Блокирует галочки прочтения, голосовые и кружки",
+                    cfg.getGhostHideReading(), masterOn, checked -> {
+                        cfg.setGhostHideReading(checked);
+                        refreshPaletteAndRender();
+                    });
+
+            addInlineGhostToggle(container, context,
+                    "Скрывать «печатает...» и запись",
+                    "Скрывает набор текста, запись аудио/кружков и выбор стикеров",
+                    cfg.getGhostHideTyping(), masterOn, checked -> {
+                        cfg.setGhostHideTyping(checked);
+                        refreshPaletteAndRender();
+                    });
+
+            addInlineGhostToggle(container, context,
+                    "Не просматривать истории",
+                    "Не отправляет отметки просмотра сторис",
+                    cfg.getGhostHideStoryViews(), masterOn, checked -> {
+                        cfg.setGhostHideStoryViews(checked);
+                        refreshPaletteAndRender();
+                    });
+
+            addInlineGhostToggle(container, context,
+                    "Уходить в офлайн после отправки",
+                    "Сразу возвращает офлайн-статус после отправки сообщения",
+                    cfg.getGhostOfflineAfterSend(), masterOn, checked -> {
+                        cfg.setGhostOfflineAfterSend(checked);
+                        refreshPaletteAndRender();
+                    });
+
+            addInlineGhostToggle(container, context,
+                    "Помечать прочитанным при ответе",
+                    "Авто-прочтение чата, когда вы сами отправили в него ответ",
+                    cfg.getGhostReadOnReply(), masterOn, checked -> {
+                        cfg.setGhostReadOnReply(checked);
+                        refreshPaletteAndRender();
+                    });
+
+            LinearLayout excRow = new LinearLayout(context);
+            excRow.setOrientation(LinearLayout.HORIZONTAL);
+            excRow.setGravity(Gravity.CENTER_VERTICAL);
+            excRow.setPadding(dp(4), dp(10), dp(4), dp(4));
+            TextView excTitle = new TextView(context);
+            excTitle.setText("Исключения по чатам");
+            excTitle.setTypeface(AndroidUtilities.bold());
+            excTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
+            excTitle.setTextColor(palette.getAccent());
+            excRow.addView(excTitle, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
+            int excCount = FGGhostExceptions.count();
+            TextView excVal = new TextView(context);
+            excVal.setText(excCount == 0 ? "Нет →" : (excCount + " →"));
+            excVal.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
+            excVal.setTextColor(palette.getHubSubtitle());
+            excRow.addView(excVal);
+            excRow.setOnClickListener(v -> {
+                org.telegram.ui.PrivacyUsersActivity users = new org.telegram.ui.PrivacyUsersActivity(
+                        org.telegram.ui.PrivacyUsersActivity.TYPE_PRIVACY, FGGhostExceptions.snapshot(), false, true);
+                users.setDelegate((ids, added) -> {
+                    FGGhostExceptions.replace(ids);
+                    refreshPaletteAndRender();
+                });
+                presentFragment(users);
+            });
+            container.addView(excRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 0));
+        }
+
+        contentColumn.addView(container, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 10));
+    }
+
+    private void addInlineGhostToggle(LinearLayout parent, Context context, String title, String subtitle,
+                                      boolean initialValue, boolean masterOn, OnToggleListener listener) {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(2), dp(8), dp(2), dp(8));
+        row.setAlpha(masterOn ? 1f : 0.70f);
+
+        LinearLayout textCol = new LinearLayout(context);
+        textCol.setOrientation(LinearLayout.VERTICAL);
+
+        TextView titleTv = new TextView(context);
+        titleTv.setText(title);
+        titleTv.setTypeface(AndroidUtilities.bold());
+        titleTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.8f);
+        titleTv.setTextColor(palette.getHubTitle());
+        textCol.addView(titleTv);
+
+        TextView subTv = new TextView(context);
+        subTv.setText(subtitle);
+        subTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
+        subTv.setTextColor(palette.getHubSubtitle());
+        textCol.addView(subTv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 1, 0, 0));
+
+        row.addView(textCol, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 10, 0));
+
+        final Switch sw = new Switch(context, getResourceProvider());
+        sw.setChecked(initialValue, false);
+        sw.setColors(Theme.key_switchTrack, Theme.key_switchTrackChecked, Theme.key_windowBackgroundWhite, Theme.key_windowBackgroundWhite);
+        sw.setClickable(false);
+        row.addView(sw, LayoutHelper.createLinear(37, 20));
+
+        final boolean[] state = {initialValue};
+        row.setOnClickListener(v -> {
+            state[0] = !state[0];
+            sw.setChecked(state[0], true);
+            listener.onToggle(state[0]);
+        });
+        parent.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+    }
+
+    private void addGarlandSettingsSection(Context context) {
+        addSwitchCard(context, R.drawable.msg_premium_liststar, "Гирлянда",
+                "Единый стиль сверху и на нижней панели навигации",
+                TswanAppearanceConfig.getGarlandEnabled(), checked -> {
+                    TswanAppearanceConfig.setGarlandEnabled(checked);
+                    notifyEffectsHost();
+                    refreshPaletteAndRender();
+                });
+
+        LinearLayout card = createCard(context, false);
+        card.setPadding(dp(14), dp(12), dp(14), dp(12));
+
+        // 1. Количество: Одна гирлянда / Две гирлянды
+        TextView countLabel = new TextView(context);
+        countLabel.setText("Количество");
+        countLabel.setTypeface(AndroidUtilities.bold());
+        countLabel.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
+        countLabel.setTextColor(palette.getHubTitle());
+        card.addView(countLabel, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 7));
+
+        final boolean isDouble = TswanAppearanceConfig.getGarlandDoubleMode();
+        final String[] countLabels = {"Одна гирлянда", "Две гирлянды"};
+        LinearLayout countRow = new LinearLayout(context);
+        countRow.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < 2; i++) {
+            final boolean targetDouble = (i == 1);
+            boolean sel = (isDouble == targetDouble);
+            TextView btn = new TextView(context);
+            btn.setText(countLabels[i]);
+            btn.setGravity(Gravity.CENTER);
+            btn.setMaxLines(1);
+            btn.setTypeface(sel ? AndroidUtilities.bold() : null);
+            btn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.2f);
+            btn.setPadding(dp(8), dp(9), dp(8), dp(9));
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(dp(12));
+            bg.setColor(sel ? palette.getAccent() : palette.getHubBg());
+            bg.setStroke(dp(1), sel ? palette.getAccent() : palette.getHubCardStroke());
+            btn.setBackground(bg);
+            btn.setTextColor(sel ? palette.getOnAccent() : palette.getHubTitle());
+            btn.setOnClickListener(v -> {
+                TswanAppearanceConfig.setGarlandDoubleMode(targetDouble);
+                notifyEffectsHost();
+                refreshPaletteAndRender();
+            });
+            countRow.addView(btn, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f,
+                    i == 0 ? 0 : 4, 0, i == 1 ? 0 : 4, 0));
+        }
+        card.addView(countRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
+
+        // 2. Стиль: Неоновые огни / Классические лампочки
+        TextView styleLabel = new TextView(context);
+        styleLabel.setText("Стиль огней");
+        styleLabel.setTypeface(AndroidUtilities.bold());
+        styleLabel.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
+        styleLabel.setTextColor(palette.getHubTitle());
+        card.addView(styleLabel, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 7));
+
+        final int curStyle = TswanEffectsOverlay.getGarlandStyle();
+        final String[] styleLabels = {"Неоновые огни", "Классические лампочки"};
+        LinearLayout styleRow = new LinearLayout(context);
+        styleRow.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < 2; i++) {
+            final int targetStyle = i;
+            boolean sel = (curStyle == targetStyle);
+            TextView btn = new TextView(context);
+            btn.setText(styleLabels[i]);
+            btn.setGravity(Gravity.CENTER);
+            btn.setMaxLines(2);
+            btn.setTypeface(sel ? AndroidUtilities.bold() : null);
+            btn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.8f);
+            btn.setPadding(dp(6), dp(9), dp(6), dp(9));
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(dp(12));
+            bg.setColor(sel ? palette.getAccent() : palette.getHubBg());
+            bg.setStroke(dp(1), sel ? palette.getAccent() : palette.getHubCardStroke());
+            btn.setBackground(bg);
+            btn.setTextColor(sel ? palette.getOnAccent() : palette.getHubTitle());
+            btn.setOnClickListener(v -> {
+                TswanEffectsOverlay.setGarlandStyle(targetStyle);
+                notifyEffectsHost();
+                refreshPaletteAndRender();
+            });
+            styleRow.addView(btn, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f,
+                    i == 0 ? 0 : 4, 0, i == 1 ? 0 : 4, 0));
+        }
+        card.addView(styleRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
+
+        // 3. Яркость свечения (25% - 100%)
+        LinearLayout glowHdr = new LinearLayout(context);
+        glowHdr.setOrientation(LinearLayout.HORIZONTAL);
+        glowHdr.setGravity(Gravity.CENTER_VERTICAL);
+        TextView glowTitle = new TextView(context);
+        glowTitle.setText("Яркость свечения");
+        glowTitle.setTypeface(AndroidUtilities.bold());
+        glowTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
+        glowTitle.setTextColor(palette.getHubTitle());
+        glowHdr.addView(glowTitle, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
+        final int curBrightness = Math.max(25, Math.min(100, TswanAppearanceConfig.getGarlandGlowBrightness()));
+        final TextView glowPct = new TextView(context);
+        glowPct.setTypeface(AndroidUtilities.bold());
+        glowPct.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
+        glowPct.setTextColor(palette.getAccent());
+        glowPct.setText(curBrightness + "%");
+        glowHdr.addView(glowPct);
+        card.addView(glowHdr, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 4));
+
+        SeekBar glowSeek = new SeekBar(context);
+        glowSeek.setMax(75); // maps 0..75 -> 25..100
+        glowSeek.setProgress(curBrightness - 25);
+        ColorStateList accentList = ColorStateList.valueOf(palette.getAccent());
+        glowSeek.setThumbTintList(accentList);
+        glowSeek.setProgressTintList(accentList);
+        glowSeek.setProgressBackgroundTintList(ColorStateList.valueOf(ColorUtils.setAlphaComponent(palette.getAccent(), 64)));
+        glowSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                if (!fromUser) return;
+                int val = 25 + progress;
+                TswanAppearanceConfig.setGarlandGlowBrightness(val);
+                glowPct.setText(val + "%");
+                notifyEffectsHost();
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar bar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar bar) {
+                notifyEffectsHost();
+            }
+        });
+        card.addView(glowSeek, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        contentColumn.addView(card, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 10));
+
+        // 4. Снег / частицы
+        addSwitchCard(context, R.drawable.msg_gift_premium, "Снег / частицы",
+                "Мягкий снегопад поверх приложения",
+                TswanAppearanceConfig.getFallingSnowEnabled(), checked -> {
+                    TswanAppearanceConfig.setFallingSnowEnabled(checked);
+                    notifyEffectsHost();
+                    refreshPaletteAndRender();
+                });
     }
 
     private void showMenuOptions(View button) {

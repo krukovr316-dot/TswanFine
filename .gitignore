@@ -25,3 +25,29 @@ __pycache__/
 
 .kotlin/
 wheels/
+
+# Release artifacts & archives
+*.apk
+*.aab
+*.zip
+**/build/
+
+# Signing keys, credentials & environment files
+keystore.properties
+release.properties
+signing*.properties
+signing*.jks
+signing*.keystore
+/signing*
+.env
+.env.*
+!.env.example
+
+# Local agent instructions
+AGENTS.md
+
+# Explicitly keep GitHub showcase assets
+!assets/
+!assets/github/
+!assets/github/**
+

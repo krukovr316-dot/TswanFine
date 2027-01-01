@@ -163,9 +163,15 @@ public class PasskeysController {
 
     @RequiresApi(api = 28)
     public static Runnable login(Context context, int currentAccount, boolean clickedButton, Utilities.Callback3<Long, TLRPC.auth_Authorization, String> done) {
-        if (!BuildVars.SUPPORTS_PASSKEYS) return null;
+        if (!BuildVars.SUPPORTS_PASSKEYS || context == null) return null;
 
-        final CredentialManager credentialManager = CredentialManager.create(context);
+        final CredentialManager credentialManager;
+        try {
+            credentialManager = CredentialManager.create(context);
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return null;
+        }
 
         final boolean[] cancelled = new boolean[1];
         final Runnable[] cancel = new Runnable[1];
@@ -199,15 +205,14 @@ public class PasskeysController {
                 return;
             }
 
-            final GetPublicKeyCredentialOption passkeyOption = new GetPublicKeyCredentialOption(requestJson, clientDataHash);
-            final GetCredentialRequest request = new GetCredentialRequest.Builder()
-                    .addCredentialOption(passkeyOption)
-                    .setPreferImmediatelyAvailableCredentials(!clickedButton)
-                    .setOrigin(rpId)
-                    .build();
-
             try {
                 final CancellationSignal cancellationSignal = new CancellationSignal();
+                final GetPublicKeyCredentialOption passkeyOption = new GetPublicKeyCredentialOption(requestJson, clientDataHash);
+                final GetCredentialRequest request = new GetCredentialRequest.Builder()
+                        .addCredentialOption(passkeyOption)
+                        .setPreferImmediatelyAvailableCredentials(!clickedButton)
+                        .setOrigin(rpId)
+                        .build();
                 credentialManager.getCredentialAsync(context, request, cancellationSignal, context.getMainExecutor(), new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
                     @Override
                     public void onResult(GetCredentialResponse res2) {
@@ -290,7 +295,8 @@ public class PasskeysController {
                 });
 
                 cancel[0] = cancellationSignal::cancel;
-            } catch (Exception e) {
+            } catch (Throwable e) {
+                FileLog.e(e);
                 done.run(0L, null, e.getMessage());
             }
 

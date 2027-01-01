@@ -272,7 +272,7 @@ public class ApplicationLoader extends Application {
         SharedPrefsHelper.init(applicationContext);
 
         try {
-            com.th3nekit.finegram.privacy.FGShadowbanStore.preload();
+            com.th3nekit.finegram.tswan.TswanHiddenChatsManager.preload();
         } catch (Throwable ignored) {
         }
 
@@ -377,6 +377,8 @@ public class ApplicationLoader extends Application {
         if (org.telegram.utils.twidget.WidgetEngineService.isEngineProcess()) {
             return;
         }
+
+        com.th3nekit.finegram.tswan.TswanCrashLogger.install(applicationContext);
 
 
         com.th3nekit.finegram.helpers.ui.FGCustomFont.apply();

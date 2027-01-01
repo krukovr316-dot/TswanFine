@@ -166,7 +166,9 @@ public class SecretChatHelper extends BaseController {
         if (!(encryptedChat instanceof TLRPC.TL_encryptedChat)) {
             return;
         }
-        if (com.th3nekit.finegram.tswan.TswanViewOnceManager.shouldSuppressReadContents(DialogObject.makeEncryptedDialogId(encryptedChat.id))) {
+        final long secretDialogId = DialogObject.makeEncryptedDialogId(encryptedChat.id);
+        if (com.th3nekit.finegram.tswan.TswanViewOnceManager.shouldSuppressReadContents(secretDialogId)
+                || com.th3nekit.finegram.privacy.FGGhost.shouldHideReadingFor(secretDialogId)) {
             return;
         }
         TLRPC.TL_decryptedMessageService reqSend = new TLRPC.TL_decryptedMessageService();

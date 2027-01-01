@@ -32,6 +32,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 public final class FinegramGhostPrefs {
+    private static final String[] ATTENTION_PREFIXES = {"pm:", "pr:", "um:", "ur:"};
     private static final Map<Integer, FinegramGhostPrefs> instances = new HashMap<>();
     private final long owner;
     private final int account;
@@ -78,7 +79,16 @@ public final class FinegramGhostPrefs {
     }
 
     public static synchronized void clear(int account) {
-        FinegramGhostPrefs instance = getInstance(account);
+        FinegramGhostPrefs instance = instances.remove(account);
+        if (instance == null) {
+            long userId = UserConfig.getInstance(account).getClientUserId();
+            if (ApplicationLoader.applicationContext != null) {
+                ApplicationLoader.applicationContext
+                        .getSharedPreferences("fg_ghost_reads_" + account + "_" + userId, 0)
+                        .edit().clear().apply();
+            }
+            return;
+        }
         synchronized (instance) {
             instance.closed = true;
             instance.attentionSyncs.clear();
@@ -92,7 +102,6 @@ public final class FinegramGhostPrefs {
             instance.appliedCounters.clear();
             instance.visibleReactions.clear();
         }
-        instances.remove(account);
     }
 
     private String key(long dialogId, int messageId) {
@@ -149,7 +158,7 @@ public final class FinegramGhostPrefs {
                 if (Objects.equals(values.get(name), value)) continue;
                 if (name.startsWith("t:")) {
                     String messageKey = name.substring(2);
-                    for (String prefix : new String[] {"pm:", "pr:", "um:", "ur:"}) index(prefix + messageKey, values.get(prefix + messageKey), false);
+                    for (String prefix : ATTENTION_PREFIXES) index(prefix + messageKey, values.get(prefix + messageKey), false);
                 } else {
                     index(name, values.get(name), false);
                 }
@@ -157,7 +166,7 @@ public final class FinegramGhostPrefs {
                 else values.put(name, value);
                 if (name.startsWith("t:")) {
                     String messageKey = name.substring(2);
-                    for (String prefix : new String[] {"pm:", "pr:", "um:", "ur:"}) index(prefix + messageKey, values.get(prefix + messageKey), true);
+                    for (String prefix : ATTENTION_PREFIXES) index(prefix + messageKey, values.get(prefix + messageKey), true);
                 } else {
                     index(name, value, true);
                 }
@@ -259,7 +268,7 @@ public final class FinegramGhostPrefs {
         String key = key(dialogId, message.id);
         boolean hasLocalRead = getBoolean("m:" + key, false) || values.containsKey("r:" + key);
         if (!message.mentioned && message.reactions == null && !hasLocalRead) return;
-        if (!hasLocalRead && !isLocalRead(dialogId) && !attentionKeys.containsKey(dialogId + ":0")) return;
+        if (!hasLocalRead && !isLocalRead(dialogId) && (attentionKeys.isEmpty() || !attentionKeys.containsKey(dialogId + ":0"))) return;
         long topicId = MessageObject.getTopicId(account, message, MessagesStorage.getInstance(account).getForumTypeFlags(dialogId));
         Changes editor = new Changes();
         if (topicId != 0 && (hasLocalRead || message.mentioned && message.media_unread || MessageObject.hasUnreadReactions(message))) editor.putLong("t:" + key, topicId);
@@ -284,7 +293,7 @@ public final class FinegramGhostPrefs {
     public synchronized void applyReactions(long dialogId, int messageId, TLRPC.TL_messageReactions reactions, boolean fromServer) {
         if (owner == 0 || dialogId == 0 || messageId <= 0 || DialogObject.isEncryptedDialog(dialogId)) return;
         String key = key(dialogId, messageId);
-        if (!values.containsKey("r:" + key) && !isLocalRead(dialogId) && !attentionKeys.containsKey(dialogId + ":0")) return;
+        if (!values.containsKey("r:" + key) && !isLocalRead(dialogId) && (attentionKeys.isEmpty() || !attentionKeys.containsKey(dialogId + ":0"))) return;
         Set<String> read = getStringSet("r:" + key, Collections.emptySet());
         if (reactions == null) {
             if (fromServer) new Changes().remove("pr:" + key).remove("ur:" + key).apply();
@@ -314,9 +323,10 @@ public final class FinegramGhostPrefs {
 
     public synchronized int serverCount(long dialogId, long topicId, int count, boolean reactions) {
         if (owner == 0) return Math.max(0, count);
-        if (count == 0) {
+        if (count == 0 && !attentionSyncs.isEmpty()) {
             attentionSyncs.remove(dialogId + ":" + topicId + (reactions ? ":r" : ":m"));
         }
+        if (attentionKeys.isEmpty()) return Math.max(0, count);
         Set<String> keys = attentionKeys.get(dialogId + ":" + topicId);
         if (keys == null) return Math.max(0, count);
         int localReads = 0, visible = 0;

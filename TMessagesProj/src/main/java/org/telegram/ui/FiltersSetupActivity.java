@@ -75,6 +75,7 @@ import org.telegram.utils.glass.BaseFragmentSimpleGlass;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Locale;
 
 import com.th3nekit.finegram.preferences.folders.helpers.FolderIconHelper;
 
@@ -624,10 +625,125 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
         getMessagesController().loadRemoteFilters(true);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.dialogFiltersUpdated);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.suggestedFiltersLoaded);
-        if (getMessagesController().suggestedFilters.isEmpty()) {
-            getMessagesController().loadSuggestedFilters();
-        }
+        getMessagesController().loadSuggestedFilters();
         return super.onFragmentCreate();
+    }
+
+    private static int suggestedCoreFlags(TLRPC.DialogFilter f) {
+        if (f == null) return 0;
+        int flags = 0;
+        if (f.contacts) flags |= MessagesController.DIALOG_FILTER_FLAG_CONTACTS;
+        if (f.non_contacts) flags |= MessagesController.DIALOG_FILTER_FLAG_NON_CONTACTS;
+        if (f.groups) flags |= MessagesController.DIALOG_FILTER_FLAG_GROUPS;
+        if (f.broadcasts) flags |= MessagesController.DIALOG_FILTER_FLAG_CHANNELS;
+        if (f.bots) flags |= MessagesController.DIALOG_FILTER_FLAG_BOTS;
+        if (f.exclude_read) flags |= MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_READ;
+        return flags;
+    }
+
+    private static int dialogFilterCoreFlags(MessagesController.DialogFilter f) {
+        if (f == null) return 0;
+        return f.flags & (MessagesController.DIALOG_FILTER_FLAG_ALL_CHATS | MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_READ);
+    }
+
+    private static String normalizeFilterTitle(String title) {
+        return title == null ? "" : title.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private boolean isSuggestedCoveredByExisting(TLRPC.DialogFilter candidate, ArrayList<MessagesController.DialogFilter> existing) {
+        if (candidate == null) return true;
+        int coreFlags = suggestedCoreFlags(candidate);
+        String candTitle = normalizeFilterTitle(candidate.title != null ? candidate.title.text : null);
+        for (int i = 0; i < existing.size(); i++) {
+            MessagesController.DialogFilter f = existing.get(i);
+            if (f == null || f.isDefault()) continue;
+            if (coreFlags != 0 && dialogFilterCoreFlags(f) == coreFlags) {
+                return true;
+            }
+            String fTitle = normalizeFilterTitle(f.name);
+            if (!candTitle.isEmpty() && candTitle.equals(fTitle)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean isSuggestedCoveredByList(TLRPC.DialogFilter candidate, ArrayList<TLRPC.TL_dialogFilterSuggested> list) {
+        int coreFlags = suggestedCoreFlags(candidate);
+        String candTitle = normalizeFilterTitle(candidate.title != null ? candidate.title.text : null);
+        for (int i = 0; i < list.size(); i++) {
+            TLRPC.TL_dialogFilterSuggested s = list.get(i);
+            if (s == null || s.filter == null) continue;
+            if (coreFlags != 0 && suggestedCoreFlags(s.filter) == coreFlags) {
+                return true;
+            }
+            String sTitle = normalizeFilterTitle(s.filter.title != null ? s.filter.title.text : null);
+            if (!candTitle.isEmpty() && candTitle.equals(sTitle)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static TLRPC.TL_dialogFilterSuggested createFallbackSuggested(int id, String title, String description,
+                                                                          boolean contacts, boolean nonContacts,
+                                                                          boolean groups, boolean broadcasts,
+                                                                          boolean bots, boolean excludeRead) {
+        TLRPC.TL_dialogFilterSuggested suggested = new TLRPC.TL_dialogFilterSuggested();
+        TLRPC.TL_dialogFilter filter = new TLRPC.TL_dialogFilter();
+        filter.id = id;
+        filter.title = new TLRPC.TL_textWithEntities();
+        filter.title.text = title;
+        filter.title.entities = new ArrayList<>();
+        filter.contacts = contacts;
+        filter.non_contacts = nonContacts;
+        filter.groups = groups;
+        filter.broadcasts = broadcasts;
+        filter.bots = bots;
+        filter.exclude_read = excludeRead;
+        suggested.filter = filter;
+        suggested.description = description;
+        return suggested;
+    }
+
+    private ArrayList<TLRPC.TL_dialogFilterSuggested> buildEffectiveSuggestedFilters(ArrayList<MessagesController.DialogFilter> dialogFilters) {
+        ArrayList<TLRPC.TL_dialogFilterSuggested> result = new ArrayList<>();
+        ArrayList<TLRPC.TL_dialogFilterSuggested> serverSuggested = getMessagesController().suggestedFilters;
+        for (int i = 0; i < serverSuggested.size(); i++) {
+            TLRPC.TL_dialogFilterSuggested s = serverSuggested.get(i);
+            if (s == null || s.filter == null) continue;
+            if (!isSuggestedCoveredByExisting(s.filter, dialogFilters) && !isSuggestedCoveredByList(s.filter, result)) {
+                result.add(s);
+            }
+        }
+
+        TLRPC.TL_dialogFilterSuggested[] fallbacks = new TLRPC.TL_dialogFilterSuggested[]{
+                createFallbackSuggested(-101, "Личные", "Все личные переписки: контакты и не-контакты",
+                        true, true, false, false, false, false),
+                createFallbackSuggested(-102, "Новые", "Все непрочитанные сообщения из чатов",
+                        true, true, true, true, true, true),
+                createFallbackSuggested(-103, "Группы", "Все групповые чаты и обсуждения",
+                        false, false, true, false, false, false),
+                createFallbackSuggested(-104, "Каналы", "Все каналы и новостные ленты",
+                        false, false, false, true, false, false)
+        };
+        for (TLRPC.TL_dialogFilterSuggested fb : fallbacks) {
+            if (!isSuggestedCoveredByExisting(fb.filter, dialogFilters) && !isSuggestedCoveredByList(fb.filter, result)) {
+                result.add(fb);
+            }
+        }
+        return result;
+    }
+
+    private int getNonDefaultFiltersCount(ArrayList<MessagesController.DialogFilter> dialogFilters) {
+        int count = 0;
+        for (int i = 0; i < dialogFilters.size(); i++) {
+            MessagesController.DialogFilter f = dialogFilters.get(i);
+            if (f != null && !f.isDefault()) {
+                count++;
+            }
+        }
+        return count;
     }
 
     private ArrayList<ItemInner> oldItems = new ArrayList<>();
@@ -654,10 +770,11 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
         oldItems.addAll(items);
         items.clear();
 
-        ArrayList<TLRPC.TL_dialogFilterSuggested> suggestedFilters = getMessagesController().suggestedFilters;
         ArrayList<MessagesController.DialogFilter> dialogFilters = getMessagesController().getDialogFilters();
+        ArrayList<TLRPC.TL_dialogFilterSuggested> suggestedFilters = buildEffectiveSuggestedFilters(dialogFilters);
+        final int maxPremiumFilters = Math.max(10, getMessagesController().config.dialogFiltersLimitPremium.get());
         items.add(ItemInner.asHint());
-        if (!suggestedFilters.isEmpty() && dialogFilters.size() < 10) {
+        if (!suggestedFilters.isEmpty() && dialogFilters.size() < maxPremiumFilters) {
             int start = items.size();
             items.add(ItemInner.asHeader(LocaleController.getString(R.string.FilterRecommended)));
             for (int i = 0; i < suggestedFilters.size(); ++i) {
@@ -678,11 +795,11 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
             }
             filtersSectionEnd = items.size();
 
-            if (listView != null) listView.forcedSections.add(AndroidUtilities.pack(filtersSectionStart, filtersSectionEnd - 1 + (dialogFilters.size() < getMessagesController().config.dialogFiltersLimitPremium.get() ? 1 : 0)));
+            if (listView != null) listView.forcedSections.add(AndroidUtilities.pack(filtersSectionStart, filtersSectionEnd - 1 + (dialogFilters.size() < maxPremiumFilters ? 1 : 0)));
         } else {
             filtersSectionStart = filtersSectionEnd = -1;
         }
-        if (dialogFilters.size() < getMessagesController().config.dialogFiltersLimitPremium.get()) {
+        if (dialogFilters.size() < maxPremiumFilters) {
             items.add(ItemInner.asButton(LocaleController.getString(R.string.CreateNewFilter)));
         }
         items.add(ItemInner.asShadow(null));
@@ -823,7 +940,9 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
                 if (filter.locked) {
                     showDialog(new LimitReachedBottomSheet(this, context, LimitReachedBottomSheet.TYPE_FOLDERS, currentAccount, null));
                 } else {
-                    presentFragment(new FilterCreateActivity(filter));
+                    FilterCreateActivity fragment = new FilterCreateActivity(filter);
+                    fragment.setCurrentAccount(currentAccount);
+                    presentFragment(fragment);
                 }
             } else if (item.viewType == VIEW_TYPE_BUTTON) {
                 createFolder(getParentLayout());
@@ -848,14 +967,19 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
     }
 
     public void createFolder(INavigationLayout navigationLayout) {
-        final int count = getMessagesController().getDialogFilters().size();
+        final ArrayList<MessagesController.DialogFilter> dialogFilters = getMessagesController().getDialogFilters();
+        final int nonDefaultCount = getNonDefaultFiltersCount(dialogFilters);
+        final int defaultLimit = Math.max(10, getMessagesController().config.dialogFiltersLimitDefault.get());
+        final int premiumLimit = Math.max(defaultLimit, getMessagesController().config.dialogFiltersLimitPremium.get());
         if (
-            count - 1 >= getMessagesController().config.dialogFiltersLimitDefault.get() && !getUserConfig().isPremium() ||
-            count >= getMessagesController().config.dialogFiltersLimitPremium.get()
+            nonDefaultCount >= defaultLimit && !getUserConfig().isPremium() ||
+            dialogFilters.size() >= premiumLimit
         ) {
             showDialog(new LimitReachedBottomSheet(this, getContext(), LimitReachedBottomSheet.TYPE_FOLDERS, currentAccount, null));
         } else if (navigationLayout != null) {
-            navigationLayout.presentFragment(new FilterCreateActivity());
+            FilterCreateActivity fragment = new FilterCreateActivity();
+            fragment.setCurrentAccount(currentAccount);
+            navigationLayout.presentFragment(fragment);
         }
     }
 
@@ -1029,7 +1153,9 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
                             if (filter.locked) {
                                 showDialog(new LimitReachedBottomSheet(FiltersSetupActivity.this, mContext, LimitReachedBottomSheet.TYPE_FOLDERS, currentAccount, null));
                             } else {
-                                presentFragment(new FilterCreateActivity(filter));
+                                FilterCreateActivity fragment = new FilterCreateActivity(filter);
+                                fragment.setCurrentAccount(currentAccount);
+                                presentFragment(fragment);
                             }
                         });
                         options.add(R.drawable.msg_delete, LocaleController.getString(R.string.FilterDeleteItem), true, () -> {
@@ -1095,20 +1221,36 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
                     SuggestedFilterCell suggestedFilterCell = new SuggestedFilterCell(mContext);
                     suggestedFilterCell.setAddOnClickListener(v -> {
                         TLRPC.TL_dialogFilterSuggested suggested = suggestedFilterCell.getSuggestedFilter();
+                        if (suggested == null || suggested.filter == null) {
+                            return;
+                        }
+                        ArrayList<MessagesController.DialogFilter> dialogFilters = getMessagesController().getDialogFilters();
+                        final int nonDefaultCount = getNonDefaultFiltersCount(dialogFilters);
+                        final int defaultLimit = Math.max(10, getMessagesController().config.dialogFiltersLimitDefault.get());
+                        final int premiumLimit = Math.max(defaultLimit, getMessagesController().config.dialogFiltersLimitPremium.get());
+                        if (nonDefaultCount >= defaultLimit && !getUserConfig().isPremium() || dialogFilters.size() >= premiumLimit) {
+                            showDialog(new LimitReachedBottomSheet(FiltersSetupActivity.this, mContext, LimitReachedBottomSheet.TYPE_FOLDERS, currentAccount, null));
+                            return;
+                        }
                         MessagesController.DialogFilter filter = new MessagesController.DialogFilter();
-                        filter.name = suggested.filter.title.text;
-                        filter.entities = suggested.filter.title.entities;
+                        filter.name = suggested.filter.title != null && suggested.filter.title.text != null ? suggested.filter.title.text : "";
+                        filter.entities = suggested.filter.title != null && suggested.filter.title.entities != null
+                                ? new ArrayList<>(suggested.filter.title.entities)
+                                : new ArrayList<>();
                         filter.id = 2;
                         while (getMessagesController().dialogFiltersById.get(filter.id) != null) {
                             filter.id++;
                         }
-                        filter.order = getMessagesController().getDialogFilters().size();
+                        filter.order = dialogFilters.size();
+                        filter.color = -1;
                         filter.pendingUnreadCount = filter.unreadCount = -1;
                         for (int b = 0; b < 2; b++) {
                             ArrayList<TLRPC.InputPeer> fromArray = b == 0 ? suggested.filter.include_peers : suggested.filter.exclude_peers;
+                            if (fromArray == null) continue;
                             ArrayList<Long> toArray = b == 0 ? filter.alwaysShow : filter.neverShow;
                             for (int a = 0, N = fromArray.size(); a < N; a++) {
                                 TLRPC.InputPeer peer = fromArray.get(a);
+                                if (peer == null) continue;
                                 long lowerId;
                                 if (peer.user_id != 0) {
                                     lowerId = peer.user_id;
@@ -1146,9 +1288,18 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
                         }
                         filter.emoticon = FolderIconHelper.getEmoticonData(filter.flags)[1];
                         ignoreUpdates = true;
+                        final int newFilterId = filter.id;
                         FilterCreateActivity.saveFilterToServer(filter, filter.flags, filter.emoticon, filter.name, filter.entities, filter.title_noanimate, filter.color, filter.alwaysShow, filter.neverShow, filter.pinnedDialogs, true, true, true, true, true, FiltersSetupActivity.this, () -> {
-                            getMessagesController().suggestedFilters.remove(suggested);
-                            getNotificationCenter().postNotificationName(NotificationCenter.dialogFiltersUpdated);
+                            ignoreUpdates = false;
+                            if (getMessagesController().dialogFiltersById.get(newFilterId) != null) {
+                                getMessagesController().suggestedFilters.remove(suggested);
+                                getNotificationCenter().postNotificationName(NotificationCenter.dialogFiltersUpdated);
+                            } else {
+                                updateRows(true);
+                                BulletinFactory.of(FiltersSetupActivity.this)
+                                        .createErrorBulletin(LocaleController.getString(R.string.ErrorOccurred))
+                                        .show();
+                            }
                         });
                     });
                     view = suggestedFilterCell;
@@ -1296,7 +1447,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
         };
 
         private void resetDefaultPosition() {
-            if (UserConfig.getInstance(UserConfig.selectedAccount).isPremium()) {
+            if (getUserConfig().isPremium()) {
                 return;
             }
             ArrayList<MessagesController.DialogFilter> filters = getMessagesController().getDialogFilters();

@@ -9,6 +9,7 @@ import com.th3nekit.finegram.core.helpers.DeeplinkHelper;
 import com.th3nekit.finegram.newyear.FGFireworksView;
 import com.th3nekit.finegram.newyear.NewYear;
 import com.th3nekit.finegram.preferences.helpers.SettingsHelper;
+import com.th3nekit.finegram.tswan.TswanAppearanceConfig;
 
 import org.telegram.messenger.R;
 import org.telegram.ui.Components.UItem;
@@ -21,7 +22,6 @@ public class NewYearPreferencesEntry extends BaseCGPreferencesEntry {
     private final int enabledRow = 1;
     private final int seasonRow = 2;
     private final int garlandRow = 3;
-    private final int countdownRow = 4;
     private final int frostRow = 5;
     private final int starRow = 6;
     private final int tiltRow = 8;
@@ -56,9 +56,7 @@ public class NewYearPreferencesEntry extends BaseCGPreferencesEntry {
         items.add(SettingsHelper.asSwitchCG(snowHeaderRow, getString(R.string.FG_NY_SnowHeader), getString(R.string.FG_NY_SnowHeader_Desc))
                 .setChecked(com.th3nekit.finegram.core.configs.FinegramAppearanceConfig.INSTANCE.getDrawSnowInActionBar()).slug("snowHeader"));
         items.add(SettingsHelper.asSwitchCG(garlandRow, getString(R.string.FG_NY_Garland), getString(R.string.FG_NY_Garland_Desc))
-                .setChecked(config.getGarland()).slug("garland"));
-        items.add(SettingsHelper.asSwitchCG(countdownRow, getString(R.string.FG_NY_Countdown), getString(R.string.FG_NY_Countdown_Desc))
-                .setChecked(config.getCountdown()).slug("countdown"));
+                .setChecked(TswanAppearanceConfig.getGarlandEnabled()).slug("garland"));
         items.add(SettingsHelper.asSwitchCG(frostRow, getString(R.string.FG_NY_Frost), getString(R.string.FG_NY_Frost_Desc))
                 .setChecked(config.getFrost()).slug("frost"));
         items.add(SettingsHelper.asSwitchCG(starRow, getString(R.string.FG_NY_Star), getString(R.string.FG_NY_Star_Desc))
@@ -110,9 +108,8 @@ public class NewYearPreferencesEntry extends BaseCGPreferencesEntry {
         } else if (item.id == seasonRow) {
             config.setSeasonOnly(value = !config.getSeasonOnly());
         } else if (item.id == garlandRow) {
-            config.setGarland(value = !config.getGarland());
-        } else if (item.id == countdownRow) {
-            config.setCountdown(value = !config.getCountdown());
+            TswanAppearanceConfig.setGarlandEnabled(value = !TswanAppearanceConfig.getGarlandEnabled());
+            TswanAppearanceConfig.notifyGarlandChanged();
         } else if (item.id == frostRow) {
             config.setFrost(value = !config.getFrost());
         } else if (item.id == starRow) {

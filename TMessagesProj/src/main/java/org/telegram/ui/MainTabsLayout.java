@@ -24,6 +24,10 @@ import androidx.dynamicanimation.animation.SpringForce;
 import android.util.Log;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.LiteMode;
+import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AnimatedLinearLayout;
@@ -37,6 +41,10 @@ import me.vkryl.android.animator.BoolAnimator;
 import me.vkryl.android.animator.ListAnimator;
 
 import com.th3nekit.finegram.core.configs.FinegramAppearanceConfig;
+import com.th3nekit.finegram.tswan.TswanAppearanceConfig;
+import com.th3nekit.finegram.tswan.TswanEffectsOverlay;
+import com.th3nekit.finegram.tswan.TswanGarlandRenderer;
+
 import java.util.HashMap;
 
 @SuppressLint("ViewConstructor")
@@ -57,15 +65,22 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private final Paint tswanSpecularPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private android.graphics.LinearGradient tswanBorderShader;
     private android.graphics.LinearGradient tswanSpecularShader;
-    private float tswanShaderWidth;
+    private float tswanShaderWidth, tswanShaderHeight;
     private float tswanSpecularWidth;
     private int tswanShaderAccent, tswanShaderStroke, tswanSpecularColor;
     private final android.graphics.RectF tswanSpecularRect = new android.graphics.RectF();
-    private final Paint tswanGarlandWirePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint tswanGarlandGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint tswanGarlandBulbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Path tswanGarlandPath = new Path();
     private final android.graphics.RectF tswanPillRect = new android.graphics.RectF();
+    private final TswanGarlandRenderer tswanGarland = new TswanGarlandRenderer();
+    private final NavGarland tswanLights;
+    private TswanAppearanceConfig.Palette tswanPalette;
+    private boolean neonGlow, glassSpecular;
+    private boolean tswanScreenInteractive, tswanMotionEnabled, tswanLightsAttached;
+
+    private final Runnable tswanAppearanceListener = this::refreshTswanAppearance;
+    private final Runnable tswanGarlandListener = this::refreshTswanGarland;
+    private final NotificationCenter.NotificationCenterDelegate tswanThemeListener =
+            (id, account, args) -> refreshTswanAppearance();
+    private final Utilities.Callback<Boolean> tswanPowerListener = applied -> updateTswanMotion();
 
     public MainTabsLayout(Context context, Theme.ResourcesProvider resourcesProvider) {
         super(context);
@@ -76,9 +91,99 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         tswanGlowPaint.setStrokeWidth(AndroidUtilities.dpf2(3.4f));
         tswanSpecularPaint.setStyle(Paint.Style.STROKE);
         tswanSpecularPaint.setStrokeWidth(AndroidUtilities.dpf2(1.05f));
-        tswanGarlandWirePaint.setStyle(Paint.Style.STROKE);
-        tswanGarlandWirePaint.setStrokeCap(Paint.Cap.ROUND);
-        tswanGarlandWirePaint.setStrokeWidth(AndroidUtilities.dpf2(1.2f));
+        tswanLights = new NavGarland(context);
+        refreshTswanAppearance();
+    }
+
+    private void refreshTswanAppearance() {
+        tswanPalette = TswanAppearanceConfig.resolvePalette(resourcesProvider);
+        neonGlow = TswanAppearanceConfig.getNeonGlowEnabled();
+        glassSpecular = TswanAppearanceConfig.getGlassSpecularEnabled();
+        prepareTswanPill();
+        refreshTswanGarland();
+        if (isAttachedToWindow()) invalidate();
+    }
+
+    private void refreshTswanGarland() {
+        tswanGarland.refresh();
+        if (!isAttachedToWindow()) return;
+        if (tswanLightsAttached != tswanGarland.isEnabled()) {
+            if (tswanGarland.isEnabled()) {
+                // The overlay has its own small display list, outside the measured tab list.
+                getOverlay().add(tswanLights);
+                layoutTswanLights();
+            } else {
+                getOverlay().remove(tswanLights);
+            }
+            tswanLightsAttached = tswanGarland.isEnabled();
+        }
+        updateTswanMotion();
+    }
+
+    private void layoutTswanLights() {
+        int width = getWidth(), height = Math.min(getHeight(), dp(28));
+        if (width <= 0 || height <= 0) return;
+        tswanLights.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
+        tswanLights.layout(0, 0, width, height);
+    }
+
+    private void updateTswanMotion() {
+        if (tswanLights == null) return;
+        tswanLights.cancelFrame();
+        boolean visible = tswanLightsAttached && tswanScreenInteractive && getAlpha() > 0f
+                && isAttachedToWindow() && isShown() && getWindowVisibility() == VISIBLE;
+        tswanMotionEnabled = visible && SharedConfig.animationsEnabled() && !LiteMode.isPowerSaverApplied();
+        if (visible) tswanLights.invalidate();
+    }
+
+    private boolean animateTswanLights() {
+        return tswanMotionEnabled && tswanGarland.isAnimated() && tswanScreenInteractive
+                && !ApplicationLoader.mainInterfacePaused && isAttachedToWindow()
+                && getWindowVisibility() == VISIBLE && isShown() && getAlpha() > 0f;
+    }
+
+    private final class NavGarland extends View implements Runnable {
+        private boolean pending;
+
+        NavGarland(Context context) {
+            super(context);
+            setClickable(false);
+            setFocusable(false);
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+
+        void cancelFrame() {
+            if (pending) {
+                MainTabsLayout.this.removeCallbacks(this);
+                pending = false;
+            }
+        }
+
+        @Override
+        public void run() {
+            pending = false;
+            if (animateTswanLights()) invalidate();
+        }
+
+        @Override
+        protected void onDraw(@NonNull Canvas canvas) {
+            float inset = Math.max(dp(18), tswanPillRect.height() * .4f);
+            float left = tswanPillRect.left + inset, right = tswanPillRect.right - inset;
+            if (!tswanGarland.isEnabled() || right - left < dp(52)) {
+                cancelFrame();
+                return;
+            }
+            boolean motion = animateTswanLights();
+            tswanGarland.drawNavigation(canvas, left, right,
+                    tswanPillRect.top + AndroidUtilities.dpf2(.75f), SystemClock.uptimeMillis(), motion);
+            if (motion && !pending) {
+                pending = true;
+                MainTabsLayout.this.postOnAnimationDelayed(this, 22);
+            } else if (!motion) {
+                cancelFrame();
+            }
+        }
     }
 
     public void setOnSwipeUpListener(@Nullable Runnable listener) {
@@ -292,6 +397,8 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
+        prepareTswanPill();
+        if (tswanLightsAttached) layoutTswanLights();
         checkVisualWidth();
     }
 
@@ -357,36 +464,12 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     }
 
 
-    @Override
-    protected void dispatchDraw(@NonNull Canvas canvas) {
-        final com.th3nekit.finegram.tswan.TswanAppearanceConfig.Palette tswanPalette =
-                com.th3nekit.finegram.tswan.TswanAppearanceConfig.resolvePalette(resourcesProvider);
+    private void prepareTswanPill() {
         tswanPillRect.set(dp(6), dp(5), getWidth() - dp(6), getHeight() - dp(5));
-        final float pillRadius = tswanPillRect.height() / 2f;
-        final boolean neonGlow = com.th3nekit.finegram.tswan.TswanAppearanceConfig.getNeonGlowEnabled();
-        final boolean glassSpecular = com.th3nekit.finegram.tswan.TswanAppearanceConfig.getGlassSpecularEnabled();
-        if (neonGlow) {
-            tswanGlowPaint.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(tswanPalette.getAccent(), 38));
-            canvas.drawRoundRect(tswanPillRect, pillRadius, pillRadius, tswanGlowPaint);
-        }
+        if (tswanPillRect.isEmpty()) return;
+        tswanGlowPaint.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(tswanPalette.getAccent(), 38));
         tswanBgPaint.setColor(tswanPalette.getBottomPillBg());
-        canvas.drawRoundRect(tswanPillRect, pillRadius, pillRadius, tswanBgPaint);
-
-        if (drawCustomSelector) {
-            final float x = animatedLongSelectedViewCenterX + animatedLongSelectedViewOffsetX;
-            final float sWidth = getInterpolatedWidthByX(x, this);
-            final float sHeight = getHeight() - getPaddingTop() - getPaddingBottom();
-
-            selectorPaint.setColor(tswanPalette.getBottomActiveChip());
-            canvas.drawRoundRect(
-                    x - sWidth / 2f, (getHeight() - sHeight) / 2f,
-                    x + sWidth / 2f, (getHeight() + sHeight) / 2f,
-                    sHeight / 2f, sHeight / 2f, selectorPaint);
-        }
-
-        super.dispatchDraw(canvas);
-
-        if (glassSpecular && tswanPillRect.width() > 0f) {
+        if (glassSpecular) {
             final int specColor = androidx.core.graphics.ColorUtils.setAlphaComponent(
                     androidx.core.graphics.ColorUtils.blendARGB(android.graphics.Color.WHITE, tswanPalette.getAccent(), 0.20f),
                     Theme.isCurrentThemeDark() ? 68 : 140
@@ -404,15 +487,15 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             tswanSpecularPaint.setShader(tswanSpecularShader);
             final float inset = AndroidUtilities.dpf2(1.1f);
             tswanSpecularRect.set(tswanPillRect.left + inset, tswanPillRect.top + inset, tswanPillRect.right - inset, tswanPillRect.bottom - inset);
-            canvas.drawRoundRect(tswanSpecularRect, Math.max(2f, pillRadius - inset), Math.max(2f, pillRadius - inset), tswanSpecularPaint);
         }
-
-        if (neonGlow && tswanPillRect.width() > 0f) {
+        if (neonGlow) {
             final int acc = tswanPalette.getAccent();
             final int stroke = tswanPalette.getBottomPillStroke();
             if (tswanBorderShader == null || Math.abs(tswanShaderWidth - tswanPillRect.width()) > 0.5f
+                    || Math.abs(tswanShaderHeight - tswanPillRect.height()) > .5f
                     || tswanShaderAccent != acc || tswanShaderStroke != stroke) {
                 tswanShaderWidth = tswanPillRect.width();
+                tswanShaderHeight = tswanPillRect.height();
                 tswanShaderAccent = acc;
                 tswanShaderStroke = stroke;
                 tswanBorderShader = new android.graphics.LinearGradient(
@@ -426,39 +509,42 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                         android.graphics.Shader.TileMode.CLAMP
                 );
             }
+            tswanBorderPaint.setAlpha(255);
             tswanBorderPaint.setShader(tswanBorderShader);
         } else {
             tswanBorderPaint.setShader(null);
             tswanBorderPaint.setColor(tswanPalette.getBottomPillStroke());
         }
-        canvas.drawRoundRect(tswanPillRect, pillRadius, pillRadius, tswanBorderPaint);
-        tswanBorderPaint.setShader(null);
-
-        if (com.th3nekit.finegram.tswan.TswanAppearanceConfig.getGarlandEnabled()) {
-            com.th3nekit.finegram.tswan.TswanEffectsOverlay.drawGarlandStrip(
-                    canvas,
-                    tswanPillRect.left + dp(18),
-                    tswanPillRect.right - dp(18),
-                    tswanPillRect.top + dp(1.5f),
-                    SystemClock.uptimeMillis(),
-                    tswanGarlandWirePaint,
-                    tswanGarlandGlowPaint,
-                    tswanGarlandBulbPaint,
-                    tswanGarlandPath,
-                    null,
-                    AndroidUtilities.dpf2(4.2f)
-            );
-            if (!org.telegram.messenger.ApplicationLoader.mainInterfacePaused
-                    && isAttachedToWindow()
-                    && getWindowVisibility() == VISIBLE
-                    && isShown()
-                    && org.telegram.messenger.SharedConfig.animationsEnabled()
-                    && !org.telegram.messenger.LiteMode.isPowerSaverApplied()) {
-                postInvalidateOnAnimation();
-            }
-        }
     }
 
+    @Override
+    protected void dispatchDraw(@NonNull Canvas canvas) {
+        final float pillRadius = tswanPillRect.height() / 2f;
+        if (neonGlow) {
+            canvas.drawRoundRect(tswanPillRect, pillRadius, pillRadius, tswanGlowPaint);
+        }
+        canvas.drawRoundRect(tswanPillRect, pillRadius, pillRadius, tswanBgPaint);
+
+        if (drawCustomSelector) {
+            final float x = animatedLongSelectedViewCenterX + animatedLongSelectedViewOffsetX;
+            final float sWidth = getInterpolatedWidthByX(x, this);
+            final float sHeight = getHeight() - getPaddingTop() - getPaddingBottom();
+
+            selectorPaint.setColor(tswanPalette.getBottomActiveChip());
+            canvas.drawRoundRect(
+                    x - sWidth / 2f, (getHeight() - sHeight) / 2f,
+                    x + sWidth / 2f, (getHeight() + sHeight) / 2f,
+                    sHeight / 2f, sHeight / 2f, selectorPaint);
+        }
+
+        super.dispatchDraw(canvas);
+
+        if (glassSpecular) {
+            final float radius = Math.max(2f, pillRadius - AndroidUtilities.dpf2(1.1f));
+            canvas.drawRoundRect(tswanSpecularRect, radius, radius, tswanSpecularPaint);
+        }
+        canvas.drawRoundRect(tswanPillRect, pillRadius, pillRadius, tswanBorderPaint);
+    }
 
     final Paint selectorPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final SpringAnimation scaleX = new SpringAnimation(this, DynamicAnimation.SCALE_X, 1f);
@@ -820,9 +906,62 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     }
 
     @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        tswanScreenInteractive = TswanEffectsOverlay.isScreenInteractiveSafe(getContext());
+        TswanAppearanceConfig.addListener(tswanAppearanceListener);
+        TswanAppearanceConfig.addGarlandListener(tswanGarlandListener);
+        LiteMode.addOnPowerSaverAppliedListener(tswanPowerListener);
+        NotificationCenter.getGlobalInstance().addObserver(tswanThemeListener, NotificationCenter.didSetNewTheme);
+        refreshTswanAppearance();
+    }
+
+    @Override
     protected void onDetachedFromWindow() {
+        tswanLights.cancelFrame();
+        if (tswanLightsAttached) {
+            getOverlay().remove(tswanLights);
+            tswanLightsAttached = false;
+        }
+        TswanAppearanceConfig.removeListener(tswanAppearanceListener);
+        TswanAppearanceConfig.removeGarlandListener(tswanGarlandListener);
+        LiteMode.removeOnPowerSaverAppliedListener(tswanPowerListener);
+        NotificationCenter.getGlobalInstance().removeObserver(tswanThemeListener, NotificationCenter.didSetNewTheme);
         cancelTabGesture();
         super.onDetachedFromWindow();
+    }
+
+    @Override
+    public void onScreenStateChanged(int screenState) {
+        super.onScreenStateChanged(screenState);
+        tswanScreenInteractive = screenState == SCREEN_STATE_ON;
+        updateTswanMotion();
+    }
+
+    @Override
+    protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        updateTswanMotion();
+    }
+
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        if (visibility == VISIBLE) tswanScreenInteractive = TswanEffectsOverlay.isScreenInteractiveSafe(getContext());
+        updateTswanMotion();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasWindowFocus) {
+        super.onWindowFocusChanged(hasWindowFocus);
+        if (hasWindowFocus) updateTswanMotion();
+    }
+
+    @Override
+    public void setAlpha(float alpha) {
+        boolean hidden = getAlpha() <= 0f;
+        super.setAlpha(alpha);
+        if (hidden != (alpha <= 0f)) updateTswanMotion();
     }
 
     public void cancelTabGesture() {

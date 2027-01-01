@@ -11,10 +11,7 @@
     <string name="FG_NY_Header_Main">Список чатов</string>
     <string name="FG_NY_Header_Chats">Чаты</string>
     <string name="FG_NY_Garland">Гирлянда</string>
-    <string name="FG_NY_Garland_Desc">Лампочки на шапке мерцают волнами. Нажми на лампочку, и она вспыхнет</string>
-    <string name="FG_NY_Countdown">Обратный отсчёт</string>
-    <string name="FG_NY_Countdown_Desc">31 декабря на гирлянде висит табличка с часами до полуночи. В 00:00 салют</string>
-    <string name="FG_NY_Countdown_Sign">ДО НОВОГО ГОДА</string>
+    <string name="FG_NY_Garland_Desc">Общий переключатель гирлянды вверху экрана и на панели чатов. Выберите стиль в разделе «Дизайн».</string>
     <string name="FG_NY_Frost">Иней на стекле</string>
     <string name="FG_NY_Frost_Desc">Морозные узоры по краям шапки списка чатов. Под пальцем тают и потом нарастают снова</string>
     <string name="FG_NY_Star">Звезда «в сети»</string>
