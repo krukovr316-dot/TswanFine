@@ -41,7 +41,7 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BackDrawable;
@@ -190,7 +190,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
         private TextView valueTextView;
         private ProgressButton addButton;
         private boolean needDivider;
-        private TLRPC.TL_dialogFilterSuggested suggestedFilter;
+        private TLGen_DialogFilterSuggested suggestedFilter;
 
         public SuggestedFilterCell(Context context) {
             super(context);
@@ -232,7 +232,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
             measureChildWithMargins(valueTextView, widthMeasureSpec, addButton.getMeasuredWidth(), heightMeasureSpec, 0);
         }
 
-        public void setFilter(TLRPC.TL_dialogFilterSuggested filter, boolean divider) {
+        public void setFilter(TLGen_DialogFilterSuggested filter, boolean divider) {
             needDivider = divider;
             suggestedFilter = filter;
             setWillNotDraw(!needDivider);
@@ -241,7 +241,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
             valueTextView.setText(filter.description);
         }
 
-        public TLRPC.TL_dialogFilterSuggested getSuggestedFilter() {
+        public TLGen_DialogFilterSuggested getSuggestedFilter() {
             return suggestedFilter;
         }
 
@@ -629,7 +629,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
         return super.onFragmentCreate();
     }
 
-    private static int suggestedCoreFlags(TLRPC.DialogFilter f) {
+    private static int suggestedCoreFlags(TLGen_DialogFilter f) {
         if (f == null) return 0;
         int flags = 0;
         if (f.contacts) flags |= MessagesController.DIALOG_FILTER_FLAG_CONTACTS;
@@ -650,7 +650,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
         return title == null ? "" : title.trim().toLowerCase(Locale.ROOT);
     }
 
-    private boolean isSuggestedCoveredByExisting(TLRPC.DialogFilter candidate, ArrayList<MessagesController.DialogFilter> existing) {
+    private boolean isSuggestedCoveredByExisting(TLGen_DialogFilter candidate, ArrayList<MessagesController.DialogFilter> existing) {
         if (candidate == null) return true;
         int coreFlags = suggestedCoreFlags(candidate);
         String candTitle = normalizeFilterTitle(candidate.title != null ? candidate.title.text : null);
@@ -668,11 +668,11 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
         return false;
     }
 
-    private boolean isSuggestedCoveredByList(TLRPC.DialogFilter candidate, ArrayList<TLRPC.TL_dialogFilterSuggested> list) {
+    private boolean isSuggestedCoveredByList(TLGen_DialogFilter candidate, ArrayList<TLGen_DialogFilterSuggested> list) {
         int coreFlags = suggestedCoreFlags(candidate);
         String candTitle = normalizeFilterTitle(candidate.title != null ? candidate.title.text : null);
         for (int i = 0; i < list.size(); i++) {
-            TLRPC.TL_dialogFilterSuggested s = list.get(i);
+            TLGen_DialogFilterSuggested s = list.get(i);
             if (s == null || s.filter == null) continue;
             if (coreFlags != 0 && suggestedCoreFlags(s.filter) == coreFlags) {
                 return true;
@@ -685,14 +685,14 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
         return false;
     }
 
-    private static TLRPC.TL_dialogFilterSuggested createFallbackSuggested(int id, String title, String description,
+    private static TLGen_DialogFilterSuggested createFallbackSuggested(int id, String title, String description,
                                                                           boolean contacts, boolean nonContacts,
                                                                           boolean groups, boolean broadcasts,
                                                                           boolean bots, boolean excludeRead) {
-        TLRPC.TL_dialogFilterSuggested suggested = new TLRPC.TL_dialogFilterSuggested();
-        TLRPC.TL_dialogFilter filter = new TLRPC.TL_dialogFilter();
+        TLGen_DialogFilterSuggested suggested = new TLGen_DialogFilterSuggested();
+        TLGen_DialogFilter_dialogFilter filter = new TLGen_DialogFilter_dialogFilter();
         filter.id = id;
-        filter.title = new TLRPC.TL_textWithEntities();
+        filter.title = new org.telegram.tgnet.TLRPC.TL_textWithEntities();
         filter.title.text = title;
         filter.title.entities = new ArrayList<>();
         filter.contacts = contacts;
@@ -706,18 +706,18 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
         return suggested;
     }
 
-    private ArrayList<TLRPC.TL_dialogFilterSuggested> buildEffectiveSuggestedFilters(ArrayList<MessagesController.DialogFilter> dialogFilters) {
-        ArrayList<TLRPC.TL_dialogFilterSuggested> result = new ArrayList<>();
-        ArrayList<TLRPC.TL_dialogFilterSuggested> serverSuggested = getMessagesController().suggestedFilters;
+    private ArrayList<TLGen_DialogFilterSuggested> buildEffectiveSuggestedFilters(ArrayList<MessagesController.DialogFilter> dialogFilters) {
+        ArrayList<TLGen_DialogFilterSuggested> result = new ArrayList<>();
+        ArrayList<TLGen_DialogFilterSuggested> serverSuggested = getMessagesController().suggestedFilters;
         for (int i = 0; i < serverSuggested.size(); i++) {
-            TLRPC.TL_dialogFilterSuggested s = serverSuggested.get(i);
+            TLGen_DialogFilterSuggested s = serverSuggested.get(i);
             if (s == null || s.filter == null) continue;
             if (!isSuggestedCoveredByExisting(s.filter, dialogFilters) && !isSuggestedCoveredByList(s.filter, result)) {
                 result.add(s);
             }
         }
 
-        TLRPC.TL_dialogFilterSuggested[] fallbacks = new TLRPC.TL_dialogFilterSuggested[]{
+        TLGen_DialogFilterSuggested[] fallbacks = new TLGen_DialogFilterSuggested[]{
                 createFallbackSuggested(-101, "Личные", "Все личные переписки: контакты и не-контакты",
                         true, true, false, false, false, false),
                 createFallbackSuggested(-102, "Новые", "Все непрочитанные сообщения из чатов",
@@ -727,7 +727,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
                 createFallbackSuggested(-104, "Каналы", "Все каналы и новостные ленты",
                         false, false, false, true, false, false)
         };
-        for (TLRPC.TL_dialogFilterSuggested fb : fallbacks) {
+        for (TLGen_DialogFilterSuggested fb : fallbacks) {
             if (!isSuggestedCoveredByExisting(fb.filter, dialogFilters) && !isSuggestedCoveredByList(fb.filter, result)) {
                 result.add(fb);
             }
@@ -771,7 +771,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
         items.clear();
 
         ArrayList<MessagesController.DialogFilter> dialogFilters = getMessagesController().getDialogFilters();
-        ArrayList<TLRPC.TL_dialogFilterSuggested> suggestedFilters = buildEffectiveSuggestedFilters(dialogFilters);
+        ArrayList<TLGen_DialogFilterSuggested> suggestedFilters = buildEffectiveSuggestedFilters(dialogFilters);
         final int maxPremiumFilters = Math.max(10, getMessagesController().config.dialogFiltersLimitPremium.get());
         items.add(ItemInner.asHint());
         if (!suggestedFilters.isEmpty() && dialogFilters.size() < maxPremiumFilters) {
@@ -837,7 +837,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
         orderChanged = false;
         getNotificationCenter().postNotificationName(NotificationCenter.dialogFiltersUpdated);
         getMessagesStorage().saveDialogFiltersOrder();
-        TLRPC.TL_messages_updateDialogFiltersOrder req = new TLRPC.TL_messages_updateDialogFiltersOrder();
+        TLMethod_messages_updateDialogFiltersOrder req = new TLMethod_messages_updateDialogFiltersOrder();
         ArrayList<MessagesController.DialogFilter> filters = getMessagesController().getDialogFilters();
         for (int a = 0, N = filters.size(); a < N; a++) {
             MessagesController.DialogFilter filter = filters.get(a);
@@ -920,7 +920,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
                     showDialog(new PremiumFeatureBottomSheet(this, PremiumPreviewFragment.PREMIUM_FEATURE_FOLDER_TAGS, true));
                     return;
                 }
-                TLRPC.TL_messages_toggleDialogFilterTags req = new TLRPC.TL_messages_toggleDialogFilterTags();
+                TLMethod_messages_toggleDialogFilterTags req = new TLMethod_messages_toggleDialogFilterTags();
                 req.enabled = !getMessagesController().folderTags;
                 getMessagesController().setFolderTags(req.enabled);
                 getConnectionsManager().sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
@@ -1035,7 +1035,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
         CharSequence text;
         MessagesController.DialogFilter filter;
         int filterColor;
-        TLRPC.TL_dialogFilterSuggested suggested;
+        TLGen_DialogFilterSuggested suggested;
 
         public static ItemInner asHeader(CharSequence text) {
             ItemInner i = new ItemInner(VIEW_TYPE_HEADER);
@@ -1060,7 +1060,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
             i.text = text;
             return i;
         }
-        public static ItemInner asSuggested(TLRPC.TL_dialogFilterSuggested suggested) {
+        public static ItemInner asSuggested(TLGen_DialogFilterSuggested suggested) {
             ItemInner i = new ItemInner(VIEW_TYPE_FILTER_SUGGESTION);
             i.suggested = suggested;
             return i;
@@ -1178,7 +1178,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
                                     progressDialog.show();
                                 }
                                 final AlertDialog progressDialogFinal = progressDialog;
-                                TLRPC.TL_messages_updateDialogFilter req = new TLRPC.TL_messages_updateDialogFilter();
+                                TLMethod_messages_updateDialogFilter req = new TLMethod_messages_updateDialogFilter();
                                 req.id = filter.id;
                                 getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                                     try {
@@ -1220,7 +1220,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
                 default:
                     SuggestedFilterCell suggestedFilterCell = new SuggestedFilterCell(mContext);
                     suggestedFilterCell.setAddOnClickListener(v -> {
-                        TLRPC.TL_dialogFilterSuggested suggested = suggestedFilterCell.getSuggestedFilter();
+                        TLGen_DialogFilterSuggested suggested = suggestedFilterCell.getSuggestedFilter();
                         if (suggested == null || suggested.filter == null) {
                             return;
                         }
@@ -1245,11 +1245,11 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
                         filter.color = -1;
                         filter.pendingUnreadCount = filter.unreadCount = -1;
                         for (int b = 0; b < 2; b++) {
-                            ArrayList<TLRPC.InputPeer> fromArray = b == 0 ? suggested.filter.include_peers : suggested.filter.exclude_peers;
+                            ArrayList<TLGen_InputPeer> fromArray = b == 0 ? suggested.filter.include_peers : suggested.filter.exclude_peers;
                             if (fromArray == null) continue;
                             ArrayList<Long> toArray = b == 0 ? filter.alwaysShow : filter.neverShow;
                             for (int a = 0, N = fromArray.size(); a < N; a++) {
-                                TLRPC.InputPeer peer = fromArray.get(a);
+                                TLGen_InputPeer peer = fromArray.get(a);
                                 if (peer == null) continue;
                                 long lowerId;
                                 if (peer.user_id != 0) {
@@ -1435,6 +1435,9 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
             adapter.swapElements(source.getAdapterPosition(), target.getAdapterPosition());
             return true;
         }
+
+        @Override
+        public void onMoved(RecyclerView recyclerView, RecyclerView.ViewHolder viewHolder, int fromPos, RecyclerView.ViewHolder target, int toPos, int x, int y) {}
 
         @Override
         public void onChildDraw(Canvas c, RecyclerView recyclerView, RecyclerView.ViewHolder viewHolder, float dX, float dY, int actionState, boolean isCurrentlyActive) {

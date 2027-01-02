@@ -20,7 +20,7 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.Utilities;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.LaunchActivity;
 
 import java.io.File;
@@ -32,7 +32,7 @@ import com.th3nekit.finegram.core.FinegramLogger;
 
 public class ContactsVcfExporter {
 
-    public static void export(Context context, ArrayList<TLRPC.User> contacts) {
+    public static void export(Context context, ArrayList<TLGen_User> contacts) {
         Utilities.globalQueue.postRunnable(() -> {
             try {
                 String vcf = buildVcf(contacts);
@@ -54,14 +54,14 @@ public class ContactsVcfExporter {
         });
     }
 
-    private static String buildVcf(ArrayList<TLRPC.User> contacts) {
+    private static String buildVcf(ArrayList<TLGen_User> contacts) {
         contacts.sort((a, b) -> {
             String nameA = ContactsController.formatName(a);
             String nameB = ContactsController.formatName(b);
             return nameA.compareToIgnoreCase(nameB);
         });
         StringBuilder sb = new StringBuilder();
-        for (TLRPC.User user : contacts) {
+        for (TLGen_User user : contacts) {
             if (user == null) continue;
 
             String phone = user.phone != null ? user.phone : "";

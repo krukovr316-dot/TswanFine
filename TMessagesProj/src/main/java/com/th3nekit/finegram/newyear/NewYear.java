@@ -38,11 +38,9 @@ public final class NewYear {
         return SharedConfig.animationsEnabled() && !LiteMode.isPowerSaverApplied();
     }
 
-    public static boolean garland() { return active() && FinegramNewYearConfig.INSTANCE.getGarland(); }
     public static boolean frost() { return active() && FinegramNewYearConfig.INSTANCE.getFrost(); }
     public static boolean tiltSnow() { return active() && FinegramNewYearConfig.INSTANCE.getTiltSnow() && motion(); }
     public static boolean onlineStar() { return active() && FinegramNewYearConfig.INSTANCE.getOnlineStar(); }
-    public static boolean countdown() { return active() && FinegramNewYearConfig.INSTANCE.getCountdown(); }
     public static boolean greeting() { return active() && FinegramNewYearConfig.INSTANCE.getGreeting() && motion(); }
     public static boolean giftBox() { return active() && FinegramNewYearConfig.INSTANCE.getGiftBox(); }
     public static boolean frostLetters() { return active() && FinegramNewYearConfig.INSTANCE.getFrostLetters() && motion(); }

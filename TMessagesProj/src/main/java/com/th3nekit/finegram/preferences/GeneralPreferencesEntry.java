@@ -26,6 +26,7 @@ import org.telegram.messenger.NotificationsService;
 import org.telegram.messenger.R;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_stars;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.BulletinFactory;
@@ -661,7 +662,7 @@ public class GeneralPreferencesEntry extends BaseCGPreferencesEntry {
         for (String chatIdStr : ignoredChatsIds) {
             long chatId = Long.parseLong(chatIdStr);
 
-            TLRPC.Chat chat = getMessagesController().getChat(-chatId);
+            TLGen_Chat chat = getMessagesController().getChat(-chatId);
 
 if (chat != null) {
                 chatsList.add(-chat.id);
@@ -704,7 +705,7 @@ if (chat != null) {
                 }
             }
             if (reaction != null) {
-                TLRPC.TL_availableReaction available = getMediaDataController().getReactionsMap().get(reaction);
+                TLGen_AvailableReaction available = getMediaDataController().getReactionsMap().get(reaction);
                 if (available != null) {
                     emojiDrawable.set(available.static_icon, animated);
                     return;
@@ -800,7 +801,7 @@ if (chat != null) {
             } catch (Exception ignored) {
             }
         }
-        java.util.List<TLRPC.TL_availableReaction> available = getMediaDataController().getReactionsList();
+        java.util.List<TLGen_AvailableReaction> available = getMediaDataController().getReactionsList();
         ArrayList<ReactionsLayoutInBubble.VisibleReaction> reactions = new ArrayList<>(available.size());
         for (int i = 0; i < available.size(); ++i) {
             ReactionsLayoutInBubble.VisibleReaction reaction = new ReactionsLayoutInBubble.VisibleReaction();

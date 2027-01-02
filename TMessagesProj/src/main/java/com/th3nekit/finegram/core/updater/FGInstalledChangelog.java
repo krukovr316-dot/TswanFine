@@ -124,7 +124,6 @@ final class FGInstalledChangelog {
                     "**Новый год**",
                     "- Новый раздел «[Новый год](https://t.me/fgSettings/newyear)» с праздничными эффектами. Каждый выключается отдельно. Сами эффекты включаются с 15 декабря по 14 января, а «[Новогодний режим](https://t.me/fgSettings/newyear?r=newyear)» включает их сразу.",
                     "- «[Гирлянда](https://t.me/fgSettings/newyear?r=garland)» на шапке списка чатов: лампочки мерцают волнами, а нажатая лампочка вспыхивает.",
-                    "- «[Обратный отсчёт](https://t.me/fgSettings/newyear?r=countdown)»: 31 декабря на гирлянде висит табличка с часами до полуночи.",
                     "- «[Иней](https://t.me/fgSettings/newyear?r=frost)» по краям шапки списка чатов. Под пальцем он тает и потом нарастает снова.",
                     "- «[Звезда «в сети»](https://t.me/fgSettings/newyear?r=star)» вместо точки онлайна.",
                     "- «[Снег по наклону](https://t.me/fgSettings/newyear?r=tilt)»: снежинки в чате летят туда, куда наклонён телефон, а от встряски поднимается метель. «[Снег в шапке](https://t.me/fgSettings/newyear?r=snowHeader)» и «[Снег в чатах](https://t.me/fgSettings/newyear?r=snowChats)» переехали в этот раздел.",

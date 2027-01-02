@@ -73,6 +73,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
@@ -2137,6 +2138,9 @@ public class FilterTabsView extends FrameLayout {
 
         if ((((progress >= 0.5f && oldAnimatedTab != position) || (progress <= 0.5f && oldAnimatedTab != currentPosition)) && manualScrollingToPosition != currentPosition)) {
             position = progress >= 0.5f ? position : currentPosition;
+            // Keep the tab id in sync before notifying the delegate. DialogsActivity
+            // uses this value while resolving the title and the active folder.
+            selectedTabId = tabs.get(position).id;
             delegate.onTabSelected(tabs.get(position), currentPosition < position, true);
             oldAnimatedTab = position;
         }
@@ -2192,7 +2196,7 @@ public class FilterTabsView extends FrameLayout {
         invalidate();
         if (!isEditing && orderChanged) {
             MessagesStorage.getInstance(currentAccount).saveDialogFiltersOrder();
-            TLRPC.TL_messages_updateDialogFiltersOrder req = new TLRPC.TL_messages_updateDialogFiltersOrder();
+            TLMethod_messages_updateDialogFiltersOrder req = new TLMethod_messages_updateDialogFiltersOrder();
             ArrayList<MessagesController.DialogFilter> filters = MessagesController.getInstance(currentAccount).getDialogFilters();
             boolean localPremium = UserConfig.getInstance(currentAccount).isPremium() && !UserConfig.getInstance(currentAccount).isPremiumReal();
             for (int a = 0, N = filters.size(); a < N; a++) {

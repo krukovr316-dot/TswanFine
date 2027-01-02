@@ -52,7 +52,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.UserConfig;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -95,20 +95,15 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
     private ImageView menuBtn;
     private ScrollView scrollView;
     private LinearLayout contentColumn;
-    private LinearLayout bottomPillBar;
-
-    private final View[] navTabContainers = new View[3];
-    private final ImageView[] navTabIcons = new ImageView[3];
-    private final TextView[] navTabLabels = new TextView[3];
+    private TswanHubTabBar bottomPillBar;
+    private TswanHubPager pager;
 
     private int insetTop = AndroidUtilities.statusBarHeight;
     private int insetBottom = AndroidUtilities.navigationBarHeight;
     private TswanAppearanceConfig.Palette palette;
 
     private final Runnable hiddenChatsListener = () -> {
-        if (activeTab == TAB_ARCHIVE && contentColumn != null) {
-            renderActiveTab();
-        }
+        if (pager != null) pager.refresh(TAB_ARCHIVE);
     };
 
     public TswanFineSettingsHubActivity() {
@@ -121,14 +116,24 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
 
     @Override
     public boolean onFragmentCreate() {
+        if (!super.onFragmentCreate()) return false;
         TswanHiddenChatsManager.addListener(hiddenChatsListener);
-        return super.onFragmentCreate();
+        return true;
     }
 
     @Override
     public void onFragmentDestroy() {
         TswanHiddenChatsManager.removeListener(hiddenChatsListener);
+        if (pager != null) pager.dispose();
+        pager = null;
+        contentColumn = null;
+        scrollView = null;
         super.onFragmentDestroy();
+    }
+
+    @Override
+    public boolean isSwipeBackEnabled(android.view.MotionEvent event) {
+        return pager == null || pager.allowSwipeBack(event);
     }
 
     @Override
@@ -154,16 +159,8 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         rootLayout = new FrameLayout(context);
         rootLayout.setBackgroundColor(palette.getHubBg());
 
-        // Scrollable content column
-        contentColumn = new LinearLayout(context);
-        contentColumn.setOrientation(LinearLayout.VERTICAL);
-        contentColumn.setPadding(dp(16), dp(8), dp(16), dp(24));
-
-        scrollView = new ScrollView(context);
-        scrollView.setVerticalScrollBarEnabled(false);
-        scrollView.setClipToPadding(false);
-        scrollView.addView(contentColumn, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-        rootLayout.addView(scrollView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        pager = new TswanHubPager(context, activeTab, null);
+        rootLayout.addView(pager, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         // Crisp non-overlapping top header bar
         topBar = new LinearLayout(context);
@@ -196,46 +193,10 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         rootLayout.addView(topBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
 
         // Floating Pill Bottom Navigation inside TswanFine Settings
-        bottomPillBar = new LinearLayout(context);
-        bottomPillBar.setOrientation(LinearLayout.HORIZONTAL);
-        bottomPillBar.setGravity(Gravity.CENTER_VERTICAL);
-        bottomPillBar.setPadding(dp(6), dp(6), dp(6), dp(6));
-
-        final int[] icons = {
-                R.drawable.msg_home,
-                R.drawable.settings_palette_filled_solar,
-                R.drawable.msg_archive
-        };
-        final String[] titles = {"Главная", "Дизайн", "Архив"};
-        for (int i = 0; i < 3; i++) {
-            final int tabIndex = i;
-            LinearLayout tab = new LinearLayout(context);
-            tab.setOrientation(LinearLayout.VERTICAL);
-            tab.setGravity(Gravity.CENTER);
-            tab.setPadding(dp(2), dp(6), dp(2), dp(6));
-
-            ImageView iv = new ImageView(context);
-            iv.setImageResource(icons[i]);
-            iv.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            tab.addView(iv, LayoutHelper.createLinear(21, 21));
-
-            TextView tv = new TextView(context);
-            tv.setText(titles[i]);
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.5f);
-            tv.setTypeface(AndroidUtilities.bold());
-            tv.setSingleLine(true);
-            tv.setEllipsize(TextUtils.TruncateAt.END);
-            tv.setGravity(Gravity.CENTER);
-            tab.addView(tv, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
-
-            tab.setOnClickListener(v -> switchTab(tabIndex));
-
-            navTabContainers[i] = tab;
-            navTabIcons[i] = iv;
-            navTabLabels[i] = tv;
-            bottomPillBar.addView(tab, new LinearLayout.LayoutParams(0, LayoutHelper.MATCH_PARENT, 1f));
-        }
-        rootLayout.addView(bottomPillBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 66, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 14, 0, 14, 14));
+        bottomPillBar = new TswanHubTabBar(context, pager);
+        rootLayout.addView(bottomPillBar, LayoutHelper.createFrame(
+                LayoutHelper.MATCH_PARENT, 66, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL,
+                14, 0, 14, 14));
 
         ViewCompat.setOnApplyWindowInsetsListener(rootLayout, (v, insets) -> {
             Insets sys = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
@@ -246,15 +207,41 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         });
 
         applyThemeColors();
-        renderActiveTab();
+        pager.bind(bottomPillBar, new TswanHubPager.Listener() {
+            @Override
+            public void buildPage(int tab, LinearLayout column) {
+                contentColumn = column;
+                scrollView = pager.scroll(tab);
+                if (column == null || getContext() == null) return;
+                switch (tab) {
+                    case TAB_APPEARANCE:
+                        buildAppearanceTab(getContext());
+                        break;
+                    case TAB_ARCHIVE:
+                        buildArchiveTab(getContext());
+                        break;
+                    default:
+                        buildHomeTab(getContext());
+                        break;
+                }
+            }
+
+            @Override
+            public void onPageSelected(int tab) {
+                activeTab = tab;
+                contentColumn = pager.column(tab);
+                scrollView = pager.scroll(tab);
+                topTitleView.setText(titleForTab(tab));
+            }
+        });
         return fragmentView = rootLayout;
     }
 
     private void applyInsets() {
-        if (topBar == null || scrollView == null || bottomPillBar == null) return;
+        if (topBar == null || pager == null || bottomPillBar == null) return;
         topBar.setPadding(dp(10), insetTop + dp(8), dp(10), dp(8));
         final int headerTotal = insetTop + dp(56);
-        scrollView.setPadding(0, headerTotal, 0, insetBottom + dp(118));
+        pager.setPageInsets(headerTotal, insetBottom + dp(118));
 
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) bottomPillBar.getLayoutParams();
         if (lp != null) {
@@ -264,28 +251,18 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
     }
 
     private void switchTab(int tab) {
-        if (this.activeTab == tab) {
-            scrollView.smoothScrollTo(0, 0);
-            return;
-        }
-        this.activeTab = Math.max(0, Math.min(2, tab));
-        scrollView.scrollTo(0, 0);
-        applyThemeColors();
-        renderActiveTab();
+        if (pager != null) pager.select(Math.max(0, Math.min(2, tab)));
     }
 
     private void refreshPaletteAndRender() {
-        final int prevScrollY = scrollView != null ? scrollView.getScrollY() : 0;
+        if (pager == null || isFinished) return;
         TswanAppearanceConfig.applyGlobalPalette(false);
         palette = TswanAppearanceConfig.resolvePalette(getResourceProvider());
         applyThemeColors();
-        renderActiveTab();
+        pager.refresh(activeTab);
         TswanAppearanceConfig.notifyChanged();
         if (getParentLayout() != null && getParentLayout().getView() != null) {
             getParentLayout().getView().invalidate();
-        }
-        if (scrollView != null && prevScrollY > 0) {
-            scrollView.post(() -> scrollView.scrollTo(0, prevScrollY));
         }
     }
 
@@ -311,28 +288,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         backBtn.setBackground(Theme.createSelectorDrawable(palette.getAccentChipTint(), Theme.RIPPLE_MASK_CIRCLE_20DP));
         menuBtn.setBackground(Theme.createSelectorDrawable(palette.getAccentChipTint(), Theme.RIPPLE_MASK_CIRCLE_20DP));
 
-        GradientDrawable pillBg = new GradientDrawable();
-        pillBg.setColor(palette.getHubPillBg());
-        pillBg.setCornerRadius(dp(30));
-        pillBg.setStroke(dp(1.1f), palette.getHubPillStroke());
-        bottomPillBar.setBackground(pillBg);
-
-        for (int i = 0; i < 3; i++) {
-            boolean selected = i == activeTab;
-            int fg = selected ? palette.getAccent() : palette.getHubSubtitle();
-            navTabIcons[i].setColorFilter(new PorterDuffColorFilter(fg, PorterDuff.Mode.SRC_IN));
-            navTabLabels[i].setTextColor(fg);
-            navTabLabels[i].setTypeface(AndroidUtilities.bold());
-            if (selected) {
-                GradientDrawable activeBg = new GradientDrawable();
-                activeBg.setColor(palette.getAccentChipTint());
-                activeBg.setCornerRadius(dp(24));
-                activeBg.setStroke(dp(1), ColorUtils.setAlphaComponent(palette.getAccent(), 110));
-                navTabContainers[i].setBackground(activeBg);
-            } else {
-                navTabContainers[i].setBackground(null);
-            }
-        }
+        bottomPillBar.setPalette(palette);
         applyInsets();
     }
 
@@ -974,7 +930,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
     }
 
     private LinearLayout createProfileCardView(Context context, int profileColor, int secondColor, String colorLabel, boolean clickableRow, Runnable[] updaterOut) {
-        final TLRPC.User user = UserConfig.getInstance(currentAccount).getCurrentUser();
+        final TLGen_User user = UserConfig.getInstance(currentAccount).getCurrentUser();
         final MessagesController.PeerColor resolved = profileColor != 0
                 ? MessagesController.PeerColor.fromTswanColor(profileColor, secondColor) : null;
         final int c1 = resolved != null ? resolved.getColor1(palette.getHubDark()) : ColorUtils.blendARGB(palette.getHubCardBg(), palette.getAccent(), 0.25f);
@@ -1305,7 +1261,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
     // ==================== TAB 2: ARCHIVE ("АРХИВ") ====================
 
     private void buildArchiveTab(Context context) {
-        final ArrayList<TLRPC.Dialog> archived = MessagesController.getInstance(currentAccount).getDialogs(1);
+        final ArrayList<TLGen_Dialog> archived = MessagesController.getInstance(currentAccount).getDialogs(1);
         final int count = archived != null ? archived.size() : 0;
 
         LinearLayout hero = createCard(context, true);
@@ -1367,7 +1323,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
             addSectionHeader(context, "НЕДАВНИЕ В АРХИВЕ");
             int limit = Math.min(8, archived.size());
             for (int i = 0; i < limit; i++) {
-                final TLRPC.Dialog d = archived.get(i);
+                final TLGen_Dialog d = archived.get(i);
                 LinearLayout row = createActionRowCard(context, R.drawable.msg_archive,
                         resolveDialogName(d.id),
                         d.unread_count > 0 ? ("Непрочитано: " + d.unread_count) : "Открыть чат",
@@ -1970,10 +1926,10 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
     private String resolveDialogName(long dialogId) {
         try {
             if (dialogId > 0) {
-                TLRPC.User u = MessagesController.getInstance(currentAccount).getUser(dialogId);
+                TLGen_User u = MessagesController.getInstance(currentAccount).getUser(dialogId);
                 if (u != null) return UserObject.getUserName(u);
             } else if (dialogId < 0) {
-                TLRPC.Chat c = MessagesController.getInstance(currentAccount).getChat(-dialogId);
+                TLGen_Chat c = MessagesController.getInstance(currentAccount).getChat(-dialogId);
                 if (c != null && !TextUtils.isEmpty(c.title)) return c.title;
             }
         } catch (Throwable ignored) {

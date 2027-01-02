@@ -10,9 +10,7 @@ package org.telegram.ui.Cells;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
-import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.RippleDrawable;
 import android.graphics.drawable.ShapeDrawable;
 import android.graphics.drawable.shapes.RectShape;
 import android.view.HapticFeedbackConstants;
@@ -21,16 +19,14 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 
-import com.th3nekit.finegram.core.configs.FinegramChatsConfig;
-
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.FileLog;
-import org.telegram.ui.Components.SizeNotifierFrameLayout;
+import com.th3nekit.finegram.core.configs.FinegramChatsConfig;
 
-public abstract class BaseCell extends ViewGroup implements SizeNotifierFrameLayout.IViewWithInvalidateCallback {
+import org.telegram.messenger.AndroidUtilities;
+
+public abstract class BaseCell extends ViewGroup {
 
     private final class CheckForTap implements Runnable {
         public void run() {
@@ -138,47 +134,19 @@ public abstract class BaseCell extends ViewGroup implements SizeNotifierFrameLay
         return getWidth();
     }
 
-    protected Runnable invalidateCallback;
-    @Override
-    public void listenInvalidate(Runnable callback) {
-        invalidateCallback = callback;
-    }
-
-    public void invalidateLite() {
-        super.invalidate();
-    }
-    @Override
-    public void invalidate() {
-        if (invalidateCallback != null) {
-            invalidateCallback.run();
-        }
-        super.invalidate();
-    }
-
-    public static class RippleDrawableSafe extends RippleDrawable {
+    public static class RippleDrawableSafe extends org.telegram.ui.Cells.RippleDrawableSafe {
         public RippleDrawableSafe(@NonNull ColorStateList color, @Nullable Drawable content, @Nullable Drawable mask) {
             super(color, content, mask);
         }
-
-        @Override
-        public void draw(@NonNull Canvas canvas) {
-            final int save = canvas.save();
-            try {
-                super.draw(canvas);
-            } catch (Exception e) {
-                FileLog.e("probably forgot to put setCallback", e);
-            } finally {
-                canvas.restoreToCount(save);
-            }
-        }
     }
+
     private void applyRippleIfNeeded() {
         Drawable background = getBackground();
-        if (!(background instanceof RippleDrawableSafe)) {
+        if (!(background instanceof org.telegram.ui.Cells.RippleDrawableSafe)) {
             ShapeDrawable shape = new ShapeDrawable(new RectShape());
             shape.getPaint().setColor(0x00000000);
 
-            final RippleDrawableSafe ripple = new RippleDrawableSafe(
+            final org.telegram.ui.Cells.RippleDrawableSafe ripple = new org.telegram.ui.Cells.RippleDrawableSafe(
                     ColorStateList.valueOf(0x22000000),
                     shape,
                     null

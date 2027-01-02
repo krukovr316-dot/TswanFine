@@ -79,7 +79,6 @@ public class CounterView extends View {
         public Paint circlePaint;
         public TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         public RectF rectF = new RectF();
-        public boolean addServiceGradient;
 
         int currentCount;
         CharSequence currentText;
@@ -139,6 +138,8 @@ public class CounterView extends View {
                 int count = currentCount;
                 currentCount = -1;
                 setCount(count, animationType == ANIMATION_TYPE_IN);
+                // setText returns early for the same text and would leave -1 here
+                currentCount = count;
                 lastH = h;
             }
             width = w;
@@ -172,9 +173,6 @@ public class CounterView extends View {
                 }
                 float rx = bgHeight / 2f;
                 canvas.drawRoundRect(rectF, rx, rx, circlePaint);
-                if (addServiceGradient && Theme.hasGradientService()) {
-                    canvas.drawRoundRect(rectF, rx, rx, Theme.chat_actionBackgroundGradientDarkenPaint);
-                }
                 if (needRestore) {
                     canvas.restore();
                 }
@@ -406,9 +404,6 @@ public class CounterView extends View {
                     if (drawBackground && circlePaint != null) {
                         float rx = bgHeight / 2f;
                         canvas.drawRoundRect(rectF, rx, rx, circlePaint);
-                        if (addServiceGradient && Theme.hasGradientService()) {
-                            canvas.drawRoundRect(rectF, rx, rx, Theme.chat_actionBackgroundGradientDarkenPaint);
-                        }
                     }
                     if (needRestore) {
                         canvas.restore();

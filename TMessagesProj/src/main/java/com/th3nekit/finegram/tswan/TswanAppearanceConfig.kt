@@ -506,6 +506,8 @@ object TswanAppearanceConfig {
     }
 
     private val listeners = CopyOnWriteArrayList<Runnable>()
+    private val garlandListeners = CopyOnWriteArrayList<Runnable>()
+    @Volatile private var garlandNotificationQueued = false
     private val globalThemeBaseColors = HashMap<Int, Int>()
     private var capturedTheme: Theme.ThemeInfo? = null
     private var capturedAccentId = Int.MIN_VALUE
@@ -597,6 +599,31 @@ object TswanAppearanceConfig {
     @JvmStatic
     fun removeListener(r: Runnable) {
         listeners.remove(r)
+    }
+
+    @JvmStatic
+    fun addGarlandListener(r: Runnable) {
+        garlandListeners.addIfAbsent(r)
+    }
+
+    @JvmStatic
+    fun removeGarlandListener(r: Runnable) {
+        garlandListeners.remove(r)
+    }
+
+    @JvmStatic
+    fun notifyGarlandChanged() {
+        if (garlandNotificationQueued) return
+        synchronized(garlandListeners) {
+            if (garlandNotificationQueued) return
+            garlandNotificationQueued = true
+        }
+        AndroidUtilities.runOnUIThread {
+            garlandNotificationQueued = false
+            for (r in garlandListeners) {
+                try { r.run() } catch (_: Throwable) { }
+            }
+        }
     }
 
     @JvmStatic

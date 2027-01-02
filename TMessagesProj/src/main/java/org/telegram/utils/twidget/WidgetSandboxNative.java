@@ -25,8 +25,6 @@ final class WidgetSandboxNative {
 
     static native void prepare(byte[] directory);
 
-    static native int reserveThreads(int count);
-
     static native void destroy(long session);
 
     static native void visible(long session, boolean visible);
@@ -69,7 +67,11 @@ final class WidgetSandboxNative {
 
     static native void attackScan(boolean enabled);
 
-
+    // Why the library did not load (the UnsatisfiedLinkError's text), null once it did.
+    private static String loadError;
+    // libtwidget.so, whose JNI_OnLoad registers these: in the isolated engine process (WidgetEngineService), and in the
+    // client only for the private builds' in-process engine (WidgetEngine#LOCAL), which checks #available first. The
+    // client's own share of the native code (filters, the gesture arbiter) is WidgetClientNative, in the client library.
     private static final boolean LOADED = load();
 
     private static boolean load() {
@@ -77,12 +79,18 @@ final class WidgetSandboxNative {
             System.loadLibrary("twidget");
             return true;
         } catch (Throwable error) {
+            loadError = String.valueOf(error);
             return false;
         }
     }
 
     static boolean available() {
         return LOADED;
+    }
+
+    /** Why #available is false; null when it is true. */
+    static String loadError() {
+        return LOADED ? null : loadError;
     }
 
     private WidgetSandboxNative() {}

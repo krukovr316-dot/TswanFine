@@ -1,8 +1,12 @@
 package org.telegram.ui;
 
+import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
@@ -10,12 +14,27 @@ import org.telegram.messenger.R;
 
 import com.th3nekit.finegram.tswan.TswanAppearanceConfig;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 public class LauncherIconController {
-    private static LauncherIcon findByKey(String key) {
-        if (key == null || key.isEmpty()) {
-            return null;
+    private static final String ALIAS_PREFIX = "com.tswan.fine.";
+    private static final LauncherIcon[] ICONS = LauncherIcon.values();
+    private static final List<LauncherIcon> SELECTABLE_ICONS;
+
+    static {
+        ArrayList<LauncherIcon> selectable = new ArrayList<>(ICONS.length);
+        for (LauncherIcon icon : ICONS) {
+            if (icon.tswanSelectable && icon.replacement == null) {
+                selectable.add(icon);
+            }
         }
-        for (LauncherIcon icon : LauncherIcon.values()) {
+        SELECTABLE_ICONS = Collections.unmodifiableList(selectable);
+    }
+
+    private static LauncherIcon findByKey(String key) {
+        for (LauncherIcon icon : ICONS) {
             if (icon.key.equals(key)) {
                 return icon;
             }
@@ -23,96 +42,114 @@ public class LauncherIconController {
         return null;
     }
 
-    public static void tryFixLauncherIconIfNeeded() {
-        try {
-            Context ctx = ApplicationLoader.applicationContext;
-            if (ctx == null) {
-                return;
+    // A removed alias can leave the app without a launcher entry before its next manual start.
+    public static final class UpdateReceiver extends BroadcastReceiver {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent != null && Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) {
+                changeIcon(context, null);
             }
-
-            String storedKey = null;
-            try {
-                storedKey = TswanAppearanceConfig.getSelectedLauncherIcon();
-            } catch (Throwable ignored) {
-            }
-            LauncherIcon storedIcon = findByKey(storedKey);
-
-            boolean hasEnabledAlias = false;
-            for (LauncherIcon icon : LauncherIcon.values()) {
-                if (isEnabled(icon)) {
-                    hasEnabledAlias = true;
-                    break;
-                }
-            }
-
-            if (storedIcon == null || !hasEnabledAlias) {
-                try {
-                    TswanAppearanceConfig.setSelectedLauncherIcon(LauncherIcon.DEFAULT_ICON.key);
-                } catch (Throwable ignored) {
-                }
-                setIcon(LauncherIcon.DEFAULT_ICON);
-            }
-        } catch (Throwable ignored) {
         }
+    }
+
+    public static void tryFixLauncherIconIfNeeded() {
+        changeIcon(ApplicationLoader.applicationContext, null);
+    }
+
+    // Query only this package's launchers, leaving call shortcuts and non-launcher aliases alone.
+    private static List<LauncherIcon> enabledAliases(Context context) {
+        Intent intent = new Intent(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_LAUNCHER)
+                .setPackage(context.getPackageName());
+        List<LauncherIcon> enabled = new ArrayList<>(1);
+        for (ResolveInfo result : context.getPackageManager().queryIntentActivities(intent, 0)) {
+            ActivityInfo activity = result.activityInfo;
+            if (activity != null && context.getPackageName().equals(activity.packageName)
+                    && activity.name != null && activity.name.startsWith(ALIAS_PREFIX)) {
+                LauncherIcon icon = findByKey(activity.name.substring(ALIAS_PREFIX.length()));
+                if (icon != null) {
+                    enabled.add(icon);
+                }
+            }
+        }
+        return enabled;
     }
 
     public static boolean isEnabled(LauncherIcon icon) {
         if (icon == null) {
             return false;
         }
-        try {
-            Context ctx = ApplicationLoader.applicationContext;
-            if (ctx == null) {
-                return icon == LauncherIcon.DEFAULT_ICON;
-            }
-            int i = ctx.getPackageManager().getComponentEnabledSetting(icon.getComponentName(ctx));
-            return i == PackageManager.COMPONENT_ENABLED_STATE_ENABLED || i == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && icon == LauncherIcon.DEFAULT_ICON;
-        } catch (Throwable e) {
-            FileLog.e(e);
-            return icon == LauncherIcon.DEFAULT_ICON;
-        }
-    }
-
-    public static void setIcon(LauncherIcon icon) {
-        if (icon == null) {
-            return;
-        }
-        try {
-            Context ctx = ApplicationLoader.applicationContext;
-            if (ctx == null) {
-                return;
-            }
-            PackageManager pm = ctx.getPackageManager();
+        Context context = ApplicationLoader.applicationContext;
+        if (context != null) {
             try {
-                pm.setComponentEnabledSetting(icon.getComponentName(ctx), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
-            } catch (Throwable e) {
+                int state = context.getPackageManager().getComponentEnabledSetting(icon.getComponentName(context));
+                return state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                        || (state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && icon == LauncherIcon.DEFAULT_ICON);
+            } catch (RuntimeException e) {
                 FileLog.e(e);
             }
-            for (LauncherIcon i : LauncherIcon.values()) {
-                if (i == icon) {
-                    continue;
+        }
+        return icon == LauncherIcon.DEFAULT_ICON;
+    }
+
+    public static boolean setIcon(LauncherIcon icon) {
+        return icon != null && changeIcon(ApplicationLoader.applicationContext, icon);
+    }
+
+    // Startup repair and user selections can run on different threads.
+    private static synchronized boolean changeIcon(Context context, LauncherIcon requested) {
+        if (context == null) {
+            return false;
+        }
+        try {
+            List<LauncherIcon> enabled = enabledAliases(context);
+            LauncherIcon stored = null;
+            try {
+                stored = findByKey(TswanAppearanceConfig.getSelectedLauncherIcon());
+            } catch (RuntimeException e) {
+                FileLog.e(e);
+                if (requested == null && !enabled.isEmpty()) {
+                    return true;
                 }
+            }
+            LauncherIcon target = requested;
+            if (target == null) {
+                if (stored == null) {
+                    target = LauncherIcon.DEFAULT_ICON;
+                } else {
+                    target = enabled.size() == 1 ? enabled.get(0) : stored;
+                }
+            }
+
+            // Enable first. If the package manager rejects it, keep the previous working entry.
+            PackageManager pm = context.getPackageManager();
+            if (!enabled.contains(target)) {
+                pm.setComponentEnabledSetting(target.getComponentName(context),
+                        PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
+            }
+            if (stored != target) {
                 try {
-                    pm.setComponentEnabledSetting(i.getComponentName(ctx), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
-                } catch (Throwable e) {
+                    TswanAppearanceConfig.setSelectedLauncherIcon(target.key);
+                } catch (RuntimeException e) {
                     FileLog.e(e);
                 }
             }
-            try {
-                TswanAppearanceConfig.setSelectedLauncherIcon(icon.key);
-            } catch (Throwable e) {
-                FileLog.e(e);
+            for (LauncherIcon previous : enabled) {
+                if (previous != target) {
+                    pm.setComponentEnabledSetting(previous.getComponentName(context),
+                            PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+                }
             }
-        } catch (Throwable e) {
+            return true;
+        } catch (RuntimeException e) {
             FileLog.e(e);
+            return false;
         }
     }
 
     public enum LauncherIcon {
         DEFAULT_ICON("FG_Icon_Default", R.drawable.tswan_v2_bg_obsidian_core, R.drawable.tswan_v2_fg_obsidian_core, R.string.TswanAppIcon_ObsidianCore, false, R.mipmap.icon_launcher_finegram, true, "Obsidian Core"),
         CRIMSON_LIQUID_GLASS("TswanIcon_CrimsonLiquidGlass", R.drawable.tswan_v2_bg_crimson_liquid_glass, R.drawable.tswan_v2_fg_crimson_liquid_glass, R.string.TswanAppIcon_CrimsonLiquidGlass, false, R.mipmap.icon_launcher_tswan_crimson_liquid_glass, true, "Liquid Glass"),
-        NEON_BLOOD_RING("TswanIcon_NeonBloodRing", R.drawable.tswan_v2_bg_neon_blood_ring, R.drawable.tswan_v2_fg_neon_blood_ring, R.string.TswanAppIcon_NeonBloodRing, false, R.mipmap.icon_launcher_tswan_neon_blood_ring, true, "Blood Ring"),
-        SCARLET_CYBER("TswanIcon_ScarletCyber", R.drawable.tswan_v2_bg_scarlet_cyber, R.drawable.tswan_v2_fg_scarlet_cyber, R.string.TswanAppIcon_ScarletCyber, false, R.mipmap.icon_launcher_tswan_scarlet_cyber, true, "Scarlet Cyber"),
         RUBY_ECLIPSE("TswanIcon_RubyEclipse", R.drawable.tswan_v2_bg_ruby_eclipse, R.drawable.tswan_v2_fg_ruby_eclipse, R.string.TswanAppIcon_RubyEclipse, false, R.mipmap.icon_launcher_tswan_ruby_eclipse, true, "Ruby Eclipse"),
         INVERTED_CRIMSON("TswanIcon_InvertedCrimson", R.drawable.tswan_v2_bg_inverted_crimson, R.drawable.tswan_v2_fg_inverted_crimson, R.string.TswanAppIcon_InvertedCrimson, false, R.mipmap.icon_launcher_tswan_inverted_crimson, true, "Inverted Red"),
         DOUBLE_NEON("TswanIcon_DoubleNeon", R.drawable.tswan_v2_bg_double_neon, R.drawable.tswan_v2_fg_double_neon, R.string.TswanAppIcon_DoubleNeon, false, R.mipmap.icon_launcher_tswan_double_neon, true, "Double Neon"),
@@ -145,24 +182,28 @@ public class LauncherIconController {
         MIDNIGHT_MAGENTA("TswanIcon_MidnightMagenta", R.drawable.tswan_v2_bg_midnight_magenta, R.drawable.tswan_v2_fg_midnight_magenta, R.string.TswanAppIcon_MidnightMagenta, false, R.mipmap.icon_launcher_tswan_midnight_magenta, true, "Midnight Magenta"),
         MIDNIGHT_CORAL("TswanIcon_MidnightCoral", R.drawable.tswan_v2_bg_midnight_coral, R.drawable.tswan_v2_fg_midnight_coral, R.string.TswanAppIcon_MidnightCoral, false, R.mipmap.icon_launcher_tswan_midnight_coral, true, "Midnight Coral"),
         MIDNIGHT_ICE("TswanIcon_MidnightIce", R.drawable.tswan_v2_bg_midnight_ice, R.drawable.tswan_v2_fg_midnight_ice, R.string.TswanAppIcon_MidnightIce, false, R.mipmap.icon_launcher_tswan_midnight_ice, true, "Midnight Ice"),
-        CYAN_CYBER("TswanIcon_CyanCyber", R.drawable.tswan_v2_bg_cyan_cyber, R.drawable.tswan_v2_fg_cyan_cyber, R.string.TswanAppIcon_CyanCyber, false, R.mipmap.icon_launcher_tswan_cyan_cyber, true, "Cyan Cyber"),
-        LIME_CYBER("TswanIcon_LimeCyber", R.drawable.tswan_v2_bg_lime_cyber, R.drawable.tswan_v2_fg_lime_cyber, R.string.TswanAppIcon_LimeCyber, false, R.mipmap.icon_launcher_tswan_lime_cyber, true, "Lime Cyber"),
-        GOLD_CYBER("TswanIcon_GoldCyber", R.drawable.tswan_v2_bg_gold_cyber, R.drawable.tswan_v2_fg_gold_cyber, R.string.TswanAppIcon_GoldCyber, false, R.mipmap.icon_launcher_tswan_gold_cyber, true, "Gold Cyber"),
         SAPPHIRE_ECLIPSE("TswanIcon_SapphireEclipse", R.drawable.tswan_v2_bg_sapphire_eclipse, R.drawable.tswan_v2_fg_sapphire_eclipse, R.string.TswanAppIcon_SapphireEclipse, false, R.mipmap.icon_launcher_tswan_sapphire_eclipse, true, "Sapphire Eclipse"),
-        EMERALD_ECLIPSE("TswanIcon_EmeraldEclipse", R.drawable.tswan_v2_bg_emerald_eclipse, R.drawable.tswan_v2_fg_emerald_eclipse, R.string.TswanAppIcon_EmeraldEclipse, false, R.mipmap.icon_launcher_tswan_emerald_eclipse, true, "Emerald Eclipse"),
-        AMETHYST_ECLIPSE("TswanIcon_AmethystEclipse", R.drawable.tswan_v2_bg_amethyst_eclipse, R.drawable.tswan_v2_fg_amethyst_eclipse, R.string.TswanAppIcon_AmethystEclipse, false, R.mipmap.icon_launcher_tswan_amethyst_eclipse, true, "Amethyst Eclipse"),
-        DOUBLE_CYAN("TswanIcon_DoubleCyan", R.drawable.tswan_v2_bg_double_cyan, R.drawable.tswan_v2_fg_double_cyan, R.string.TswanAppIcon_DoubleCyan, false, R.mipmap.icon_launcher_tswan_double_cyan, true, "Double Cyan"),
-        DOUBLE_VIOLET("TswanIcon_DoubleViolet", R.drawable.tswan_v2_bg_double_violet, R.drawable.tswan_v2_fg_double_violet, R.string.TswanAppIcon_DoubleViolet, false, R.mipmap.icon_launcher_tswan_double_violet, true, "Double Violet"),
-        DOUBLE_LIME("TswanIcon_DoubleLime", R.drawable.tswan_v2_bg_double_lime, R.drawable.tswan_v2_fg_double_lime, R.string.TswanAppIcon_DoubleLime, false, R.mipmap.icon_launcher_tswan_double_lime, true, "Double Lime"),
         PLASMA_VIOLET("TswanIcon_PlasmaViolet", R.drawable.tswan_v2_bg_plasma_violet, R.drawable.tswan_v2_fg_plasma_violet, R.string.TswanAppIcon_PlasmaViolet, false, R.mipmap.icon_launcher_tswan_plasma_violet, true, "Plasma Violet"),
         FROST_CORE("TswanIcon_FrostCore", R.drawable.tswan_v2_bg_frost_core, R.drawable.tswan_v2_fg_frost_core, R.string.TswanAppIcon_FrostCore, false, R.mipmap.icon_launcher_tswan_frost_core, true, "Frost Core"),
         SOLAR_GOLD("TswanIcon_SolarGold", R.drawable.tswan_v2_bg_solar_gold, R.drawable.tswan_v2_fg_solar_gold, R.string.TswanAppIcon_SolarGold, false, R.mipmap.icon_launcher_tswan_solar_gold, true, "Solar Gold"),
-        GLASS_CUBE_CYAN("TswanIcon_GlassCubeCyan", R.drawable.tswan_v2_bg_glass_cube_cyan, R.drawable.tswan_v2_fg_glass_cube_cyan, R.string.TswanAppIcon_GlassCubeCyan, false, R.mipmap.icon_launcher_tswan_glass_cube_cyan, true, "Glass Cube Cyan"),
-        GLASS_CUBE_VIOLET("TswanIcon_GlassCubeViolet", R.drawable.tswan_v2_bg_glass_cube_violet, R.drawable.tswan_v2_fg_glass_cube_violet, R.string.TswanAppIcon_GlassCubeViolet, false, R.mipmap.icon_launcher_tswan_glass_cube_violet, true, "Glass Cube Violet"),
-        GLASS_CUBE_EMERALD("TswanIcon_GlassCubeEmerald", R.drawable.tswan_v2_bg_glass_cube_emerald, R.drawable.tswan_v2_fg_glass_cube_emerald, R.string.TswanAppIcon_GlassCubeEmerald, false, R.mipmap.icon_launcher_tswan_glass_cube_emerald, true, "Glass Cube Emerald"),
-        SYNTHWAVE_CYAN("TswanIcon_SynthwaveCyan", R.drawable.tswan_v2_bg_synthwave_cyan, R.drawable.tswan_v2_fg_synthwave_cyan, R.string.TswanAppIcon_SynthwaveCyan, false, R.mipmap.icon_launcher_tswan_synthwave_cyan, true, "Synthwave Cyan"),
         SYNTHWAVE_VIOLET("TswanIcon_SynthwaveViolet", R.drawable.tswan_v2_bg_synthwave_violet, R.drawable.tswan_v2_fg_synthwave_violet, R.string.TswanAppIcon_SynthwaveViolet, false, R.mipmap.icon_launcher_tswan_synthwave_violet, true, "Synthwave Violet"),
-        LASER_GOLD("TswanIcon_LaserGold", R.drawable.tswan_v2_bg_laser_gold, R.drawable.tswan_v2_fg_laser_gold, R.string.TswanAppIcon_LaserGold, false, R.mipmap.icon_launcher_tswan_laser_gold, true, "Laser Gold");
+        LASER_GOLD("TswanIcon_LaserGold", R.drawable.tswan_v2_bg_laser_gold, R.drawable.tswan_v2_fg_laser_gold, R.string.TswanAppIcon_LaserGold, false, R.mipmap.icon_launcher_tswan_laser_gold, true, "Laser Gold"),
+        LIQUID_TITANIUM("TswanIcon_LiquidTitanium", R.drawable.tswan_v2_bg_liquid_titanium, R.drawable.tswan_v2_fg_liquid_titanium, R.string.TswanAppIcon_LiquidTitanium, false, R.mipmap.icon_launcher_tswan_liquid_titanium, true, "Liquid Titanium"),
+        CHROME_COBALT("TswanIcon_ChromeCobalt", R.drawable.tswan_v2_bg_chrome_cobalt, R.drawable.tswan_v2_fg_chrome_cobalt, R.string.TswanAppIcon_ChromeCobalt, false, R.mipmap.icon_launcher_tswan_chrome_cobalt, true, "Chrome Cobalt"),
+        CHROME_EMERALD("TswanIcon_ChromeEmerald", R.drawable.tswan_v2_bg_chrome_emerald, R.drawable.tswan_v2_fg_chrome_emerald, R.string.TswanAppIcon_ChromeEmerald, false, R.mipmap.icon_launcher_tswan_chrome_emerald, true, "Chrome Emerald"),
+        ROSE_CHROME("TswanIcon_RoseChrome", R.drawable.tswan_v2_bg_rose_chrome, R.drawable.tswan_v2_fg_rose_chrome, R.string.TswanAppIcon_RoseChrome, false, R.mipmap.icon_launcher_tswan_rose_chrome, true, "Rose Chrome"),
+        PRISM_AURORA("TswanIcon_PrismAurora", R.drawable.tswan_v2_bg_prism_aurora, R.drawable.tswan_v2_fg_prism_aurora, R.string.TswanAppIcon_PrismAurora, false, R.mipmap.icon_launcher_tswan_prism_aurora, true, "Prism Aurora"),
+        CRYSTAL_SAPPHIRE("TswanIcon_CrystalSapphire", R.drawable.tswan_v2_bg_crystal_sapphire, R.drawable.tswan_v2_fg_crystal_sapphire, R.string.TswanAppIcon_CrystalSapphire, false, R.mipmap.icon_launcher_tswan_crystal_sapphire, true, "Crystal Sapphire"),
+        AMETHYST_PRISM("TswanIcon_AmethystPrism", R.drawable.tswan_v2_bg_amethyst_prism, R.drawable.tswan_v2_fg_amethyst_prism, R.string.TswanAppIcon_AmethystPrism, false, R.mipmap.icon_launcher_tswan_amethyst_prism, true, "Amethyst Prism"),
+        DIAMOND_FROST("TswanIcon_DiamondFrost", R.drawable.tswan_v2_bg_diamond_frost, R.drawable.tswan_v2_fg_diamond_frost, R.string.TswanAppIcon_DiamondFrost, false, R.mipmap.icon_launcher_tswan_diamond_frost, true, "Diamond Frost"),
+        NEBULA_ROSE("TswanIcon_NebulaRose", R.drawable.tswan_v2_bg_nebula_rose, R.drawable.tswan_v2_fg_nebula_rose, R.string.TswanAppIcon_NebulaRose, false, R.mipmap.icon_launcher_tswan_nebula_rose, true, "Nebula Rose"),
+        COSMIC_TEAL("TswanIcon_CosmicTeal", R.drawable.tswan_v2_bg_cosmic_teal, R.drawable.tswan_v2_fg_cosmic_teal, R.string.TswanAppIcon_CosmicTeal, false, R.mipmap.icon_launcher_tswan_cosmic_teal, true, "Cosmic Teal"),
+        ECLIPSE_GOLD("TswanIcon_EclipseGold", R.drawable.tswan_v2_bg_eclipse_gold, R.drawable.tswan_v2_fg_eclipse_gold, R.string.TswanAppIcon_EclipseGold, false, R.mipmap.icon_launcher_tswan_eclipse_gold, true, "Eclipse Gold"),
+        NOVA_CRIMSON("TswanIcon_NovaCrimson", R.drawable.tswan_v2_bg_nova_crimson, R.drawable.tswan_v2_fg_nova_crimson, R.string.TswanAppIcon_NovaCrimson, false, R.mipmap.icon_launcher_tswan_nova_crimson, true, "Nova Crimson"),
+        OBSIDIAN_SAPPHIRE("TswanIcon_ObsidianSapphire", R.drawable.tswan_v2_bg_obsidian_sapphire, R.drawable.tswan_v2_fg_obsidian_sapphire, R.string.TswanAppIcon_ObsidianSapphire, false, R.mipmap.icon_launcher_tswan_obsidian_sapphire, true, "Obsidian Sapphire"),
+        VELVET_EMERALD("TswanIcon_VelvetEmerald", R.drawable.tswan_v2_bg_velvet_emerald, R.drawable.tswan_v2_fg_velvet_emerald, R.string.TswanAppIcon_VelvetEmerald, false, R.mipmap.icon_launcher_tswan_velvet_emerald, true, "Velvet Emerald"),
+        AMBER_GLOSS("TswanIcon_AmberGloss", R.drawable.tswan_v2_bg_amber_gloss, R.drawable.tswan_v2_fg_amber_gloss, R.string.TswanAppIcon_AmberGloss, false, R.mipmap.icon_launcher_tswan_amber_gloss, true, "Amber Gloss"),
+        CYBER_PEARL("TswanIcon_CyberPearl", R.drawable.tswan_v2_bg_cyber_pearl, R.drawable.tswan_v2_fg_cyber_pearl, R.string.TswanAppIcon_CyberPearl, false, R.mipmap.icon_launcher_tswan_cyber_pearl, true, "Cyber Pearl");
 
         public final String key;
         public final int background;
@@ -178,7 +219,7 @@ public class LauncherIconController {
 
         public ComponentName getComponentName(Context ctx) {
             if (componentName == null) {
-                componentName = new ComponentName(ctx.getPackageName(), "com.tswan.fine." + key);
+                componentName = new ComponentName(ctx.getPackageName(), ALIAS_PREFIX + key);
             }
             return componentName;
         }
@@ -217,20 +258,29 @@ public class LauncherIconController {
         }
     }
 
-    public static java.util.List<LauncherIcon> getTswanSelectableIcons() {
-        java.util.ArrayList<LauncherIcon> out = new java.util.ArrayList<>();
-        for (LauncherIcon icon : LauncherIcon.values()) {
-            if (icon.tswanSelectable && icon.replacement == null) {
-                out.add(icon);
-            }
-        }
-        return out;
+    public static List<LauncherIcon> getTswanSelectableIcons() {
+        return SELECTABLE_ICONS;
     }
 
     public static LauncherIcon getCurrentEnabledIcon() {
-        for (LauncherIcon icon : LauncherIcon.values()) {
-            if (isEnabled(icon)) {
-                return icon.replacement != null ? icon.replacement : icon;
+        try {
+            LauncherIcon preferred = findByKey(TswanAppearanceConfig.getSelectedLauncherIcon());
+            if (isEnabled(preferred)) {
+                return preferred;
+            }
+        } catch (RuntimeException e) {
+            FileLog.e(e);
+        }
+        Context context = ApplicationLoader.applicationContext;
+        if (context != null) {
+            try {
+                List<LauncherIcon> enabled = enabledAliases(context);
+                if (!enabled.isEmpty()) {
+                    LauncherIcon icon = enabled.get(0);
+                    return icon.replacement != null ? icon.replacement : icon;
+                }
+            } catch (RuntimeException e) {
+                FileLog.e(e);
             }
         }
         return LauncherIcon.DEFAULT_ICON;

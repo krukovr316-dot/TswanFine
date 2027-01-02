@@ -117,24 +117,6 @@ public class BaseCGPreferencesEntry extends UniversalFragment {
                 }
                 super.dispatchDraw(canvas);
             }
-
-            @Override
-            public void drawBlurRect(Canvas canvas, float y, Rect rectTmp, Paint blurScrimPaint, boolean top) {
-                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !SharedConfig.chatBlurEnabled() || iBlur3SourceGlassFrosted == null) {
-                    canvas.drawRect(rectTmp, blurScrimPaint);
-                    return;
-                }
-
-                canvas.save();
-                canvas.translate(0, -y);
-                iBlur3SourceGlassFrosted.draw(canvas, rectTmp.left, rectTmp.top + y, rectTmp.right, rectTmp.bottom + y);
-                canvas.restore();
-
-                final int oldScrimAlpha = blurScrimPaint.getAlpha();
-                blurScrimPaint.setAlpha(ChatActivity.ACTION_BAR_BLUR_ALPHA);
-                canvas.drawRect(rectTmp, blurScrimPaint);
-                blurScrimPaint.setAlpha(oldScrimAlpha);
-            }
         };
         contentView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
 
@@ -175,7 +157,17 @@ public class BaseCGPreferencesEntry extends UniversalFragment {
                 var top = actionBarContainer.getHeight();
                 AndroidUtilities.rectTmp2.set(0, 0, getMeasuredWidth(), top);
                 blurScrimPaint.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
-                contentView.drawBlurRect(canvas, 0, AndroidUtilities.rectTmp2, blurScrimPaint, true);
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !SharedConfig.chatBlurEnabled() || iBlur3SourceGlassFrosted == null) {
+                    canvas.drawRect(AndroidUtilities.rectTmp2, blurScrimPaint);
+                } else {
+                    canvas.save();
+                    iBlur3SourceGlassFrosted.draw(canvas, AndroidUtilities.rectTmp2.left, AndroidUtilities.rectTmp2.top, AndroidUtilities.rectTmp2.right, AndroidUtilities.rectTmp2.bottom);
+                    canvas.restore();
+                    final int oldScrimAlpha = blurScrimPaint.getAlpha();
+                    blurScrimPaint.setAlpha(ChatActivity.ACTION_BAR_BLUR_ALPHA);
+                    canvas.drawRect(AndroidUtilities.rectTmp2, blurScrimPaint);
+                    blurScrimPaint.setAlpha(oldScrimAlpha);
+                }
                 edgePaint.setColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueText));
                 edgePaint.setAlpha(Theme.isCurrentThemeDark() ? 44 : 26);
                 canvas.drawRect(AndroidUtilities.dp(16), top - AndroidUtilities.dpf2(0.75f), getMeasuredWidth() - AndroidUtilities.dp(16), top, edgePaint);

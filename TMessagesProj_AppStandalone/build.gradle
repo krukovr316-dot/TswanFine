@@ -10,6 +10,7 @@ import java.time.format.DateTimeFormatter
 apply plugin: 'com.android.application'
 apply plugin: 'io.github.valacuz.proguard-dictionary-generator'
 apply plugin: 'org.telegram.build-app-plugin'
+apply plugin: 'org.telegram.tl-methods'
 
 configurations {
     compile.exclude module: 'support-v4'

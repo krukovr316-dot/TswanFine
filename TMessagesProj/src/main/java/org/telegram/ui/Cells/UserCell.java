@@ -46,6 +46,7 @@ import org.telegram.messenger.browser.Browser;
 import org.telegram.messenger.utils.DrawableUtils;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.SimpleTextView;
 import org.telegram.ui.ActionBar.Theme;
@@ -127,10 +128,10 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
         @Override
         public void onLongPress() {
             BaseFragment fragment = LaunchActivity.getLastFragment();
-            TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(dialogId);
+            TLGen_User user = MessagesController.getInstance(currentAccount).getUser(dialogId);
 
             if (fragment != null && storyParams != null && storyParams.child != null && user != null) {
-                TLRPC.UserFull userInfo = fragment.getMessagesController().getUserFull(user.id);
+                TLGen_UserFull userInfo = fragment.getMessagesController().getUserFull(user.id);
                 showContactItems(fragment, storyParams.child, user, userInfo);
             }
         }
@@ -217,10 +218,10 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
         if (allowLongPress) {
             avatarImageView.setOnLongClickListener(v -> {
                 BaseFragment fragment = LaunchActivity.getLastFragment();
-                TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(dialogId);
+                TLGen_User user = MessagesController.getInstance(currentAccount).getUser(dialogId);
 
                 if (fragment != null && user != null) {
-                    TLRPC.UserFull userInfo = fragment.getMessagesController().getUserFull(user.id);
+                    TLGen_UserFull userInfo = fragment.getMessagesController().getUserFull(user.id);
                     showContactItems(fragment, v, user, userInfo);
                 }
                 return true;
@@ -484,18 +485,18 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
         if (DialogObject.isEncryptedDialog(exception.did)) {
             TLRPC.EncryptedChat encryptedChat = MessagesController.getInstance(currentAccount).getEncryptedChat(DialogObject.getEncryptedChatId(exception.did));
             if (encryptedChat != null) {
-                TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(encryptedChat.user_id);
+                TLGen_User user = MessagesController.getInstance(currentAccount).getUser(encryptedChat.user_id);
                 if (user != null) {
                     setData(user, encryptedChat, name, text, 0, false);
                 }
             }
         } else if (DialogObject.isUserDialog(exception.did)) {
-            TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(exception.did);
+            TLGen_User user = MessagesController.getInstance(currentAccount).getUser(exception.did);
             if (user != null) {
                 setData(user, null, name, text, 0, divider);
             }
         } else {
-            TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-exception.did);
+            TLGen_Chat chat = MessagesController.getInstance(currentAccount).getChat(-exception.did);
             if (chat != null) {
                 setData(chat, null, name, text, 0, divider);
             }
@@ -583,18 +584,18 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
     public void update(int mask) {
         TLRPC.FileLocation photo = null;
         String newName = null;
-        TLRPC.User currentUser = null;
-        TLRPC.Chat currentChat = null;
+        TLGen_User currentUser = null;
+        TLGen_Chat currentChat = null;
         dialogId = 0;
         isCommunity = false;
-        if (currentObject instanceof TLRPC.User) {
-            currentUser = (TLRPC.User) currentObject;
+        if (currentObject instanceof TLGen_User) {
+            currentUser = (TLGen_User) currentObject;
             if (currentUser.photo != null) {
                 photo = currentUser.photo.photo_small;
             }
             dialogId = currentUser.id;
-        } else if (currentObject instanceof TLRPC.Chat) {
-            currentChat = (TLRPC.Chat) currentObject;
+        } else if (currentObject instanceof TLGen_Chat) {
+            currentChat = (TLGen_Chat) currentObject;
             if (currentChat.photo != null) {
                 photo = currentChat.photo.photo_small;
             }
@@ -953,7 +954,7 @@ if (mutualView != null) {
         }
         long id = item.dialogId;
         if (id > 0) {
-            final TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(id);
+            final TLGen_User user = MessagesController.getInstance(currentAccount).getUser(id);
             final String username = UserObject.getPublicUsername(user);
             if (user != null) {
                 String status;
@@ -969,7 +970,7 @@ if (mutualView != null) {
                 setData(user, null, status, 0, divider);
             }
         } else {
-            TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-id);
+            TLGen_Chat chat = MessagesController.getInstance(currentAccount).getChat(-id);
             if (chat != null) {
                 String status;
                 if (chat.participants_count != 0) {
@@ -1026,7 +1027,7 @@ if (mutualView != null) {
         this.joinDate = joinDate;
     }
 
-    private void showContactItems(BaseFragment fragment, View view, TLRPC.User user, TLRPC.UserFull userInfo) {
+    private void showContactItems(BaseFragment fragment, View view, TLGen_User user, TLGen_UserFull userInfo) {
         boolean showCallActions = !(fragment instanceof ProfileActivity) && (user.phone != null || userInfo != null && userInfo.video_calls_available);
         ItemOptions.makeOptions(fragment, view)
                 .add(R.drawable.msg_discussion, getString(R.string.SendMessage),

@@ -15,6 +15,7 @@ import org.json.JSONObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -135,18 +136,50 @@ public class UpdateHelper extends BaseRemoteHelper {
         return 0;
     }
 
+    private static final java.util.WeakHashMap<TLGen_help_AppUpdate_appUpdate, String> BUILD_FLAVORS = new java.util.WeakHashMap<>();
+    private static final java.util.WeakHashMap<TLGen_help_AppUpdate_appUpdate, String> RELEASE_DATES = new java.util.WeakHashMap<>();
+
+    public static String getBuildFlavor(TLGen_help_AppUpdate_appUpdate update) {
+        if (update == null) return "";
+        synchronized (BUILD_FLAVORS) {
+            String v = BUILD_FLAVORS.get(update);
+            return v != null ? v : "";
+        }
+    }
+
+    public static void setBuildFlavor(TLGen_help_AppUpdate_appUpdate update, String value) {
+        if (update == null) return;
+        synchronized (BUILD_FLAVORS) {
+            if (value == null) BUILD_FLAVORS.remove(update); else BUILD_FLAVORS.put(update, value);
+        }
+    }
+
+    public static String getReleaseDate(TLGen_help_AppUpdate_appUpdate update) {
+        if (update == null) return "";
+        synchronized (RELEASE_DATES) {
+            String v = RELEASE_DATES.get(update);
+            return v != null ? v : "";
+        }
+    }
+
+    public static void setReleaseDate(TLGen_help_AppUpdate_appUpdate update, String value) {
+        if (update == null) return;
+        synchronized (RELEASE_DATES) {
+            if (value == null) RELEASE_DATES.remove(update); else RELEASE_DATES.put(update, value);
+        }
+    }
+
     private void getNewVersionMessagesCallback(Delegate delegate, Update json, HashMap<String, Integer> metadataIds, TLObject metadataResponse, HashMap<String, Integer> updateIds, TLObject updateResponse) {
-        var update = new TLRPC.TL_help_appUpdate();
-        update.build_flavor = json.build_flavor;
-        update.release_date = json.release_date;
+        var update = new TLGen_help_AppUpdate_appUpdate();
+        setBuildFlavor(update, json.build_flavor);
+        setReleaseDate(update, json.release_date);
         update.version = json.version;
         update.can_not_skip = json.canNotSkip;
         if (json.url != null) {
             update.url = json.url;
-            update.flags |= 4;
         }
 
-        if (metadataResponse instanceof TLRPC.messages_Messages res) {
+        if (metadataResponse instanceof TLGen_messages_Messages res) {
             getMessagesController().removeDeletedMessagesFromArray(BaseRemoteHelper.getMetadataChannelID(), res.messages);
 
             var messages = new HashMap<Integer, TLRPC.Message>();
@@ -159,7 +192,6 @@ public class UpdateHelper extends BaseRemoteHelper {
                     var sticker = messages.get(metadataIds.get("sticker"));
                     if (sticker != null && sticker.media != null) {
                         update.sticker = sticker.media.document;
-                        update.flags |= 8;
                     }
                 }
 
@@ -173,7 +205,7 @@ public class UpdateHelper extends BaseRemoteHelper {
             }
         }
 
-        if (updateResponse instanceof TLRPC.messages_Messages res) {
+        if (updateResponse instanceof TLGen_messages_Messages res) {
             getMessagesController().removeDeletedMessagesFromArray(BaseRemoteHelper.getUpdateChannelID(), res.messages);
 
             var messages = new HashMap<Integer, TLRPC.Message>();
@@ -185,7 +217,6 @@ public class UpdateHelper extends BaseRemoteHelper {
                 var file = messages.get(updateIds.get("document"));
                 if (file != null && file.media != null) {
                     update.document = file.media.document;
-                    update.flags |= 2;
                 }
             }
         }
@@ -250,9 +281,9 @@ public class UpdateHelper extends BaseRemoteHelper {
                             return;
                         }
 
-                        TLRPC.TL_channels_getMessages req = new TLRPC.TL_channels_getMessages();
+                        TLMethod_channels_getMessages req = new TLMethod_channels_getMessages();
                         req.channel = inputChannel;
-                        req.id = new ArrayList<>(metadataChannelIds.values());
+                        req.id = org.telegram.messenger.MessagesController.getInputMessages(new ArrayList<>(metadataChannelIds.values()));
 
                         getConnectionsManager().sendRequest(req, (res, err) -> {
                             metadataResponse.set(res);
@@ -274,9 +305,9 @@ public class UpdateHelper extends BaseRemoteHelper {
                             return;
                         }
 
-                        TLRPC.TL_channels_getMessages req = new TLRPC.TL_channels_getMessages();
+                        TLMethod_channels_getMessages req = new TLMethod_channels_getMessages();
                         req.channel = inputChannel;
-                        req.id = new ArrayList<>(updateChannelIds.values());
+                        req.id = org.telegram.messenger.MessagesController.getInputMessages(new ArrayList<>(updateChannelIds.values()));
 
                         getConnectionsManager().sendRequest(req, (res, err) -> {
                             updateResponse.set(res);
@@ -290,27 +321,27 @@ public class UpdateHelper extends BaseRemoteHelper {
     protected void getInputChannelWithFallback(
             long channelId,
             String username,
-            Utilities.Callback<TLRPC.InputChannel> callback
+            Utilities.Callback<TLGen_InputChannel> callback
     ) {
-        TLRPC.InputChannel channel = getMessagesController().getInputChannel(channelId);
+        TLGen_InputChannel channel = getMessagesController().getInputChannel(channelId);
 
         if (channel != null && channel.access_hash != 0) {
             callback.run(channel);
             return;
         }
 
-        TLRPC.TL_contacts_resolveUsername req = new TLRPC.TL_contacts_resolveUsername();
+        TLMethod_contacts_resolveUsername req = new TLMethod_contacts_resolveUsername();
         req.username = username;
 
         getConnectionsManager().sendRequest(req, (res, err) -> {
-            if (err == null && res instanceof TLRPC.TL_contacts_resolvedPeer resolvedPeer && !resolvedPeer.chats.isEmpty()) {
+            if (err == null && res instanceof TLGen_contacts_ResolvedPeer resolvedPeer && !resolvedPeer.chats.isEmpty()) {
                 getMessagesController().putUsers(resolvedPeer.users, false);
                 getMessagesController().putChats(resolvedPeer.chats, false);
                 getMessagesStorage().putUsersAndChats(resolvedPeer.users, resolvedPeer.chats, false, true);
 
-                TLRPC.Chat chat = resolvedPeer.chats.get(0);
+                TLGen_Chat chat = resolvedPeer.chats.get(0);
 
-                TLRPC.TL_inputChannel inputChannel = new TLRPC.TL_inputChannel();
+                TLGen_InputChannel_inputChannel inputChannel = new TLGen_InputChannel_inputChannel();
                 inputChannel.channel_id = chat.id;
                 inputChannel.access_hash = chat.access_hash;
 
@@ -352,11 +383,11 @@ public class UpdateHelper extends BaseRemoteHelper {
         });
     }
 
-    public static TLRPC.TL_help_appUpdate toAppUpdate(FGClientUpdates.Update update) {
-        final TLRPC.TL_help_appUpdate result = new TLRPC.TL_help_appUpdate();
+    public static TLGen_help_AppUpdate_appUpdate toAppUpdate(FGClientUpdates.Update update) {
+        final TLGen_help_AppUpdate_appUpdate result = new TLGen_help_AppUpdate_appUpdate();
         result.version = update.version;
-        result.build_flavor = update.flavor;
-        result.release_date = update.date;
+        setBuildFlavor(result, update.flavor);
+        setReleaseDate(result, update.date);
         result.can_not_skip = update.canNotSkip;
         result.text = update.changelog;
         result.entities = new ArrayList<>();
@@ -365,7 +396,6 @@ public class UpdateHelper extends BaseRemoteHelper {
                 : com.th3nekit.finegram.misc.Constants.FG_APKS_CHANNEL_URL;
         if (!channel.isEmpty()) {
             result.url = channel;
-            result.flags |= 4;
         }
         return result;
     }

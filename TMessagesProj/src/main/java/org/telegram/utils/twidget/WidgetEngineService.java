@@ -64,9 +64,6 @@ public class WidgetEngineService extends Service {
     public static final String EXTRA_SHARED = "shared";
 
 
-    private static final int THREADS_PER_SESSION = 5, THREADS_AHEAD = 1;
-
-
     public static boolean isEngineProcess() {
         if (Build.VERSION.SDK_INT >= 28 && android.os.Process.isIsolated()) return true;
         String name = processName;
@@ -89,7 +86,8 @@ public class WidgetEngineService extends Service {
         @Override
         public long create(byte[] html, byte[] theme, float width, float density, int cpuMultiplier, byte[] locale,
                 byte[] storage, byte[] sdk, byte[] stoppedLabel, boolean visible, IWidgetEngineCallback callback) {
-
+            // Never without the library or the filter: the client reads these messages (WidgetRemoteEngine) and asks no more.
+            if (!WidgetSandboxNative.available()) throw new IllegalStateException(noLibrary());
             if (unfiltered) throw new IllegalStateException(NO_FILTER);
             long start = SystemClock.uptimeMillis();
             String key = resources(assets(getAssets()));
@@ -162,7 +160,7 @@ public class WidgetEngineService extends Service {
 
         @Override
         public void warmup() {
-            if (unfiltered) return;
+            if (unfiltered || !WidgetSandboxNative.available()) return;
             long start = SystemClock.uptimeMillis();
             try {
                 String key = resources(assets(getAssets()));
@@ -182,6 +180,8 @@ public class WidgetEngineService extends Service {
 
         @Override
         public void files(IBinder gate) {
+            // The bind's first call on every Android version: the client learns here that this process has no library.
+            if (!WidgetSandboxNative.available()) throw new IllegalStateException(noLibrary());
             if (unfiltered || Build.VERSION.SDK_INT < 29) return;
             fileGate(gate);
 
@@ -190,7 +190,7 @@ public class WidgetEngineService extends Service {
 
         @Override
         public void debug(boolean conformance, boolean attackScan, byte[] limits) {
-            if (!org.telegram.messenger.BuildConfig.DEBUG_PRIVATE_VERSION) return;
+            if (!org.telegram.messenger.BuildConfig.DEBUG_PRIVATE_VERSION || !WidgetSandboxNative.available()) return;
             WidgetSandboxNative.conformance(conformance);
             WidgetSandboxNative.attackScan(attackScan);
             WidgetSandboxNative.limits(limits);
@@ -203,7 +203,18 @@ public class WidgetEngineService extends Service {
 
     private static final boolean SECCOMP_AUDIT_PRIVATE = false;
 
+    /**
+     * What files() and create() fail with in a process whose libtwidget.so did not load, followed by the loader's
+     * error: an install whose native library directory lacks it (the client's own library loads from the APK there,
+     * NativeLoader, which an isolated process cannot do). The client starts no more processes while the app runs.
+     */
+    static final String NO_LIBRARY = "Widget engine: libtwidget did not load";
 
+    private static String noLibrary() {
+        return NO_LIBRARY + ": " + WidgetSandboxNative.loadError();
+    }
+
+    /** What create() fails with in a process that has no filter. */
     static final String NO_FILTER = "Widget engine: no seccomp filter on this device";
 
     private static volatile boolean unfiltered;
@@ -277,14 +288,16 @@ public class WidgetEngineService extends Service {
     private static long createdAt, libraryMs;
 
     private static boolean filterDone;
-
+    // A process of one widget's: it ends itself when the client unbinds.
     private static volatile boolean noThreads;
 
     @Override
     public void onCreate() {
         super.onCreate();
         createdAt = SystemClock.uptimeMillis();
-        if (!WidgetSandboxNative.available()) throw new IllegalStateException("libtwidget is missing");
+        // Not thrown here: a service that fails its onCreate is a crash, and the client would start it again. Without
+        // the library the process answers every bind with NO_LIBRARY instead.
+        if (!WidgetSandboxNative.available()) Log.e(TAG, noLibrary());
         libraryMs = SystemClock.uptimeMillis() - createdAt;
     }
 
@@ -293,7 +306,9 @@ public class WidgetEngineService extends Service {
 
 
         if (org.telegram.messenger.BuildConfig.DEBUG_PRIVATE_VERSION && intent.getBooleanExtra("noFilter", false)) unfiltered = true;
-
+        // No library, no filter (it is the library's): files() and create() refuse, so no widget code runs here.
+        if (!WidgetSandboxNative.available()) return engine;
+        // Before Android 10 every widget runs in the one process; from 10 the client says so where it does.
         String[] probes = null;
         if (org.telegram.messenger.BuildConfig.DEBUG_PRIVATE_VERSION) {
 
@@ -307,13 +322,17 @@ public class WidgetEngineService extends Service {
 
     @Override
     public boolean onUnbind(Intent intent) {
-
-
+        // The client is gone, and the system kills an isolated process it no longer binds. A process of one widget's ends
+        // itself first, at once, rather than going through the service's stop.
         if (noThreads) exitNow(0);
         return false;
     }
 
-
+    /**
+     * The bundles, then the seccomp filter, before the binder that every session comes through is handed out: everything
+     * widget code could reach runs under the filter. Sessions start their threads under it as they need them, in a
+     * process of one widget's (not `shared`) as in a shared one.
+     */
     private static synchronized void filter(boolean shared, String[] probes, AssetManager assets) {
         if (filterDone) return;
         filterDone = true;
@@ -333,9 +352,12 @@ public class WidgetEngineService extends Service {
 
         android.os.Debug.getNativeHeapAllocatedSize();
         long bundles = SystemClock.uptimeMillis() - start;
-        int reserved = shared ? 0 : WidgetSandboxNative.reserveThreads(SESSIONS_PER_PROCESS * THREADS_PER_SESSION + THREADS_AHEAD);
-        long threads = SystemClock.uptimeMillis() - start - bundles;
-        int seccomp = installSeccomp(SECCOMP_ENFORCE && !(SECCOMP_AUDIT_PRIVATE && verbose), verbose, shared, Build.VERSION.SDK_INT);
+        long threads = 0;
+        // Threads may start after the filter in every engine process, not only the shared one: vendor frameworks start
+        // their own in an app process (per binder request, on a process state change) and do not survive a refusal,
+        // and a session starts its own as it needs them. Only bionic's thread start passes; a new process, exec and
+        // clone3 stay refused.
+        int seccomp = installSeccomp(SECCOMP_ENFORCE && !(SECCOMP_AUDIT_PRIVATE && verbose), verbose, true, Build.VERSION.SDK_INT);
         if (seccomp == 0) {
             selfTestProbes = probes;
 
@@ -353,8 +375,8 @@ public class WidgetEngineService extends Service {
             return;
         }
         if (verbose) Log.i(TAG, "engine up: " + (Build.VERSION.SDK_INT >= 24 ? createdAt - android.os.Process.getStartUptimeMillis() : -1)
-                + " ms from fork to onCreate, library " + libraryMs + " ms, bundles " + bundles + " ms, " + (shared ? "shared, threads as needed"
-                : reserved + " session threads in " + threads + " ms") + ", seccomp " + (SystemClock.uptimeMillis() - start - bundles - threads)
+                + " ms from fork to onCreate, library " + libraryMs + " ms, bundles " + bundles + " ms, " + (shared ? "shared" : "one widget's")
+                + ", threads as needed, seccomp " + (SystemClock.uptimeMillis() - start - bundles - threads)
                 + " ms" + (resources != null ? ", bundles from the app zygote" : ""));
     }
 

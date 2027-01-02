@@ -12,6 +12,7 @@ import com.th3nekit.finegram.core.FinegramLogger
 import com.th3nekit.finegram.plugins.api.PluginEvents
 import org.telegram.tgnet.TLObject
 import org.telegram.tgnet.TLRPC
+import org.telegram.tlgen.*;
 
 object FGPluginsDispatcher {
 
@@ -199,7 +200,7 @@ object FGPluginsDispatcher {
     fun onAppStop() = onAppEvent("app_stop")
 
     @JvmStatic
-    fun onUpdates(account: Int, updates: MutableList<TLRPC.Update?>?) {
+    fun onUpdates(account: Int, updates: MutableList<TLGen_Update?>?) {
         if (updates.isNullOrEmpty() || !namesActive && dexListeners.isEmpty()) return
         val listeners = dexSubscribers()
         val module = if (namesActive) FGPluginsController.runtimeOrNull() else null
@@ -234,7 +235,7 @@ object FGPluginsDispatcher {
             }
             when {
                 answer.cancel -> updates.removeAt(index)
-                answer.replacement is TLRPC.Update -> {
+                answer.replacement is TLGen_Update -> {
                     updates[index] = answer.replacement
                     index++
                 }

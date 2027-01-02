@@ -11,10 +11,7 @@
     <string name="FG_NY_Header_Main">Chat list</string>
     <string name="FG_NY_Header_Chats">Chats</string>
     <string name="FG_NY_Garland">Garland</string>
-    <string name="FG_NY_Garland_Desc">Lights along the header twinkle in waves. Tap a bulb to make it flash</string>
-    <string name="FG_NY_Countdown">Countdown</string>
-    <string name="FG_NY_Countdown_Desc">On December 31 a sign on the garland counts down to midnight. Fireworks at 00:00</string>
-    <string name="FG_NY_Countdown_Sign">TO NEW YEAR</string>
+    <string name="FG_NY_Garland_Desc">Use the same lights at the top and on the chat bar. Choose a style in Design.</string>
     <string name="FG_NY_Frost">Frost on glass</string>
     <string name="FG_NY_Frost_Desc">Frost patterns along the chat list header. They melt under your finger and grow back</string>
     <string name="FG_NY_Star">Online star</string>

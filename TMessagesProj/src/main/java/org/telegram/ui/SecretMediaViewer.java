@@ -91,6 +91,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.utils.WindowVisibilityManager;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.SimpleTextView;
 import org.telegram.ui.ActionBar.Theme;
@@ -1251,7 +1252,99 @@ public class SecretMediaViewer implements NotificationCenter.NotificationCenterD
     }
 
     private void onLinkLongPress(ClickableSpan link, TextView widget, Runnable onDismiss) {
-
+//        int timestamp = -1;
+//        BottomSheet.Builder builder = new BottomSheet.Builder(parentActivity, false, resourcesProvider, 0xff1C2229);
+//        if (link.getURL().startsWith("video?")) {
+//            try {
+//                String timestampStr = link.getURL().substring(link.getURL().indexOf('?') + 1);
+//                timestamp = Integer.parseInt(timestampStr);
+//            } catch (Throwable ignore) {
+//
+//            }
+//        }
+//        if (timestamp >= 0) {
+//            builder.setTitle(AndroidUtilities.formatDuration(timestamp, false));
+//        } else {
+//            builder.setTitle(link.getURL());
+//        }
+//        final int finalTimestamp = timestamp;
+//        builder.setItems(new CharSequence[]{LocaleController.getString(R.string.Open), LocaleController.getString(R.string.Copy)}, (dialog, which) -> {
+//            if (which == 0) {
+//                onLinkClick(link, widget);
+//            } else if (which == 1) {
+//                String url1 = link.getURL();
+//                boolean tel = false;
+//                if (url1.startsWith("mailto:")) {
+//                    url1 = url1.substring(7);
+//                } else if (url1.startsWith("tel:")) {
+//                    url1 = url1.substring(4);
+//                    tel = true;
+//                } else if (finalTimestamp >= 0) {
+//                    if (currentMessageObject != null && !currentMessageObject.scheduled) {
+//                        MessageObject messageObject1 = currentMessageObject;
+//                        boolean isMedia = currentMessageObject.isVideo() || currentMessageObject.isRoundVideo() || currentMessageObject.isVoice() || currentMessageObject.isMusic();
+//                        if (!isMedia && currentMessageObject.replyMessageObject != null) {
+//                            messageObject1 = currentMessageObject.replyMessageObject;
+//                        }
+//                        long dialogId = messageObject1.getDialogId();
+//                        int messageId = messageObject1.getId();
+//
+//                        if (messageObject1.messageOwner.fwd_from != null) {
+//                            if (messageObject1.messageOwner.fwd_from.saved_from_peer != null) {
+//                                dialogId = MessageObject.getPeerId(messageObject1.messageOwner.fwd_from.saved_from_peer);
+//                                messageId = messageObject1.messageOwner.fwd_from.saved_from_msg_id;
+//                            } else if (messageObject1.messageOwner.fwd_from.from_id != null) {
+//                                dialogId = MessageObject.getPeerId(messageObject1.messageOwner.fwd_from.from_id);
+//                                messageId = messageObject1.messageOwner.fwd_from.channel_post;
+//                            }
+//                        }
+//
+//                        if (DialogObject.isChatDialog(dialogId)) {
+//                            TLGen_Chat currentChat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
+//                            String username = ChatObject.getPublicUsername(currentChat);
+//                            if (username != null) {
+//                                url1 = "https://t.me/" + username + "/" + messageId + "?t=" + finalTimestamp;
+//                            }
+//                        } else {
+//                            TLGen_User user = MessagesController.getInstance(currentAccount).getUser(dialogId);
+//                            String username = UserObject.getPublicUsername(user);
+//                            if (user != null && username != null) {
+//                                url1 = "https://t.me/" + username + "/" + messageId + "?t=" + finalTimestamp;
+//                            }
+//                        }
+//                    }
+//                }
+//                AndroidUtilities.addToClipboard(url1);
+//                String bulletinMessage;
+//                if (tel) {
+//                    bulletinMessage = LocaleController.getString(R.string.PhoneCopied);
+//                } else if (url1.startsWith("#")) {
+//                    bulletinMessage = LocaleController.getString(R.string.HashtagCopied);
+//                } else if (url1.startsWith("@")) {
+//                    bulletinMessage = LocaleController.getString(R.string.UsernameCopied);
+//                } else {
+//                    bulletinMessage = LocaleController.getString(R.string.LinkCopied);
+//                }
+//                if (AndroidUtilities.shouldShowClipboardToast()) {
+//                    BulletinFactory.of(containerView, resourcesProvider).createSimpleBulletin(R.raw.voip_invite, bulletinMessage).show();
+//                }
+//            }
+//        });
+//        builder.setOnPreDismissListener(di -> onDismiss.run());
+//        BottomSheet bottomSheet = builder.create();
+//        bottomSheet.scrollNavBar = true;
+//        bottomSheet.show();
+//        try {
+//            containerView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+//        } catch (Exception ignore) {}
+//        bottomSheet.setItemColor(0,0xffffffff, 0xffffffff);
+//        bottomSheet.setItemColor(1,0xffffffff, 0xffffffff);
+//        bottomSheet.setBackgroundColor(0xff1C2229);
+//        bottomSheet.setTitleColor(0xff8A8A8A);
+//        bottomSheet.setCalcMandatoryInsets(true);
+//        AndroidUtilities.setNavigationBarColor(bottomSheet.getWindow(), 0xff1C2229, false);
+//        AndroidUtilities.setLightNavigationBar(bottomSheet.getWindow(), false);
+//        bottomSheet.scrollNavBar = true;
     }
 
     private boolean playButtonShown;

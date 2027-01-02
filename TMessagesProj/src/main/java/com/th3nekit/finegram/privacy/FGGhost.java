@@ -11,8 +11,8 @@ import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_account;
-import org.telegram.tgnet.tl.TL_stories;
+import org.telegram.tgnet.TLEnumObject;
+import org.telegram.tlgen.*;
 
 import com.th3nekit.finegram.core.configs.FinegramPrivacyConfig;
 
@@ -142,7 +142,7 @@ public final class FGGhost {
             if (!org.telegram.messenger.UserConfig.getInstance(account).isClientActivated()) {
                 return;
             }
-            final TL_account.updateStatus offline = new TL_account.updateStatus();
+            final TLMethod_account_updateStatus offline = new TLMethod_account_updateStatus();
             offline.offline = true;
             ConnectionsManager.getInstance(account).sendRequest(offline, (response, error) -> {});
         } catch (Throwable ignored) {
@@ -243,9 +243,9 @@ public final class FGGhost {
 
         if (!on()) return PASS;
 
-        if (request instanceof TL_account.updateStatus) {
+        if (request instanceof TLMethod_account_updateStatus) {
             if (FinegramPrivacyConfig.INSTANCE.getGhostHideOnline()
-                    && !((TL_account.updateStatus) request).offline) {
+                    && !((TLMethod_account_updateStatus) request).offline) {
                 return DROP;
             }
             return PASS;
@@ -265,8 +265,8 @@ public final class FGGhost {
     }
 
     public static void allowAttentionRead(TLObject request) {
-        if (request instanceof TLRPC.TL_messages_readMessageContents
-                || request instanceof TLRPC.TL_channels_readMessageContents) {
+        if (request instanceof TLMethod_messages_readMessageContents
+                || request instanceof TLMethod_channels_readMessageContents) {
             attentionReads.add(request);
         }
     }
@@ -280,35 +280,35 @@ public final class FGGhost {
     public static void amend(TLObject request) {
         if (request == null || !on()) return;
         if (FinegramPrivacyConfig.INSTANCE.getGhostHideOnline()
-                && request instanceof TL_account.updateStatus) {
-            ((TL_account.updateStatus) request).offline = true;
+                && request instanceof TLMethod_account_updateStatus) {
+            ((TLMethod_account_updateStatus) request).offline = true;
         }
     }
 
     public static TLObject fakeAnswer(TLObject request) {
-        if (request instanceof TL_stories.TL_stories_readStories) {
+        if (request instanceof TLMethod_stories_readStories) {
             return new org.telegram.tgnet.Vector<>(org.telegram.tgnet.Vector.Int::TLDeserialize);
         }
-        if (request instanceof TL_stories.TL_stories_incrementStoryViews
-                || request instanceof TL_account.updateStatus
+        if (request instanceof TLMethod_stories_incrementStoryViews
+                || request instanceof TLMethod_account_updateStatus
                 || isTyping(request)
-                || request instanceof TLRPC.TL_channels_readHistory
-                || request instanceof TLRPC.TL_channels_readMessageContents
-                || request instanceof TLRPC.TL_messages_readEncryptedHistory
-                || request instanceof TLRPC.TL_messages_readDiscussion
-                || request instanceof TLRPC.TL_messages_readSavedHistory) {
-            return new TLRPC.TL_boolTrue();
+                || request instanceof TLMethod_channels_readHistory
+                || request instanceof TLMethod_channels_readMessageContents
+                || request instanceof TLMethod_messages_readEncryptedHistory
+                || request instanceof TLMethod_messages_readDiscussion
+                || request instanceof TLMethod_messages_readSavedHistory) {
+            return new TLEnumObject<>(TLGen_Bool.boolTrue);
         }
-        if (request instanceof TLRPC.TL_messages_readHistory
-                || request instanceof TLRPC.TL_messages_readMessageContents) {
-            TLRPC.TL_messages_affectedMessages affected = new TLRPC.TL_messages_affectedMessages();
+        if (request instanceof TLMethod_messages_readHistory
+                || request instanceof TLMethod_messages_readMessageContents) {
+            TLGen_messages_AffectedMessages affected = new TLGen_messages_AffectedMessages();
             affected.pts = -1;
             affected.pts_count = 0;
             return affected;
         }
-        if (request instanceof TLRPC.TL_messages_readMentions
-                || request instanceof TLRPC.TL_messages_readReactions) {
-            TLRPC.TL_messages_affectedHistory affected = new TLRPC.TL_messages_affectedHistory();
+        if (request instanceof TLMethod_messages_readMentions
+                || request instanceof TLMethod_messages_readReactions) {
+            TLGen_messages_AffectedHistory affected = new TLGen_messages_AffectedHistory();
             affected.pts = -1;
             affected.pts_count = 0;
             return affected;
@@ -334,33 +334,33 @@ public final class FGGhost {
                 dialogId = peerId(r.peer);
                 topMsgId = extractTopMsgId(r.reply_to);
                 replyCandidate = r.schedule_date == 0;
-            } else if (request instanceof TLRPC.TL_messages_sendMultiMedia) {
-                TLRPC.TL_messages_sendMultiMedia r = (TLRPC.TL_messages_sendMultiMedia) request;
+            } else if (request instanceof TLMethod_messages_sendMultiMedia) {
+                TLMethod_messages_sendMultiMedia r = (TLMethod_messages_sendMultiMedia) request;
                 dialogId = peerId(r.peer);
                 topMsgId = extractTopMsgId(r.reply_to);
                 replyCandidate = r.schedule_date == 0;
-            } else if (request instanceof TLRPC.TL_messages_forwardMessages) {
-                TLRPC.TL_messages_forwardMessages r = (TLRPC.TL_messages_forwardMessages) request;
+            } else if (request instanceof TLMethod_messages_forwardMessages) {
+                TLMethod_messages_forwardMessages r = (TLMethod_messages_forwardMessages) request;
                 dialogId = peerId(r.to_peer);
                 topMsgId = r.top_msg_id != 0 ? r.top_msg_id : extractTopMsgId(r.reply_to);
                 replyCandidate = r.schedule_date == 0;
-            } else if (request instanceof TLRPC.TL_messages_sendInlineBotResult) {
-                TLRPC.TL_messages_sendInlineBotResult r = (TLRPC.TL_messages_sendInlineBotResult) request;
+            } else if (request instanceof TLMethod_messages_sendInlineBotResult) {
+                TLMethod_messages_sendInlineBotResult r = (TLMethod_messages_sendInlineBotResult) request;
                 dialogId = peerId(r.peer);
                 topMsgId = extractTopMsgId(r.reply_to);
                 replyCandidate = r.schedule_date == 0;
-            } else if (request instanceof TLRPC.TL_messages_sendQuickReplyMessages) {
-                TLRPC.TL_messages_sendQuickReplyMessages r = (TLRPC.TL_messages_sendQuickReplyMessages) request;
+            } else if (request instanceof TLMethod_messages_sendQuickReplyMessages) {
+                TLMethod_messages_sendQuickReplyMessages r = (TLMethod_messages_sendQuickReplyMessages) request;
                 dialogId = peerId(r.peer);
                 replyCandidate = true;
-            } else if (request instanceof TLRPC.TL_messages_sendEncrypted) {
-                TLRPC.TL_messages_sendEncrypted r = (TLRPC.TL_messages_sendEncrypted) request;
+            } else if (request instanceof TLMethod_messages_sendEncrypted) {
+                TLMethod_messages_sendEncrypted r = (TLMethod_messages_sendEncrypted) request;
                 if (r.peer != null) {
                     dialogId = org.telegram.messenger.DialogObject.makeEncryptedDialogId(r.peer.chat_id);
                 }
                 replyCandidate = true;
-            } else if (request instanceof TLRPC.TL_messages_sendEncryptedFile) {
-                TLRPC.TL_messages_sendEncryptedFile r = (TLRPC.TL_messages_sendEncryptedFile) request;
+            } else if (request instanceof TLMethod_messages_sendEncryptedFile) {
+                TLMethod_messages_sendEncryptedFile r = (TLMethod_messages_sendEncryptedFile) request;
                 if (r.peer != null) {
                     dialogId = org.telegram.messenger.DialogObject.makeEncryptedDialogId(r.peer.chat_id);
                 }
@@ -373,9 +373,9 @@ public final class FGGhost {
         return new SendContext(dialogId, topMsgId, true, replyCandidate);
     }
 
-    private static long extractTopMsgId(TLRPC.InputReplyTo replyTo) {
-        if (replyTo instanceof TLRPC.TL_inputReplyToMessage) {
-            return ((TLRPC.TL_inputReplyToMessage) replyTo).top_msg_id;
+    private static long extractTopMsgId(TLGen_InputReplyTo replyTo) {
+        if (replyTo instanceof TLGen_InputReplyTo_inputReplyToMessage) {
+            return ((TLGen_InputReplyTo_inputReplyToMessage) replyTo).top_msg_id;
         }
         return 0;
     }
@@ -467,8 +467,8 @@ public final class FGGhost {
             if (org.telegram.messenger.DialogObject.isEncryptedDialog(dialogId)) {
                 TLRPC.EncryptedChat chat = mc.getEncryptedChat(org.telegram.messenger.DialogObject.getEncryptedChatId(dialogId));
                 if (chat instanceof TLRPC.TL_encryptedChat && chat.auth_key != null && chat.auth_key.length > 1) {
-                    TLRPC.TL_messages_readEncryptedHistory req = new TLRPC.TL_messages_readEncryptedHistory();
-                    req.peer = new TLRPC.TL_inputEncryptedChat();
+                    TLMethod_messages_readEncryptedHistory req = new TLMethod_messages_readEncryptedHistory();
+                    req.peer = new TLGen_InputEncryptedChat();
                     req.peer.chat_id = chat.id;
                     req.peer.access_hash = chat.access_hash;
                     req.max_date = ConnectionsManager.getInstance(account).getCurrentTime();
@@ -477,21 +477,21 @@ public final class FGGhost {
                 }
                 return;
             }
-            final TLRPC.InputPeer inputPeer = mc.getInputPeer(dialogId);
-            if (inputPeer == null || inputPeer instanceof TLRPC.TL_inputPeerEmpty) {
+            final TLGen_InputPeer inputPeer = mc.getInputPeer(dialogId);
+            if (inputPeer == null || inputPeer instanceof TLGen_InputPeer_inputPeerEmpty) {
                 return;
             }
-            final TLRPC.Dialog dialog = mc.dialogs_dict.get(dialogId);
+            final TLGen_Dialog dialog = mc.dialogs_dict.get(dialogId);
             final int maxId = dialog != null && dialog.top_message > 0 ? dialog.top_message : 0;
-            final TLObject req;
+            final org.telegram.tgnet.TLMethod<?> req;
             if (topMsgId != 0 && !mc.isForum(dialogId)) {
-                TLRPC.TL_messages_readDiscussion d = new TLRPC.TL_messages_readDiscussion();
+                TLMethod_messages_readDiscussion d = new TLMethod_messages_readDiscussion();
                 d.peer = inputPeer;
                 d.msg_id = (int) topMsgId;
                 d.read_max_id = maxId;
                 req = d;
-            } else if (inputPeer instanceof TLRPC.TL_inputPeerChannel) {
-                TLRPC.TL_channels_readHistory ch = new TLRPC.TL_channels_readHistory();
+            } else if (inputPeer instanceof TLGen_InputPeer_inputPeerChannel) {
+                TLMethod_channels_readHistory ch = new TLMethod_channels_readHistory();
                 ch.channel = mc.getInputChannel(-dialogId);
                 if (ch.channel == null) {
                     return;
@@ -499,15 +499,15 @@ public final class FGGhost {
                 ch.max_id = maxId;
                 req = ch;
             } else {
-                TLRPC.TL_messages_readHistory rh = new TLRPC.TL_messages_readHistory();
+                TLMethod_messages_readHistory rh = new TLMethod_messages_readHistory();
                 rh.peer = inputPeer;
                 rh.max_id = maxId;
                 req = rh;
             }
             allowReplyRead(req);
             ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> {
-                if (error == null && response instanceof TLRPC.TL_messages_affectedMessages) {
-                    TLRPC.TL_messages_affectedMessages res = (TLRPC.TL_messages_affectedMessages) response;
+                if (error == null && response instanceof TLGen_messages_AffectedMessages) {
+                    TLGen_messages_AffectedMessages res = (TLGen_messages_AffectedMessages) response;
                     mc.processNewDifferenceParams(-1, res.pts, -1, res.pts_count);
                 }
             });
@@ -517,53 +517,53 @@ public final class FGGhost {
 
     private static long peerOf(TLObject request) {
         try {
-            if (request instanceof TLRPC.TL_messages_readHistory) {
-                return peerId(((TLRPC.TL_messages_readHistory) request).peer);
+            if (request instanceof TLMethod_messages_readHistory) {
+                return peerId(((TLMethod_messages_readHistory) request).peer);
             }
-            if (request instanceof TLRPC.TL_messages_readSavedHistory) {
-                final TLRPC.TL_messages_readSavedHistory typed = (TLRPC.TL_messages_readSavedHistory) request;
+            if (request instanceof TLMethod_messages_readSavedHistory) {
+                final TLMethod_messages_readSavedHistory typed = (TLMethod_messages_readSavedHistory) request;
                 return peerId(typed.parent_peer != null ? typed.parent_peer : typed.peer);
             }
-            if (request instanceof TLRPC.TL_messages_setTyping) {
-                return peerId(((TLRPC.TL_messages_setTyping) request).peer);
+            if (request instanceof TLMethod_messages_setTyping) {
+                return peerId(((TLMethod_messages_setTyping) request).peer);
             }
-            if (request instanceof TLRPC.TL_messages_readEncryptedHistory) {
-                final TLRPC.TL_messages_readEncryptedHistory typed = (TLRPC.TL_messages_readEncryptedHistory) request;
+            if (request instanceof TLMethod_messages_readEncryptedHistory) {
+                final TLMethod_messages_readEncryptedHistory typed = (TLMethod_messages_readEncryptedHistory) request;
                 return typed.peer == null ? 0 : org.telegram.messenger.DialogObject.makeEncryptedDialogId(typed.peer.chat_id);
             }
-            if (request instanceof TLRPC.TL_messages_setEncryptedTyping) {
-                final TLRPC.TL_messages_setEncryptedTyping typed = (TLRPC.TL_messages_setEncryptedTyping) request;
+            if (request instanceof TLMethod_messages_setEncryptedTyping) {
+                final TLMethod_messages_setEncryptedTyping typed = (TLMethod_messages_setEncryptedTyping) request;
                 return typed.peer == null ? 0 : org.telegram.messenger.DialogObject.makeEncryptedDialogId(typed.peer.chat_id);
             }
-            if (request instanceof TLRPC.TL_messages_readMentions) {
-                return peerId(((TLRPC.TL_messages_readMentions) request).peer);
+            if (request instanceof TLMethod_messages_readMentions) {
+                return peerId(((TLMethod_messages_readMentions) request).peer);
             }
-            if (request instanceof TLRPC.TL_messages_readReactions) {
-                return peerId(((TLRPC.TL_messages_readReactions) request).peer);
+            if (request instanceof TLMethod_messages_readReactions) {
+                return peerId(((TLMethod_messages_readReactions) request).peer);
             }
-            if (request instanceof TLRPC.TL_channels_readHistory) {
-                final TLRPC.TL_channels_readHistory typed = (TLRPC.TL_channels_readHistory) request;
+            if (request instanceof TLMethod_channels_readHistory) {
+                final TLMethod_channels_readHistory typed = (TLMethod_channels_readHistory) request;
                 return typed.channel == null ? 0 : -typed.channel.channel_id;
             }
-            if (request instanceof TLRPC.TL_messages_readDiscussion) {
-                return peerId(((TLRPC.TL_messages_readDiscussion) request).peer);
+            if (request instanceof TLMethod_messages_readDiscussion) {
+                return peerId(((TLMethod_messages_readDiscussion) request).peer);
             }
-            if (request instanceof TLRPC.TL_channels_readMessageContents) {
-                final TLRPC.TL_channels_readMessageContents typed = (TLRPC.TL_channels_readMessageContents) request;
+            if (request instanceof TLMethod_channels_readMessageContents) {
+                final TLMethod_channels_readMessageContents typed = (TLMethod_channels_readMessageContents) request;
                 return typed.channel == null ? 0 : -typed.channel.channel_id;
             }
-            if (request instanceof TL_stories.TL_stories_readStories) {
-                return peerId(((TL_stories.TL_stories_readStories) request).peer);
+            if (request instanceof TLMethod_stories_readStories) {
+                return peerId(((TLMethod_stories_readStories) request).peer);
             }
-            if (request instanceof TL_stories.TL_stories_incrementStoryViews) {
-                return peerId(((TL_stories.TL_stories_incrementStoryViews) request).peer);
+            if (request instanceof TLMethod_stories_incrementStoryViews) {
+                return peerId(((TLMethod_stories_incrementStoryViews) request).peer);
             }
         } catch (Throwable ignored) {
         }
         return 0;
     }
 
-    private static long peerId(TLRPC.InputPeer peer) {
+    private static long peerId(TLGen_InputPeer peer) {
         if (peer == null) {
             return 0;
         }
@@ -580,41 +580,41 @@ public final class FGGhost {
     }
 
     private static boolean isReading(TLObject request) {
-        return request instanceof TLRPC.TL_messages_readHistory
-                || request instanceof TLRPC.TL_channels_readHistory
-                || request instanceof TLRPC.TL_messages_readDiscussion
-                || request instanceof TLRPC.TL_messages_readEncryptedHistory
-                || request instanceof TLRPC.TL_channels_readMessageContents
-                || request instanceof TLRPC.TL_messages_readMessageContents
-                || request instanceof TLRPC.TL_messages_readSavedHistory
-                || request instanceof TLRPC.TL_messages_readMentions
-                || request instanceof TLRPC.TL_messages_readReactions;
+        return request instanceof TLMethod_messages_readHistory
+                || request instanceof TLMethod_channels_readHistory
+                || request instanceof TLMethod_messages_readDiscussion
+                || request instanceof TLMethod_messages_readEncryptedHistory
+                || request instanceof TLMethod_channels_readMessageContents
+                || request instanceof TLMethod_messages_readMessageContents
+                || request instanceof TLMethod_messages_readSavedHistory
+                || request instanceof TLMethod_messages_readMentions
+                || request instanceof TLMethod_messages_readReactions;
     }
 
     private static boolean isTyping(TLObject request) {
-        return request instanceof TLRPC.TL_messages_setTyping
-                || request instanceof TLRPC.TL_messages_setEncryptedTyping;
+        return request instanceof TLMethod_messages_setTyping
+                || request instanceof TLMethod_messages_setEncryptedTyping;
     }
 
     private static boolean isStoryView(TLObject request) {
-        return request instanceof TL_stories.TL_stories_readStories
-                || request instanceof TL_stories.TL_stories_incrementStoryViews;
+        return request instanceof TLMethod_stories_readStories
+                || request instanceof TLMethod_stories_incrementStoryViews;
     }
 
     private static boolean isSending(TLObject request) {
         return request instanceof TLRPC.TL_messages_sendMessage
                 || request instanceof TLRPC.TL_messages_sendMedia
-                || request instanceof TLRPC.TL_messages_sendMultiMedia
-                || request instanceof TLRPC.TL_messages_forwardMessages
-                || request instanceof TLRPC.TL_messages_sendInlineBotResult
-                || request instanceof TLRPC.TL_messages_editMessage
-                || request instanceof TLRPC.TL_messages_sendReaction
-                || request instanceof TLRPC.TL_messages_sendScheduledMessages
-                || request instanceof TLRPC.TL_messages_sendEncrypted
-                || request instanceof TLRPC.TL_messages_sendEncryptedFile
+                || request instanceof TLMethod_messages_sendMultiMedia
+                || request instanceof TLMethod_messages_forwardMessages
+                || request instanceof TLMethod_messages_sendInlineBotResult
+                || request instanceof TLMethod_messages_editMessage
+                || request instanceof TLMethod_messages_sendReaction
+                || request instanceof TLMethod_messages_sendScheduledMessages
+                || request instanceof TLMethod_messages_sendEncrypted
+                || request instanceof TLMethod_messages_sendEncryptedFile
                 || request instanceof TLRPC.TL_messages_sendEncryptedMultiMedia
-                || request instanceof TLRPC.TL_messages_sendVote
-                || request instanceof TLRPC.TL_messages_sendQuickReplyMessages
-                || request instanceof TLRPC.TL_messages_sendWebViewData;
+                || request instanceof TLMethod_messages_sendVote
+                || request instanceof TLMethod_messages_sendQuickReplyMessages
+                || request instanceof TLMethod_messages_sendWebViewData;
     }
 }

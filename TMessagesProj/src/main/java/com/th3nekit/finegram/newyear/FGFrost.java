@@ -58,14 +58,17 @@ public final class FGFrost {
         return (edges & edge) != 0;
     }
 
-    public void draw(Canvas canvas, RectF bounds, float radius, float alpha) {
+    public void prepare(RectF bounds) {
         int w = (int) bounds.width(), h = (int) bounds.height();
-        if (w < AndroidUtilities.dp(40) || h < AndroidUtilities.dp(16) || alpha <= 0f) return;
+        if (w < AndroidUtilities.dp(40) || h < AndroidUtilities.dp(16)) return;
         boolean dark = Theme.isCurrentThemeDark();
         if (bitmap == null || bitmapW != w || bitmapH != h || bitmapDark != dark) {
             build(w, h, dark);
         }
-        if (bitmap == null) return;
+    }
+
+    public void draw(Canvas canvas, RectF bounds, float radius, float alpha) {
+        if (bitmap == null || alpha <= 0f) return;
         long now = SystemClock.uptimeMillis();
         canvas.save();
         clip.rewind();
@@ -94,7 +97,7 @@ public final class FGFrost {
         bitmapPaint.setAlpha((int) (255 * alpha));
         canvas.drawBitmap(bitmap, null, dst, bitmapPaint);
         canvas.restore();
-        if (regrowing) host.postInvalidateDelayed(48);
+        if (regrowing) host.postInvalidateDelayed(48, dst.left, dst.top, dst.right, dst.bottom);
     }
 
     public void melt(float x, float y) {
@@ -105,7 +108,7 @@ public final class FGFrost {
         spotY[nextSpot] = y;
         spotAt[nextSpot] = SystemClock.uptimeMillis();
         nextSpot = (nextSpot + 1) % SPOTS;
-        host.invalidate();
+        host.invalidate(0, 0, bitmapW, bitmapH);
     }
 
     public void release() {
@@ -162,7 +165,6 @@ public final class FGFrost {
             if (has(RIGHT) && random.nextFloat() < chance) fern(c, line, random, bw, y, 180 + (random.nextFloat() - 0.5f) * 60, size, 0);
         }
         bitmapPaint.setColorFilter(new PorterDuffColorFilter(dark ? 0xFFDDF1FF : 0xFF8FBCD9, PorterDuff.Mode.SRC_IN));
-        if (bitmap != null) bitmap.recycle();
         bitmap = result;
         bitmapW = w;
         bitmapH = h;

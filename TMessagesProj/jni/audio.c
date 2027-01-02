@@ -614,75 +614,6 @@ static inline void set_bits(uint8_t *bytes, int32_t bitOffset, int32_t value) {
     bytes[1] |= (uint8_t) (bits >> 8);
 }
 
-JNIEXPORT jbyteArray Java_org_telegram_messenger_MediaController_getWaveform2(JNIEnv *env, jclass class, jshortArray array, jint length) {
-
-    jshort *sampleBuffer = (*env)->GetShortArrayElements(env, array, 0);
-    if (sampleBuffer == NULL) {
-        return NULL;
-    }
-
-    const int32_t resultSamples = 100;
-    uint16_t *samples = calloc(resultSamples, sizeof(uint16_t));
-    if (samples == NULL) {
-        (*env)->ReleaseShortArrayElements(env, array, sampleBuffer, JNI_ABORT);
-        return NULL;
-    }
-    uint64_t sampleIndex = 0;
-    uint16_t peakSample = 0;
-    int32_t sampleRate = (int32_t) MAX(1, length / resultSamples);
-    int32_t index = 0;
-
-    for (int32_t i = 0; i < length; i++) {
-        uint16_t sample = (uint16_t) abs(sampleBuffer[i]);
-        if (sample > peakSample) {
-            peakSample = sample;
-        }
-        if (sampleIndex++ % sampleRate == 0) {
-            if (index < resultSamples) {
-                samples[index++] = peakSample;
-            }
-            peakSample = 0;
-        }
-    }
-
-    int64_t sumSamples = 0;
-    for (int32_t i = 0; i < resultSamples; i++) {
-        sumSamples += samples[i];
-    }
-    uint16_t peak = (uint16_t) (sumSamples * 1.8f / resultSamples);
-    if (peak < 2500) {
-        peak = 2500;
-    }
-
-    for (int32_t i = 0; i < resultSamples; i++) {
-        uint16_t sample = (uint16_t) ((int64_t) samples[i]);
-        if (sample > peak) {
-            samples[i] = peak;
-        }
-    }
-
-    (*env)->ReleaseShortArrayElements(env, array, sampleBuffer, JNI_ABORT);
-
-    uint32_t bitstreamLength = resultSamples * 5 / 8 + 1;
-    jbyteArray result = (*env)->NewByteArray(env, bitstreamLength);
-    if (result) {
-        uint8_t *bytes = calloc(bitstreamLength + 4, 1);
-        if (bytes != NULL) {
-            for (int32_t i = 0; i < resultSamples; i++) {
-                int32_t value = MIN(31, abs((int32_t) samples[i]) * 31 / peak);
-                set_bits(bytes, i * 5, value & 31);
-            }
-            (*env)->SetByteArrayRegion(env, result, 0, bitstreamLength, (jbyte *) bytes);
-            free(bytes);
-        } else {
-            result = NULL;
-        }
-    }
-    free(samples);
-    
-    return result;
-}
-
 int16_t *sampleBuffer = NULL;
 
 JNIEXPORT jbyteArray Java_org_telegram_messenger_MediaController_getWaveform(JNIEnv *env, jclass class, jstring path) {
@@ -1197,17 +1128,6 @@ JNIEXPORT jboolean Java_org_telegram_messenger_MediaController_cropOpusFile(JNIE
     int result = cropOpusAudio(srcStr, dstStr, startMs, endMs);
     (*env)->ReleaseStringUTFChars(env, src, srcStr);
     (*env)->ReleaseStringUTFChars(env, dst, dstStr);
-    return result == 1;
-}
-
-JNIEXPORT jboolean Java_org_telegram_messenger_MediaController_joinOpusFiles(JNIEnv* env, jclass class, jstring file1, jstring file2, jstring dest) {
-    const char* file1Str = (*env)->GetStringUTFChars(env, file1, 0);
-    const char* file2Str = (*env)->GetStringUTFChars(env, file2, 0);
-    const char* destStr = (*env)->GetStringUTFChars(env, dest, 0);
-    int result = joinOpusAudios(file1Str, file2Str, destStr);
-    (*env)->ReleaseStringUTFChars(env, file1, file1Str);
-    (*env)->ReleaseStringUTFChars(env, file2, file2Str);
-    (*env)->ReleaseStringUTFChars(env, dest, destStr);
     return result == 1;
 }
 
