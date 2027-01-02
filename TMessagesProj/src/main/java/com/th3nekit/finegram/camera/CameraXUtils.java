@@ -1239,8 +1239,9 @@ public final class CameraXUtils {
     @Nullable
     public static Size getAttachPreviewResolutionSize() {
         Size output = getTargetResolutionSize();
+        // Preview only. ImageCapture and VideoCapture keep their own configured quality.
         int shortSide = output == null
-                ? 1080 : Math.min(1080, Math.min(output.getWidth(), output.getHeight()));
+                ? 720 : Math.min(720, Math.min(output.getWidth(), output.getHeight()));
         int longSide = Math.max(1, Math.round(shortSide * 16f / 9f));
         if ((shortSide & 1) != 0) shortSide++;
         if ((longSide & 1) != 0) longSide++;
@@ -1707,7 +1708,13 @@ public final class CameraXUtils {
     public static Range<Integer> getSupportedTargetFpsRange(
             ProcessCameraProvider provider, CameraSelector selector,
             List<? extends UseCase> useCases) {
-        Range<Integer> requested = getTargetFpsRange();
+        return getSupportedTargetFpsRange(provider, selector, useCases, getTargetFpsRange());
+    }
+
+    @Nullable
+    public static Range<Integer> getSupportedTargetFpsRange(
+            ProcessCameraProvider provider, CameraSelector selector,
+            List<? extends UseCase> useCases, @Nullable Range<Integer> requested) {
         if (requested == null || provider == null || selector == null
                 || useCases == null || useCases.isEmpty()) {
             return null;

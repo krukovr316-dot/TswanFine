@@ -217,11 +217,11 @@
 
         <activity-alias
             android:enabled="false"
-            android:name="com.tswan.fine.TswanIcon_DoubleNeon"
+            android:name="com.tswan.fine.TswanIcon_ObsidianGlass"
             android:targetActivity="org.telegram.ui.LaunchActivity"
             android:label="TswanFine"
-            android:icon="@mipmap/icon_launcher_tswan_double_neon"
-            android:roundIcon="@mipmap/icon_launcher_tswan_double_neon"
+            android:icon="@mipmap/icon_launcher_tswan_obsidian_glass"
+            android:roundIcon="@mipmap/icon_launcher_tswan_obsidian_glass"
             android:exported="true">
 
             <intent-filter>
@@ -251,11 +251,11 @@
 
         <activity-alias
             android:enabled="false"
-            android:name="com.tswan.fine.TswanIcon_CarbonRedStripes"
+            android:name="com.tswan.fine.TswanIcon_AuroraQuartz"
             android:targetActivity="org.telegram.ui.LaunchActivity"
             android:label="TswanFine"
-            android:icon="@mipmap/icon_launcher_tswan_carbon_red_stripes"
-            android:roundIcon="@mipmap/icon_launcher_tswan_carbon_red_stripes"
+            android:icon="@mipmap/icon_launcher_tswan_aurora_quartz"
+            android:roundIcon="@mipmap/icon_launcher_tswan_aurora_quartz"
             android:exported="true">
 
             <intent-filter>
@@ -319,11 +319,11 @@
 
         <activity-alias
             android:enabled="false"
-            android:name="com.tswan.fine.TswanIcon_LaserGrid"
+            android:name="com.tswan.fine.TswanIcon_LiquidGold"
             android:targetActivity="org.telegram.ui.LaunchActivity"
             android:label="TswanFine"
-            android:icon="@mipmap/icon_launcher_tswan_laser_grid"
-            android:roundIcon="@mipmap/icon_launcher_tswan_laser_grid"
+            android:icon="@mipmap/icon_launcher_tswan_liquid_gold"
+            android:roundIcon="@mipmap/icon_launcher_tswan_liquid_gold"
             android:exported="true">
 
             <intent-filter>
@@ -795,11 +795,11 @@
 
         <activity-alias
             android:enabled="false"
-            android:name="com.tswan.fine.TswanIcon_SynthwaveViolet"
+            android:name="com.tswan.fine.TswanIcon_NebulaSapphire"
             android:targetActivity="org.telegram.ui.LaunchActivity"
             android:label="TswanFine"
-            android:icon="@mipmap/icon_launcher_tswan_synthwave_violet"
-            android:roundIcon="@mipmap/icon_launcher_tswan_synthwave_violet"
+            android:icon="@mipmap/icon_launcher_tswan_nebula_sapphire"
+            android:roundIcon="@mipmap/icon_launcher_tswan_nebula_sapphire"
             android:exported="true">
 
             <intent-filter>
@@ -812,11 +812,11 @@
 
         <activity-alias
             android:enabled="false"
-            android:name="com.tswan.fine.TswanIcon_LaserGold"
+            android:name="com.tswan.fine.TswanIcon_FrostedRuby"
             android:targetActivity="org.telegram.ui.LaunchActivity"
             android:label="TswanFine"
-            android:icon="@mipmap/icon_launcher_tswan_laser_gold"
-            android:roundIcon="@mipmap/icon_launcher_tswan_laser_gold"
+            android:icon="@mipmap/icon_launcher_tswan_frosted_ruby"
+            android:roundIcon="@mipmap/icon_launcher_tswan_frosted_ruby"
             android:exported="true">
 
             <intent-filter>

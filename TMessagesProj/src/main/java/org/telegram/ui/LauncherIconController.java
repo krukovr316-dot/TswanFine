@@ -115,6 +115,8 @@ public class LauncherIconController {
             LauncherIcon target = requested;
             if (target == null) {
                 if (stored == null) {
+                    // A removed alias has no component after an upgrade. Repair it even when
+                    // the default alias was explicitly disabled by the previous version.
                     target = LauncherIcon.DEFAULT_ICON;
                 } else {
                     target = enabled.size() == 1 ? enabled.get(0) : stored;
@@ -152,13 +154,13 @@ public class LauncherIconController {
         CRIMSON_LIQUID_GLASS("TswanIcon_CrimsonLiquidGlass", R.drawable.tswan_v2_bg_crimson_liquid_glass, R.drawable.tswan_v2_fg_crimson_liquid_glass, R.string.TswanAppIcon_CrimsonLiquidGlass, false, R.mipmap.icon_launcher_tswan_crimson_liquid_glass, true, "Liquid Glass"),
         RUBY_ECLIPSE("TswanIcon_RubyEclipse", R.drawable.tswan_v2_bg_ruby_eclipse, R.drawable.tswan_v2_fg_ruby_eclipse, R.string.TswanAppIcon_RubyEclipse, false, R.mipmap.icon_launcher_tswan_ruby_eclipse, true, "Ruby Eclipse"),
         INVERTED_CRIMSON("TswanIcon_InvertedCrimson", R.drawable.tswan_v2_bg_inverted_crimson, R.drawable.tswan_v2_fg_inverted_crimson, R.string.TswanAppIcon_InvertedCrimson, false, R.mipmap.icon_launcher_tswan_inverted_crimson, true, "Inverted Red"),
-        DOUBLE_NEON("TswanIcon_DoubleNeon", R.drawable.tswan_v2_bg_double_neon, R.drawable.tswan_v2_fg_double_neon, R.string.TswanAppIcon_DoubleNeon, false, R.mipmap.icon_launcher_tswan_double_neon, true, "Double Neon"),
+        OBSIDIAN_GLASS("TswanIcon_ObsidianGlass", R.drawable.tswan_v2_bg_obsidian_glass, R.drawable.tswan_v2_fg_obsidian_glass, R.string.TswanAppIcon_ObsidianGlass, false, R.mipmap.icon_launcher_tswan_obsidian_glass, true, "Obsidian Glass"),
         DARK_VELVET("TswanIcon_DarkVelvet", R.drawable.tswan_v2_bg_dark_velvet, R.drawable.tswan_v2_fg_dark_velvet, R.string.TswanAppIcon_DarkVelvet, false, R.mipmap.icon_launcher_tswan_dark_velvet, true, "Dark Velvet"),
-        CARBON_RED_STRIPES("TswanIcon_CarbonRedStripes", R.drawable.tswan_v2_bg_carbon_red_stripes, R.drawable.tswan_v2_fg_carbon_red_stripes, R.string.TswanAppIcon_CarbonRedStripes, false, R.mipmap.icon_launcher_tswan_carbon_red_stripes, true, "Carbon Red"),
+        AURORA_QUARTZ("TswanIcon_AuroraQuartz", R.drawable.tswan_v2_bg_aurora_quartz, R.drawable.tswan_v2_fg_aurora_quartz, R.string.TswanAppIcon_AuroraQuartz, false, R.mipmap.icon_launcher_tswan_aurora_quartz, true, "Aurora Quartz"),
         MOLTEN_MAGMA("TswanIcon_MoltenMagma", R.drawable.tswan_v2_bg_molten_magma, R.drawable.tswan_v2_fg_molten_magma, R.string.TswanAppIcon_MoltenMagma, false, R.mipmap.icon_launcher_tswan_molten_magma, true, "Molten Magma"),
         MINIMAL_AMOLED_RED("TswanIcon_MinimalAmoledRed", R.drawable.tswan_v2_bg_minimal_amoled_red, R.drawable.tswan_v2_fg_minimal_amoled_red, R.string.TswanAppIcon_MinimalAmoledRed, false, R.mipmap.icon_launcher_tswan_minimal_amoled_red, true, "AMOLED Red"),
         GLASS_CUBE_RED("TswanIcon_GlassCubeRed", R.drawable.tswan_v2_bg_glass_cube_red, R.drawable.tswan_v2_fg_glass_cube_red, R.string.TswanAppIcon_GlassCubeRed, false, R.mipmap.icon_launcher_tswan_glass_cube_red, true, "Glass Cube"),
-        LASER_GRID("TswanIcon_LaserGrid", R.drawable.tswan_v2_bg_laser_grid, R.drawable.tswan_v2_fg_laser_grid, R.string.TswanAppIcon_LaserGrid, false, R.mipmap.icon_launcher_tswan_laser_grid, true, "Laser Grid"),
+        LIQUID_GOLD("TswanIcon_LiquidGold", R.drawable.tswan_v2_bg_liquid_gold, R.drawable.tswan_v2_fg_liquid_gold, R.string.TswanAppIcon_LiquidGold, false, R.mipmap.icon_launcher_tswan_liquid_gold, true, "Liquid Gold"),
         STEALTH_PHANTOM("TswanIcon_StealthPhantom", R.drawable.tswan_v2_bg_stealth_phantom, R.drawable.tswan_v2_fg_stealth_phantom, R.string.TswanAppIcon_StealthPhantom, false, R.mipmap.icon_launcher_tswan_stealth_phantom, true, "Stealth"),
         CHROME_CRIMSON("TswanIcon_ChromeCrimson", R.drawable.tswan_v2_bg_chrome_crimson, R.drawable.tswan_v2_fg_chrome_crimson, R.string.TswanAppIcon_ChromeCrimson, false, R.mipmap.icon_launcher_tswan_chrome_crimson, true, "Chrome Red"),
         WINTER_CRIMSON("TswanIcon_WinterCrimson", R.drawable.tswan_v2_bg_winter_crimson, R.drawable.tswan_v2_fg_winter_crimson, R.string.TswanAppIcon_WinterCrimson, false, R.mipmap.icon_launcher_tswan_winter_crimson, true, "Winter Red"),
@@ -186,8 +188,8 @@ public class LauncherIconController {
         PLASMA_VIOLET("TswanIcon_PlasmaViolet", R.drawable.tswan_v2_bg_plasma_violet, R.drawable.tswan_v2_fg_plasma_violet, R.string.TswanAppIcon_PlasmaViolet, false, R.mipmap.icon_launcher_tswan_plasma_violet, true, "Plasma Violet"),
         FROST_CORE("TswanIcon_FrostCore", R.drawable.tswan_v2_bg_frost_core, R.drawable.tswan_v2_fg_frost_core, R.string.TswanAppIcon_FrostCore, false, R.mipmap.icon_launcher_tswan_frost_core, true, "Frost Core"),
         SOLAR_GOLD("TswanIcon_SolarGold", R.drawable.tswan_v2_bg_solar_gold, R.drawable.tswan_v2_fg_solar_gold, R.string.TswanAppIcon_SolarGold, false, R.mipmap.icon_launcher_tswan_solar_gold, true, "Solar Gold"),
-        SYNTHWAVE_VIOLET("TswanIcon_SynthwaveViolet", R.drawable.tswan_v2_bg_synthwave_violet, R.drawable.tswan_v2_fg_synthwave_violet, R.string.TswanAppIcon_SynthwaveViolet, false, R.mipmap.icon_launcher_tswan_synthwave_violet, true, "Synthwave Violet"),
-        LASER_GOLD("TswanIcon_LaserGold", R.drawable.tswan_v2_bg_laser_gold, R.drawable.tswan_v2_fg_laser_gold, R.string.TswanAppIcon_LaserGold, false, R.mipmap.icon_launcher_tswan_laser_gold, true, "Laser Gold"),
+        NEBULA_SAPPHIRE("TswanIcon_NebulaSapphire", R.drawable.tswan_v2_bg_nebula_sapphire, R.drawable.tswan_v2_fg_nebula_sapphire, R.string.TswanAppIcon_NebulaSapphire, false, R.mipmap.icon_launcher_tswan_nebula_sapphire, true, "Nebula Sapphire"),
+        FROSTED_RUBY("TswanIcon_FrostedRuby", R.drawable.tswan_v2_bg_frosted_ruby, R.drawable.tswan_v2_fg_frosted_ruby, R.string.TswanAppIcon_FrostedRuby, false, R.mipmap.icon_launcher_tswan_frosted_ruby, true, "Frosted Ruby"),
         LIQUID_TITANIUM("TswanIcon_LiquidTitanium", R.drawable.tswan_v2_bg_liquid_titanium, R.drawable.tswan_v2_fg_liquid_titanium, R.string.TswanAppIcon_LiquidTitanium, false, R.mipmap.icon_launcher_tswan_liquid_titanium, true, "Liquid Titanium"),
         CHROME_COBALT("TswanIcon_ChromeCobalt", R.drawable.tswan_v2_bg_chrome_cobalt, R.drawable.tswan_v2_fg_chrome_cobalt, R.string.TswanAppIcon_ChromeCobalt, false, R.mipmap.icon_launcher_tswan_chrome_cobalt, true, "Chrome Cobalt"),
         CHROME_EMERALD("TswanIcon_ChromeEmerald", R.drawable.tswan_v2_bg_chrome_emerald, R.drawable.tswan_v2_fg_chrome_emerald, R.string.TswanAppIcon_ChromeEmerald, false, R.mipmap.icon_launcher_tswan_chrome_emerald, true, "Chrome Emerald"),

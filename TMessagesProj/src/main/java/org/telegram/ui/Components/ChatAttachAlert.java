@@ -9493,7 +9493,16 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         }
     }
 
+    private int deferredCameraBlurFlags;
+
     private void invalidateBlurCaptures(int flags) {
+        // The full-screen preview covers the sheet. Refresh it once on return to the gallery.
+        if (photoLayout != null && currentAttachLayout == photoLayout && photoLayout.cameraOpened) {
+            deferredCameraBlurFlags |= flags;
+            return;
+        }
+        flags |= deferredCameraBlurFlags;
+        deferredCameraBlurFlags = 0;
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || glassCaptureSourceCanvas == null || !GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
             return;
         }

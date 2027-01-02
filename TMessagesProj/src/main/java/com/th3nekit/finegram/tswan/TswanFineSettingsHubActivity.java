@@ -1986,7 +1986,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         headerText.addView(titleTv);
 
         TextView subTv = new TextView(context);
-        subTv.setText(TswanWallpaperPresets.getPresetsCount() + " неоновых дудл-обоев · живое превью");
+        subTv.setText(TswanWallpaperPresets.getPresetsCount() + " обоев · mesh / glass · живое превью");
         subTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
         subTv.setTextColor(palette.getHubSubtitle());
         subTv.setSingleLine(true);
@@ -2008,8 +2008,11 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         headerRow.addView(resetBtn, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
         card.addView(headerRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 10));
 
-        // Live mini-chat preview updating instantaneously as brightness/dim sliders move
-        final int previewPresetIdx = Math.max(0, TswanWallpaperPresets.getCurrentPresetIndex());
+        // Live mini-chat preview updating instantaneously as sliders and tint swatches change
+        final int selectedPresetIdx = TswanWallpaperPresets.getCurrentPresetIndex();
+        final int previewPresetIdx = selectedPresetIdx >= 0
+                ? selectedPresetIdx
+                : TswanWallpaperPresets.galleryIndices(TswanWallpaperPresets.CATEGORY_ALL).get(0);
         FrameLayout livePreviewBox = new FrameLayout(context);
         GradientDrawable lpBg = new GradientDrawable();
         lpBg.setCornerRadius(dp(16));
@@ -2018,8 +2021,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         livePreviewBox.setBackground(lpBg);
         livePreviewBox.setClipToOutline(true);
 
-        final ImageView liveBgView = new ImageView(context);
-        liveBgView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        final TswanWallpaperPresets.LivePreview liveBgView = new TswanWallpaperPresets.LivePreview(context, previewPresetIdx);
         livePreviewBox.addView(liveBgView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         LinearLayout sampleChatCol = new LinearLayout(context);
@@ -2028,7 +2030,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         sampleChatCol.setPadding(dp(12), dp(10), dp(12), dp(10));
 
         TextView inSample = new TextView(context);
-        inSample.setText("Новые неоновые дудл-обои");
+        inSample.setText("Новые процедурные обои");
         inSample.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
         inSample.setTextColor(0xFFF8FAFC);
         inSample.setPadding(dp(10), dp(6), dp(10), dp(6));
@@ -2051,18 +2053,12 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
         sampleChatCol.addView(outSample, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.END, 24, 0, 0, 0));
         livePreviewBox.addView(sampleChatCol, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
-        final Runnable updateLivePreview = () -> {
-            android.graphics.Bitmap bmp = TswanWallpaperPresets.renderLivePreviewBitmap(
-                    previewPresetIdx,
-                    540,
-                    240,
-                    TswanAppearanceConfig.getWallpaperPatternBrightness(),
-                    TswanAppearanceConfig.getWallpaperBgDim()
-            );
-            if (bmp != null && !bmp.isRecycled()) {
-                liveBgView.setImageBitmap(bmp);
-            }
-        };
+        final Runnable updateLivePreview = () -> liveBgView.setSettings(
+                TswanAppearanceConfig.getWallpaperPatternBrightness(),
+                TswanAppearanceConfig.getWallpaperBgDim(),
+                TswanAppearanceConfig.getWallpaperTint(),
+                TswanAppearanceConfig.getWallpaperGlow()
+        );
         updateLivePreview.run();
         card.addView(livePreviewBox, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 98, 0, 0, 0, 10));
 
@@ -2084,7 +2080,30 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
                     updateLivePreview.run();
                 },
                 () -> TswanWallpaperPresets.applyCurrentSliderSettings(getParentActivity(), null)),
+                LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 8));
+
+        // Slider 3: Мягкое свечение (Liquid Glow)
+        card.addView(createWallpaperSliderRow(context, "Мягкое свечение",
+                TswanAppearanceConfig.getWallpaperGlow(),
+                val -> {
+                    TswanAppearanceConfig.setWallpaperGlow(val);
+                    updateLivePreview.run();
+                },
+                () -> TswanWallpaperPresets.applyCurrentSliderSettings(getParentActivity(), null)),
                 LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 10));
+
+        // Tint palette swatches
+        View tintSection = TswanWallpaperPresets.createTintPaletteSection(
+                getParentActivity(),
+                palette,
+                TswanAppearanceConfig.getWallpaperTint(),
+                color -> {
+                    TswanAppearanceConfig.setWallpaperTint(color);
+                    updateLivePreview.run();
+                    TswanWallpaperPresets.applyCurrentSliderSettings(getParentActivity(), null);
+                }
+        );
+        card.addView(tintSection, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
 
         // Category filter chips
         final int[] cats = {
@@ -2131,12 +2150,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
 
         final TswanWallpaperPresets.Preset[] allPresets = TswanWallpaperPresets.getPresets();
         final String activeId = TswanAppearanceConfig.getChatWallpaperPresetId();
-        ArrayList<Integer> matchedIndices = new ArrayList<>();
-        for (int i = 0; i < allPresets.length; i++) {
-            if (wallpaperCategoryFilter == TswanWallpaperPresets.CATEGORY_ALL || allPresets[i].category == wallpaperCategoryFilter) {
-                matchedIndices.add(i);
-            }
-        }
+        ArrayList<Integer> matchedIndices = TswanWallpaperPresets.galleryIndices(wallpaperCategoryFilter);
         for (int i = 0; i < matchedIndices.size(); i += 3) {
             LinearLayout row = new LinearLayout(context);
             row.setOrientation(LinearLayout.HORIZONTAL);

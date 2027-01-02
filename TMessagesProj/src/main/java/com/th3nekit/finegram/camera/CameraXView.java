@@ -539,7 +539,10 @@ public class CameraXView extends BaseCameraView implements CameraZoomTarget, Cam
         final Size previewTargetSize = CameraXUtils.getAttachPreviewResolutionSize();
         final Size captureTargetSize = CameraXUtils.getTargetResolutionSize();
 
-        final Range<Integer> targetFps = CameraXUtils.getTargetFpsRange();
+        // Ask for at most 30 fps in automatic mode when the bound use cases support it.
+        // An explicit recording frame rate still takes priority.
+        final Range<Integer> configuredFps = CameraXUtils.getTargetFpsRange();
+        final Range<Integer> targetFps = configuredFps != null ? configuredFps : new Range<>(15, 30);
 
         int effectiveRotation = targetRotation >= 0 ? targetRotation : worldOrientation;
         try {
@@ -1560,7 +1563,7 @@ public class CameraXView extends BaseCameraView implements CameraZoomTarget, Cam
         }
         appliedSessionFpsRange = requestedFps == null ? null
                 : CameraXUtils.getSupportedTargetFpsRange(
-                        provider, selector, useCases);
+                        provider, selector, useCases, requestedFps);
         SessionConfig.Builder builder = new SessionConfig.Builder(useCases);
         if (appliedSessionFpsRange != null) {
             builder.setFrameRateRange(appliedSessionFpsRange);

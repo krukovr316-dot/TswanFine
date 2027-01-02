@@ -48,6 +48,8 @@ object TswanAppearanceConfig {
     @JvmStatic var chatWallpaperPresetId by prefs.string("TSWAN_ChatWallpaperPresetId", "")
     @JvmStatic var wallpaperPatternBrightness by prefs.int("TSWAN_WallpaperPatternBrightness", 68)
     @JvmStatic var wallpaperBgDim by prefs.int("TSWAN_WallpaperBgDim", 0)
+    @JvmStatic var wallpaperTint by prefs.int("TSWAN_WallpaperTint", 0)
+    @JvmStatic var wallpaperGlow by prefs.int("TSWAN_WallpaperGlow", 0)
     @JvmStatic var selectedLauncherIcon by prefs.string("TSWAN_SelectedLauncherIcon", "FG_Icon_Default")
     @JvmStatic var viewOnceAllowForwardAndCapture by prefs.boolean("TSWAN_ViewOnceForwardCapture", true)
     @JvmStatic var secretChatAllowScreenshots by prefs.boolean("TSWAN_SecretChatAllowScreenshots", true)

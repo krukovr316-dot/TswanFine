@@ -156,6 +156,7 @@ import com.th3nekit.finegram.camera.BaseCameraView;
 import com.th3nekit.finegram.camera.CameraXController;
 import com.th3nekit.finegram.camera.CameraXUtils;
 import com.th3nekit.finegram.camera.CameraXView;
+import com.th3nekit.finegram.camera.CameraZoomTarget;
 import com.th3nekit.finegram.camera.EffectSelectorView;
 import com.th3nekit.finegram.camera.FGLensSwitcher;
 import com.th3nekit.finegram.camera.LockAnimationView;
@@ -219,8 +220,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     private DecelerateInterpolator interpolator = new DecelerateInterpolator(1.5f);
     private FrameLayout cameraPanel;
     private ShutterButton shutterButton;
-    private AnimatorSet zoomControlAnimation;
-    private Runnable zoomControlHideRunnable;
+    private final Runnable zoomControlHideRunnable = () -> hideZoomSlider(true);
     private Runnable afterCameraInitRunnable;
     private Boolean isCameraFrontfaceBeforeEnteringEditMode = null;
     private TextView counterTextView;
@@ -1480,31 +1480,18 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         zoomControlView.setAlpha(0.0f);
         container.addView(zoomControlView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 50, Gravity.LEFT | Gravity.TOP, 0, 0, 0, 100 + 16));
 
-        cherryZoomControlView = new com.th3nekit.finegram.camera.CherryZoomSliderView(
-                context, resourcesProvider, true);
-        cherryZoomControlView.hideImmediately();
-        container.addView(cherryZoomControlView, LayoutHelper.createFrame(
-                LayoutHelper.WRAP_CONTENT, 56, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM, 0, 0, 0, 130));
-        zoomControlView.setDelegate(zoom -> {
-            if (cameraView != null) {
-                cameraView.setZoom(cameraZoom = zoom);
-                updateLensRatio();
-            }
-            showZoomControls(true, true);
-        });
+        zoomControlView.setDelegate(this::setNormalizedZoom);
 
         lensSwitcher = new FGLensSwitcher(context);
         lensSwitcher.setVisibility(View.GONE);
         lensSwitcher.setAlpha(0.0f);
         container.addView(lensSwitcher, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.LEFT | Gravity.TOP, 0, 0, 0, 100 + 16));
         lensSwitcher.setDelegate(ratio -> {
-            if (!(cameraView instanceof com.th3nekit.finegram.camera.CameraZoomTarget)) {
+            if (!(cameraView instanceof CameraZoomTarget)) {
                 return;
             }
-            com.th3nekit.finegram.camera.CameraZoomTarget camera =
-                    (com.th3nekit.finegram.camera.CameraZoomTarget) cameraView;
+            CameraZoomTarget camera = (CameraZoomTarget) cameraView;
             if (!camera.isZoomReady()) return;
-            if (cherryZoomControlView != null) cherryZoomControlView.syncZoom(ratio);
             camera.setZoomRatio(ratio);
             updateLensRatio();
         });
@@ -1552,7 +1539,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
 
             @Override
             public boolean shutterLongPressed() {
-                if (CameraXUtils.isCurrentCameraCameraX() && cameraView != null) {
+                if (isCameraXBackend()) {
                     if (((CameraXView) cameraView).getCameraEffect() != CameraXController.CAMERA_NONE) {
                         return false;
                     }
@@ -1801,8 +1788,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                 if (val2 < 0) {
                     float valueZoom = -val2 / dp(isCameraX ? 50 : 200);
                     if (!isCameraX) {
-                        showZoomControls(true, true);
-                        zoomControlView.setSliderValue(valueZoom, true);
+                        setNormalizedZoom(valueZoom);
                         zoomingWas = true;
                     } else if (valueZoom >= 1.0f) {
                         shutterButton.setState(ShutterButton.State.RECORDING_LOCKED, true);
@@ -1814,7 +1800,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                     return false;
                 }
                 if (zoomingWas) {
-                    zoomControlView.setSliderValue(0, true);
+                    setNormalizedZoom(0f);
                 }
                 if (dx == 0 && dy == 0) {
                     zoomingWas = false;
@@ -1834,16 +1820,10 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
             }
             canSaveCameraPreview = false;
             cameraZoom = cameraView.resetZoom();
-            if (zoomControlView.getAlpha() == 1.0f){
-                zoomControlView.animateToValue(cameraZoom);
-            } else {
-                zoomControlView.setSliderValue(cameraZoom, false);
-                updateLensRatio();
-            }
+            hideZoomSlider(false);
             evControlView.animateToValue(0.5f);
             lensSwitcher.setEnabled(false);
             lensSwitcher.setVisibility(View.GONE);
-            if (cherryZoomControlView != null) cherryZoomControlView.prepareForCameraChange();
             cameraView.switchCamera();
             ObjectAnimator animator = ObjectAnimator.ofFloat(switchCameraButton, View.SCALE_X, 0.0f).setDuration(100);
             animator.addListener(new AnimatorListenerAdapter() {
@@ -2500,29 +2480,18 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                             pinchStartDistance = newDistance;
                             zoomWas = true;
                         }
-                    } else if (cameraView instanceof CameraXView && cherryZoomControlView != null) {
-                        final float factor = newDistance / pinchStartDistance;
+                    } else if (cameraView != null) {
+                        float previous = pinchStartDistance;
                         pinchStartDistance = newDistance;
-                        cherryZoomControlView.scaleZoom(factor);
-                        updateLensRatio();
-                        parentAlert.getSheetContainer().invalidate();
-                    } else {
-                        if (cameraView != null) {
-                            float diff = (newDistance - pinchStartDistance) / dp(100);
-                            pinchStartDistance = newDistance;
-                            cameraZoom += diff;
-                            if (cameraZoom < 0.0f) {
-                                cameraZoom = 0.0f;
-                            } else if (cameraZoom > 1.0f) {
-                                cameraZoom = 1.0f;
-                            }
-                            zoomControlView.setVisibility(View.VISIBLE);
-                            zoomControlView.setAlpha(1.0f);
-                            zoomControlView.setSliderValue(cameraZoom, false);
-                            parentAlert.getSheetContainer().invalidate();
-                            cameraView.setZoom(cameraZoom);
+                        if (cameraView instanceof CameraZoomTarget && ((CameraZoomTarget) cameraView).isZoomReady()) {
+                            CameraZoomTarget target = (CameraZoomTarget) cameraView;
+                            float ratio = target.getZoomRatio() * newDistance / Math.max(1f, previous);
+                            target.setZoomRatio(Math.max(target.getMinZoomRatio(), Math.min(target.getMaxZoomRatio(), ratio)));
                             updateLensRatio();
-                            showZoomControls(true, true);
+                            showZoomSlider();
+                        } else {
+                            // Camera1 only accepts normalized zoom.
+                            setNormalizedZoom(cameraZoom + (newDistance - previous) / dp(100));
                         }
                     }
                 } else {
@@ -2537,19 +2506,15 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                         if (cameraView != null) {
                             cameraView.setTranslationY(cameraView.getTranslationY() + dy);
                             lastY = newY;
-                            zoomControlView.setTag(null);
-                            if (zoomControlHideRunnable != null) {
-                                AndroidUtilities.cancelRunOnUIThread(zoomControlHideRunnable);
-                                zoomControlHideRunnable = null;
-                            }
                             if (cameraPanel.getTag() == null) {
+                                hideZoomSlider(false);
                                 cameraPanel.setTag(1);
                                 AnimatorSet animatorSet = new AnimatorSet();
                                 if (shutterButton.getState() != ShutterButton.State.DEFAULT) {
                                     animatorSet.playTogether(
                                         ObjectAnimator.ofFloat(cameraPanel, View.ALPHA, 0.0f),
                                         ObjectAnimator.ofFloat(recordTime, View.ALPHA, 0.0f),
-                                        ObjectAnimator.ofFloat(zoomControlView, View.ALPHA, 0.0f),
+                                        ObjectAnimator.ofFloat(lensSwitcher, View.ALPHA, 0.0f),
                                         ObjectAnimator.ofFloat(lockAnimationView, View.ALPHA, 0.0f),
                                         ObjectAnimator.ofFloat(evControlView, View.ALPHA, 0.0f),
                                         ObjectAnimator.ofFloat(flashModeButton[0], View.ALPHA, 0.0f),
@@ -2558,7 +2523,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                                 } else {
                                     animatorSet.playTogether(
                                         ObjectAnimator.ofFloat(cameraPanel, View.ALPHA, 0.0f),
-                                        ObjectAnimator.ofFloat(zoomControlView, View.ALPHA, 0.0f),
+                                        ObjectAnimator.ofFloat(lensSwitcher, View.ALPHA, 0.0f),
                                         ObjectAnimator.ofFloat(evControlView, View.ALPHA, 0.0f),
                                         ObjectAnimator.ofFloat(effectSelector, View.ALPHA, 0.0f),
                                         ObjectAnimator.ofFloat(lockAnimationView, View.ALPHA, 0.0f),
@@ -2600,7 +2565,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                                     ObjectAnimator.ofFloat(cameraView, View.TRANSLATION_Y, 0.0f),
                                     ObjectAnimator.ofFloat(cameraPanel, View.ALPHA, 1.0f),
                                     ObjectAnimator.ofFloat(counterTextView, View.ALPHA, 1.0f),
-                                    ObjectAnimator.ofFloat(zoomControlView, View.ALPHA, 1.0f),
+                                    ObjectAnimator.ofFloat(lensSwitcher, View.ALPHA, 1.0f),
                                     ObjectAnimator.ofFloat(evControlView, View.ALPHA, 1.0f),
                                     ObjectAnimator.ofFloat(effectSelector, View.ALPHA, 1.0f),
                                     ObjectAnimator.ofFloat(flashModeButton[0], View.ALPHA, 1.0f),
@@ -2877,52 +2842,39 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         }
     }
 
-    private void showZoomControls(boolean show, boolean animated) {
-        if (show && CameraXUtils.isCurrentCameraCameraX() && cameraView instanceof CameraXView) {
-            return;
+    private void setNormalizedZoom(float zoom) {
+        if (cameraView == null || !cameraOpened) return;
+        cameraZoom = Math.max(0f, Math.min(1f, zoom));
+        cameraView.setZoom(cameraZoom);
+        updateLensRatio();
+        showZoomSlider();
+    }
+
+    // One control at a time. The transient slider is for cameras without lens shortcuts.
+    private void showZoomSlider() {
+        if (!cameraOpened || lensSwitcher.getVisibility() == VISIBLE) return;
+        zoomControlView.setSliderValue(cameraZoom, false);
+        if (zoomControlView.getTag() == null) {
+            zoomControlView.animate().cancel();
+            zoomControlView.setTag(1);
+            zoomControlView.setVisibility(VISIBLE);
+            zoomControlView.animate().alpha(1f).setDuration(180).start();
         }
-        if (zoomControlView.getTag() != null && show || zoomControlView.getTag() == null && !show) {
-            if (show) {
-                if (zoomControlHideRunnable != null) {
-                    AndroidUtilities.cancelRunOnUIThread(zoomControlHideRunnable);
-                }
-                AndroidUtilities.runOnUIThread(zoomControlHideRunnable = () -> {
-                    showZoomControls(false, true);
-                    zoomControlHideRunnable = null;
-                }, 2000);
-            }
-            return;
-        }
-        if (zoomControlAnimation != null) {
-            AnimatorSet previous = zoomControlAnimation;
-            zoomControlAnimation = null;
-            previous.removeAllListeners();
-            previous.cancel();
-        }
-        zoomControlView.setTag(show ? 1 : null);
-        final AnimatorSet animation = new AnimatorSet();
-        zoomControlAnimation = animation;
-        updateLensInteraction();
-        animation.setDuration(animated ? 180 : 0);
-        animation.playTogether(ObjectAnimator.ofFloat(zoomControlView, View.ALPHA, show ? 1.0f : 0.0f));
-        if (lensSwitcher.getVisibility() == View.VISIBLE) {
-            animation.playTogether(ObjectAnimator.ofFloat(lensSwitcher, View.ALPHA, show ? 0.0f : 1.0f));
-        }
-        animation.addListener(new AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationEnd(Animator animation) {
-                if (zoomControlAnimation == animation) {
-                    zoomControlAnimation = null;
-                    updateLensInteraction();
-                }
-            }
-        });
-        animation.start();
-        if (show) {
-            AndroidUtilities.runOnUIThread(zoomControlHideRunnable = () -> {
-                showZoomControls(false, true);
-                zoomControlHideRunnable = null;
-            }, 2000);
+        zoomControlView.removeCallbacks(zoomControlHideRunnable);
+        zoomControlView.postDelayed(zoomControlHideRunnable, 2000);
+    }
+
+    private void hideZoomSlider(boolean animated) {
+        if (zoomControlView.getVisibility() == GONE) return;
+        zoomControlView.removeCallbacks(zoomControlHideRunnable);
+        zoomControlView.animate().cancel();
+        zoomControlView.setTag(null);
+        if (animated) {
+            zoomControlView.animate().alpha(0f).setDuration(180)
+                    .withEndAction(() -> zoomControlView.setVisibility(GONE)).start();
+        } else {
+            zoomControlView.setAlpha(0f);
+            zoomControlView.setVisibility(GONE);
         }
     }
 
@@ -3053,12 +3005,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                 needRebindCamera = false;
                 ((CameraXView) cameraView).rebind();
             }
-            if (cherryZoomControlView != null) {
-                zoomControlView.setVisibility(View.GONE);
-                cherryZoomControlView.refreshCameraZoom((CameraXView) cameraView);
-            }
-        } else if (cherryZoomControlView != null) {
-            cherryZoomControlView.unbindCamera();
+            updateLensSwitcher();
         }
     }
 
@@ -3084,10 +3031,8 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         if (parentAlert.getCommentView().isKeyboardVisible() && isFocusable()) {
             parentAlert.getCommentView().closeKeyboard();
         }
-        zoomControlView.setVisibility(View.VISIBLE);
-        zoomControlView.setAlpha(0.0f);
-
-        if (CameraXUtils.isCurrentCameraCameraX()) {
+        hideZoomSlider(false);
+        if (isCameraXBackend()) {
             if (((CameraXView) cameraView).isExposureCompensationSupported()) {
                 isExposureCompensationSupported = true;
                 evControlView.setVisibility(View.VISIBLE);
@@ -3106,8 +3051,8 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         animateCameraValues[2] = itemSize * 2 + gridSpacing.getGap();
         additionCloseCameraY = 0;
         cameraExpanded = true;
-        if (cameraView != null) {
-            cameraView.setFpsLimit(-1);
+        if (cameraView != null && !isCameraXBackend()) {
+            cameraView.setFpsLimit(30);
         }
         parentAlert.hideSoftInput(this);
         AndroidUtilities.setLightNavigationBar(parentAlert, false);
@@ -3181,6 +3126,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
             }
         }
         cameraOpened = true;
+        setTswanCameraEffectsPaused(true);
         refreshCameraControls();
         if (cameraViewItemDecoration != null) {
             cameraViewItemDecoration.forgetCameraGlassFrame();
@@ -3202,48 +3148,32 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         }
         boolean available = cameraOpened
                 && FinegramCameraConfig.INSTANCE.getLensSwitcher()
-                && cameraView instanceof com.th3nekit.finegram.camera.CameraZoomTarget
+                && cameraView instanceof CameraZoomTarget
                 && AndroidUtilities.displaySize.x < AndroidUtilities.displaySize.y;
         if (available) {
-            com.th3nekit.finegram.camera.CameraZoomTarget camera =
-                    (com.th3nekit.finegram.camera.CameraZoomTarget) cameraView;
+            CameraZoomTarget camera = (CameraZoomTarget) cameraView;
             available = camera.isZoomReady() && lensSwitcher.setZoomRange(
                     camera.getMinZoomRatio(), camera.getMaxZoomRatio(),
                     camera.getZoomShortcuts(), camera.getZoomRatio());
-            if (available) {
-                lensSwitcher.setCurrentRatio(camera.getZoomRatio());
-            }
         }
-        lensSwitcher.setVisibility(available ? View.VISIBLE : View.GONE);
-        if (available && zoomControlAnimation == null) {
-            lensSwitcher.setAlpha(zoomControlView.getTag() == null ? 1.0f : 0.0f);
+        if (available) {
+            hideZoomSlider(false);
+            if (cameraPanel.getTag() == null) lensSwitcher.setAlpha(1f);
         }
-        updateLensInteraction();
-    }
-
-    private void updateLensInteraction() {
-        boolean interactive = cameraOpened && lensSwitcher.getVisibility() == View.VISIBLE
-                && lensSwitcher.getAlpha() >= 0.999f && zoomControlView.getTag() == null
-                && zoomControlAnimation == null;
-        lensSwitcher.setEnabled(interactive);
-        lensSwitcher.setImportantForAccessibility(interactive
-                ? View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
-                : View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        lensSwitcher.setVisibility(available ? VISIBLE : GONE);
+        if (lensSwitcher.isEnabled() != available) lensSwitcher.setEnabled(available);
     }
 
     private void updateLensRatio() {
-        if (cameraView instanceof com.th3nekit.finegram.camera.CameraZoomTarget) {
-            com.th3nekit.finegram.camera.CameraZoomTarget camera =
-                    (com.th3nekit.finegram.camera.CameraZoomTarget) cameraView;
-            if (cherryZoomControlView != null && cameraView instanceof CameraXView && cameraOpened) {
-                cherryZoomControlView.refreshCameraZoom(camera);
-            }
+        if (cameraView instanceof CameraZoomTarget) {
+            CameraZoomTarget camera = (CameraZoomTarget) cameraView;
             if (!camera.isZoomReady()) return;
             float ratio = camera.getZoomRatio();
             cameraZoom = camera.normalizedForRatio(ratio);
-            zoomControlView.setSliderValue(cameraZoom, false);
-            if (lensSwitcher != null && lensSwitcher.getVisibility() == View.VISIBLE) {
+            if (lensSwitcher.getVisibility() == VISIBLE) {
                 lensSwitcher.setCurrentRatio(ratio);
+            } else if (zoomControlView.getVisibility() == VISIBLE) {
+                zoomControlView.setSliderValue(cameraZoom, false);
             }
         }
     }
@@ -3274,7 +3204,6 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         if (!(cameraView instanceof CameraXView)) {
             return;
         }
-        updateLensSwitcher();
         CameraXView camera = (CameraXView) cameraView;
         if (camera.isExposureCompensationSupported()) {
             isExposureCompensationSupported = true;
@@ -3505,7 +3434,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
             }
             cameraView.setRecordFile(AndroidUtilities.generateVideoPath(parentAlert.baseFragment instanceof ChatActivity && ((ChatActivity) parentAlert.baseFragment).isSecretChat()));
             cameraView.setFocusable(true);
-            cameraView.setFpsLimit(30);
+            cameraView.setFpsLimit(cameraOpened ? 30 : 15);
             cameraView.setOutlineProvider(new ViewOutlineProvider() {
                 @Override
                 public void getOutline(View view, Outline outline) {
@@ -3579,7 +3508,6 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                             }
                             lockAnimationView.setVisibility(VISIBLE);
                             lockAnimationView.setAlpha(0.0f);
-                            updateLensSwitcher();
                         }
                         if (((CameraXView) cameraView).isFlashAvailable()) {
                             setCameraFlashModeIcon(flashModeButton[0], ((CameraXView) cameraView).getCurrentFlashMode());
@@ -3629,7 +3557,11 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                             }
                         });
                         cameraInitAnimation.start();
-                        zoomControlView.animateToValue(cameraView.resetZoom());
+                        if (!isCameraXBackend()) {
+                            zoomControlView.animateToValue(cameraView.resetZoom());
+                        } else {
+                            cameraView.resetZoom();
+                        }
                     }
                     if (afterCameraInitRunnable != null) {
                         afterCameraInitRunnable.run();
@@ -3638,7 +3570,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
 
                 @Override
                 public void onCameraControlsChanged() {
-                    if (cameraView != delegateCamera || parentAlert.isDismissed()) return;
+                    if (cameraView != delegateCamera || !cameraOpened || parentAlert.isDismissed()) return;
                     updateLensSwitcher();
                     updateLensRatio();
                 }
@@ -3646,11 +3578,6 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                 @Override
                 public void onCameraZoomFailed() {
                     if (cameraView != delegateCamera || parentAlert.isDismissed()) return;
-                    if (cameraView instanceof com.th3nekit.finegram.camera.CameraZoomTarget
-                            && cherryZoomControlView != null) {
-                        cherryZoomControlView.syncZoom(
-                                ((com.th3nekit.finegram.camera.CameraZoomTarget) cameraView).getZoomRatio());
-                    }
                     updateLensRatio();
                 }
             });
@@ -3668,9 +3595,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                 cameraView.setVisibility(GONE);
 
             }
-            if (cameraOpened) {
-
-            } else {
+            if (!cameraOpened) {
                 checkCameraViewPosition();
             }
             if (gridView != null) {
@@ -3695,14 +3620,12 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     }
 
     public void hideCamera(boolean async) {
+        setTswanCameraEffectsPaused(false);
         if (cameraOrientationListener != null) cameraOrientationListener.disable();
         if (cameraView == null) {
             return;
         }
-        if (cherryZoomControlView != null) {
-            cherryZoomControlView.unbindCamera();
-            cherryZoomControlView.hideImmediately();
-        }
+        hideZoomSlider(false);
         saveLastCameraBitmap();
         cameraViewItemDecoration.updateBitmap();
         cameraViewItemDecoration.releaseCameraGlassFrames();
@@ -3742,7 +3665,11 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                 if (textureView == null) {
                     return;
                 }
-                bitmap = capturedBitmap = textureView.getBitmap();
+                int width = textureView.getWidth(), height = textureView.getHeight();
+                if (width <= 0 || height <= 0 || !textureView.isAvailable()) return;
+                // The saved gallery placeholder is only 80 px wide.
+                float scale = Math.min(1f, 160f / Math.min(width, height));
+                bitmap = capturedBitmap = textureView.getBitmap(Math.round(width * scale), Math.round(height * scale));
             }
             if (bitmap == null) {
                 return;
@@ -3896,20 +3823,24 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         }
     }
 
+    private boolean effectsPausedForCamera;
+
+    private void setTswanCameraEffectsPaused(boolean paused) {
+        if (effectsPausedForCamera == paused) return;
+        effectsPausedForCamera = paused;
+        Activity activity = AndroidUtilities.findActivity(getContext());
+        if (activity instanceof LaunchActivity) {
+            ((LaunchActivity) activity).setTswanCameraMode(paused);
+        }
+    }
+
     public void closeCamera(boolean animated) {
         if (takingPhoto || cameraView == null) {
             return;
         }
-        if (cherryZoomControlView != null) {
-            cherryZoomControlView.unbindCamera();
-            cherryZoomControlView.hideImmediately();
-        }
+        hideZoomSlider(false);
         animateCameraValues[1] = itemSize;
         animateCameraValues[2] = itemSize * 2 + gridSpacing.getGap();
-        if (zoomControlHideRunnable != null) {
-            AndroidUtilities.cancelRunOnUIThread(zoomControlHideRunnable);
-            zoomControlHideRunnable = null;
-        }
         AndroidUtilities.setLightNavigationBar(parentAlert, AndroidUtilities.computePerceivedBrightness(getThemedColor(Theme.key_windowBackgroundGray)) > 0.721);
         if (animated) {
             additionCloseCameraY = cameraView.getTranslationY();
@@ -3925,7 +3856,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                 animators.add(ObjectAnimator.ofFloat(cameraView, View.ALPHA, 0.0f));
             }
             animators.add(ObjectAnimator.ofFloat(cameraPanel, View.ALPHA, 0.0f));
-            animators.add(ObjectAnimator.ofFloat(zoomControlView, View.ALPHA, 0.0f));
+            animators.add(ObjectAnimator.ofFloat(lensSwitcher, View.ALPHA, 0.0f));
             animators.add(ObjectAnimator.ofFloat(evControlView, View.ALPHA, 0.0f));
             animators.add(ObjectAnimator.ofFloat(effectSelector, View.ALPHA, 0.0f));
             animators.add(ObjectAnimator.ofFloat(lockAnimationView, View.ALPHA, 0.0f));
@@ -3959,6 +3890,8 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                         cameraView.invalidate();
                     }
                     cameraOpened = false;
+                    setTswanCameraEffectsPaused(false);
+                    invalidateGlass();
 
                     if (cameraPanel != null) {
                         cameraPanel.setVisibility(View.GONE);
@@ -3987,7 +3920,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                         cameraPhotoRecyclerView.setVisibility(View.GONE);
                     }
                     if (cameraView != null) {
-                        cameraView.setFpsLimit(30);
+                        cameraView.setFpsLimit(15);
                         cameraView.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
                     }
                 }
@@ -4025,8 +3958,10 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                 }
             }
             cameraOpened = false;
+            setTswanCameraEffectsPaused(false);
+            invalidateGlass();
             if (cameraView != null) {
-                cameraView.setFpsLimit(30);
+                cameraView.setFpsLimit(15);
                 cameraView.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
             }
             if (gridView != null) {
@@ -5156,6 +5091,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         if (lastNotifyWidth != right - left) {
             lastNotifyWidth = right - left;
+            if (cameraOpened) updateLensSwitcher();
             if (adapter != null) {
                 adapter.notifyDataSetChanged();
             }
@@ -5776,26 +5712,15 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                 }
             }
             return true;
-        } else if (view == zoomControlView) {
-            if (isPortrait) {
-                if (cameraPhotoRecyclerView.getVisibility() == View.VISIBLE) {
-                    zoomControlView.layout(0, bottom - dp(126 + 96 + 38 + 50) - navbar, width, bottom - dp(126 + 96 + 38) - navbar);
-                } else {
-                    zoomControlView.layout(0, bottom - dp(126 + 50) - navbar, width, bottom - dp(126) - navbar);
-                }
+        } else if (view == zoomControlView || view == lensSwitcher) {
+            // Reserve the shutter dock and, when present, the captured-photo strip.
+            int inset = dp(126 + 12 + (cameraPhotoRecyclerView.getVisibility() == VISIBLE ? 96 + 38 : 0));
+            if (isPortrait || view == lensSwitcher) {
+                int y = bottom - inset - navbar;
+                view.layout(0, y - view.getMeasuredHeight(), width, y);
             } else {
-                if (cameraPhotoRecyclerView.getVisibility() == View.VISIBLE) {
-                    zoomControlView.layout(right - dp(126 + 96 + 38 + 50) - navbar, 0, right - dp(126 + 96 + 38), height - navbar);
-                } else {
-                    zoomControlView.layout(right - dp(126 + 50) - navbar, 0, right - dp(126), height - navbar);
-                }
-            }
-            return true;
-        } else if (view == lensSwitcher) {
-            if (cameraPhotoRecyclerView.getVisibility() == View.VISIBLE) {
-                lensSwitcher.layout(0, bottom - dp(126 + 96 + 38 + 54) - navbar, width, bottom - dp(126 + 96 + 38 + 6) - navbar);
-            } else {
-                lensSwitcher.layout(0, bottom - dp(126 + 54) - navbar, width, bottom - dp(126 + 6) - navbar);
+                int x = right - inset;
+                view.layout(x - view.getMeasuredWidth(), 0, x, height - navbar);
             }
             return true;
         } else if (view == lockAnimationView) {
@@ -6727,9 +6652,10 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
 
             c.restore();
 
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-                // no onDescendantInvalidated below O: a new preview frame can't be noticed, so redraw every frame
-                gridView.invalidate();
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O && !cameraOpened && !cameraAnimationInProgress
+                    && cameraView != null && !isHidden && !parentAlert.paused && !parentAlert.isDismissed()) {
+                // Older Android has no descendant frame callbacks. Only poll the visible tile.
+                gridView.postInvalidateDelayed(66);
             }
         }
 
@@ -6834,11 +6760,16 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                 && GlassEngine.getCurrentGlassSettings().isBlurEnabled;
         }
 
-        /** A new camera frame: the capture is recorded again with it while the cell is under a glass. */
+        private long lastCameraGlassFrameMs;
+
+        /** Only the gallery tile needs a live blur. Limit capture refreshes under glass to 10 Hz. */
         public void onCameraFrame() {
             if (cameraUnderGlassGeneration != parentAlert.getGlassCaptureGeneration() || !isCameraGlassLive()) {
                 return;
             }
+            long now = android.os.SystemClock.uptimeMillis();
+            if (now - lastCameraGlassFrameMs < 100) return;
+            lastCameraGlassFrameMs = now;
             invalidateGlass();
         }
 
@@ -7027,7 +6958,6 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     }
     private final SlideControlView evControlView;
     private final SlideControlView zoomControlView;
-    private final com.th3nekit.finegram.camera.CherryZoomSliderView cherryZoomControlView;
     private final FGLensSwitcher lensSwitcher;
 
     private final EffectSelectorView effectSelector;

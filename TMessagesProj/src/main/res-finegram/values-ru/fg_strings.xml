@@ -1288,13 +1288,13 @@
     <string name="TswanAppIcon_CrimsonLiquidGlass">Liquid Glass</string>
     <string name="TswanAppIcon_RubyEclipse">Ruby Eclipse</string>
     <string name="TswanAppIcon_InvertedCrimson">Инверсия</string>
-    <string name="TswanAppIcon_DoubleNeon">Double Neon</string>
+    <string name="TswanAppIcon_ObsidianGlass">Obsidian Glass</string>
     <string name="TswanAppIcon_DarkVelvet">Тёмный бархат</string>
-    <string name="TswanAppIcon_CarbonRedStripes">Карбон</string>
+    <string name="TswanAppIcon_AuroraQuartz">Aurora Quartz</string>
     <string name="TswanAppIcon_MoltenMagma">Магма</string>
     <string name="TswanAppIcon_MinimalAmoledRed">AMOLED Red</string>
     <string name="TswanAppIcon_GlassCubeRed">3D-куб</string>
-    <string name="TswanAppIcon_LaserGrid">Лазер сетка</string>
+    <string name="TswanAppIcon_LiquidGold">Liquid Gold</string>
     <string name="TswanAppIcon_StealthPhantom">Фантом</string>
     <string name="TswanAppIcon_ChromeCrimson">Хром и алый</string>
     <string name="TswanAppIcon_WinterCrimson">Зимний алый</string>
@@ -1322,8 +1322,8 @@
     <string name="TswanAppIcon_PlasmaViolet">Фиолетовая плазма</string>
     <string name="TswanAppIcon_FrostCore">Ледяное ядро</string>
     <string name="TswanAppIcon_SolarGold">Солнечное золото</string>
-    <string name="TswanAppIcon_SynthwaveViolet">Синтвейв фиолет</string>
-    <string name="TswanAppIcon_LaserGold">Лазерное золото</string>
+    <string name="TswanAppIcon_NebulaSapphire">Nebula Sapphire</string>
+    <string name="TswanAppIcon_FrostedRuby">Frosted Ruby</string>
     <string name="TswanAppIcon_LiquidTitanium">Жидкий титан</string>
     <string name="TswanAppIcon_ChromeCobalt">Кобальтовый хром</string>
     <string name="TswanAppIcon_ChromeEmerald">Изумрудный хром</string>

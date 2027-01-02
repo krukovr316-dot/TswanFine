@@ -1,11 +1,14 @@
 package org.telegram.ui;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorMatrixColorFilter;
 import android.graphics.DashPathEffect;
 import android.graphics.LinearGradient;
 import android.graphics.Matrix;
@@ -24,6 +27,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -36,6 +40,7 @@ import androidx.core.graphics.ColorUtils;
 import com.th3nekit.finegram.tswan.TswanAppearanceConfig;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.R;
 import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.AlertDialog;
@@ -67,6 +72,32 @@ public final class TswanWallpaperPresets {
     public static final String DEFAULT_PRESET_ID = "obsidian_red_doodles";
     public static final String SLUG_PREFIX = "tswanfine_doodle_v3_";
 
+    public static final int[] TINT_COLORS = {
+            0,
+            0xFFFF1744,
+            0xFFFF5C8A,
+            0xFFFF9100,
+            0xFFFACC15,
+            0xFF2EE6A6,
+            0xFF00F5FF,
+            0xFF3B82F6,
+            0xFFA855F7,
+            0xFF94A3B8
+    };
+
+    public static final String[] TINT_NAMES = {
+            "Оригинал",
+            "Алый",
+            "Рубин",
+            "Янтарь",
+            "Золото",
+            "Аврора",
+            "Циан",
+            "Сапфир",
+            "Аметист",
+            "Платина"
+    };
+
     private static final int RENDER_WIDTH = 1080;
     private static final int RENDER_HEIGHT = 1920;
     private static final int FULL_TILE_SIZE = 540;
@@ -96,9 +127,19 @@ public final class TswanWallpaperPresets {
         public final int[] bgColors;
         public final int[] neonColors;
         public final int motifGroup;
+        private final int artworkRes;
 
         Preset(String id, String title, int category, String categoryLabel, boolean isDarkBackdrop,
                int[] bgColors, int[] neonColors, int motifGroup) {
+            this(id, title, category, categoryLabel, isDarkBackdrop, bgColors, neonColors, motifGroup, 0);
+        }
+
+        Preset(String id, String title, int category, String categoryLabel, int[] bgColors, int glowColor, int artworkRes) {
+            this(id, title, category, categoryLabel, true, bgColors, new int[]{glowColor}, -1, artworkRes);
+        }
+
+        Preset(String id, String title, int category, String categoryLabel, boolean isDarkBackdrop,
+               int[] bgColors, int[] neonColors, int motifGroup, int artworkRes) {
             this.id = id;
             this.title = title;
             this.category = category;
@@ -107,6 +148,7 @@ public final class TswanWallpaperPresets {
             this.bgColors = bgColors;
             this.neonColors = neonColors;
             this.motifGroup = motifGroup;
+            this.artworkRes = artworkRes;
         }
     }
 
@@ -201,7 +243,33 @@ public final class TswanWallpaperPresets {
             new Preset("platinum_ice_minimal", "Platinum Ice Lines", CATEGORY_EXTRA, "Ещё", true,
                     new int[]{0xFF05070B, 0xFF0E1420, 0xFF06080D},
                     new int[]{0xFFE2E8F0, 0xFF93C5FD, 0xFFCBD5E1, 0xFFBAE6FD},
-                    MOTIF_LUXURY)
+                    MOTIF_LUXURY),
+
+            // Keep the original preset indices stable. Show the new collection first in the gallery.
+            new Preset("liquid_glass", "Liquid Glass", CATEGORY_CRIMSON, "TswanFine",
+                    new int[]{0xFF07121D, 0xFF1B1631, 0xFF071A24}, 0xFF7DEBFF, R.drawable.tswan_wall_liquid_glass),
+            new Preset("aurora_silk", "Aurora Silk", CATEGORY_CRIMSON, "TswanFine",
+                    new int[]{0xFF06151D, 0xFF142A3D, 0xFF17132E}, 0xFF62FFD2, R.drawable.tswan_wall_aurora_silk),
+            new Preset("obsidian_velvet", "Obsidian Velvet", CATEGORY_CRIMSON, "TswanFine",
+                    new int[]{0xFF030407, 0xFF141522, 0xFF080A12}, 0xFF94A3B8, R.drawable.tswan_wall_obsidian_velvet),
+            new Preset("deep_ruby_mist", "Deep Ruby Mist", CATEGORY_CRIMSON, "TswanFine",
+                    new int[]{0xFF130309, 0xFF3B0B26, 0xFF10030D}, 0xFFFF5C8A, R.drawable.tswan_wall_deep_ruby_mist),
+            new Preset("northern_glow", "Northern Glow", CATEGORY_CLASSIC, "Классика",
+                    new int[]{0xFF031517, 0xFF092C36, 0xFF0D1832}, 0xFF5EEAD4, R.drawable.tswan_wall_northern_glow),
+            new Preset("cyber_horizon", "Cyber Horizon", CATEGORY_CLASSIC, "Классика",
+                    new int[]{0xFF050713, 0xFF101A3D, 0xFF210D34}, 0xFF00F5FF, R.drawable.tswan_wall_cyber_horizon),
+            new Preset("midnight_nebula", "Midnight Nebula", CATEGORY_CLASSIC, "Классика",
+                    new int[]{0xFF02030B, 0xFF0A1232, 0xFF170A2A}, 0xFF5DA9FF, R.drawable.tswan_wall_midnight_nebula),
+            new Preset("eclipse_silk", "Eclipse Silk", CATEGORY_CLASSIC, "Классика",
+                    new int[]{0xFF05070D, 0xFF1A1327, 0xFF0B0B16}, 0xFFFDE68A, R.drawable.tswan_wall_eclipse_silk),
+            new Preset("carbon_waves", "Carbon Waves", CATEGORY_EXTRA, "Ещё",
+                    new int[]{0xFF050608, 0xFF15171C, 0xFF080A0F}, 0xFFCBD5E1, R.drawable.tswan_wall_carbon_waves),
+            new Preset("frosted_prism", "Frosted Prism", CATEGORY_EXTRA, "Ещё",
+                    new int[]{0xFF09111A, 0xFF172B43, 0xFF1B1731}, 0xFFBAE6FD, R.drawable.tswan_wall_frosted_prism),
+            new Preset("gold_dust_dark", "Gold Dust Dark", CATEGORY_EXTRA, "Ещё",
+                    new int[]{0xFF080605, 0xFF21150A, 0xFF0B0907}, 0xFFFDE68A, R.drawable.tswan_wall_gold_dust_dark),
+            new Preset("platinum_silk", "Platinum Silk", CATEGORY_EXTRA, "Ещё",
+                    new int[]{0xFF070A0F, 0xFF1B2635, 0xFF0B1119}, 0xFFE2E8F0, R.drawable.tswan_wall_platinum_silk)
     };
 
     private static final LruCache<String, Bitmap> MASK_CACHE = new LruCache<String, Bitmap>(6 * 1024) {
@@ -234,6 +302,18 @@ public final class TswanWallpaperPresets {
 
     public static Preset[] getPresets() {
         return PRESETS;
+    }
+
+    public static ArrayList<Integer> galleryIndices(int category) {
+        ArrayList<Integer> indices = new ArrayList<>();
+        for (int pass = 0; pass < 2; pass++) {
+            for (int i = 0; i < PRESETS.length; i++) {
+                Preset preset = PRESETS[i];
+                if ((preset.artworkRes != 0) != (pass == 0)) continue;
+                if (category == CATEGORY_ALL || preset.category == category) indices.add(i);
+            }
+        }
+        return indices;
     }
 
     public static int getPresetsCount() {
@@ -339,6 +419,8 @@ public final class TswanWallpaperPresets {
         final Preset preset = PRESETS[index];
         final int brightness = clampPercent(TswanAppearanceConfig.getWallpaperPatternBrightness());
         final int dim = clampPercent(TswanAppearanceConfig.getWallpaperBgDim());
+        final int tint = TswanAppearanceConfig.getWallpaperTint();
+        final int glow = clampPercent(TswanAppearanceConfig.getWallpaperGlow());
         final Theme.ThemeAccent accent = theme.getAccent(false);
         final String fileName = theme.generateWallpaperName(accent, false);
         final String originalFileName = theme.generateWallpaperName(accent, true);
@@ -348,7 +430,7 @@ public final class TswanWallpaperPresets {
             Bitmap bitmap = null;
             boolean saved = false;
             try {
-                bitmap = renderWallpaper(index, RENDER_WIDTH, RENDER_HEIGHT, brightness, dim, FULL_TILE_SIZE);
+                bitmap = renderWallpaper(index, RENDER_WIDTH, RENDER_HEIGHT, brightness, dim, tint, glow, FULL_TILE_SIZE);
                 saved = WallpaperFiles.saveBitmap(bitmap, Bitmap.CompressFormat.JPEG, 95, wallpaperFile)
                         && WallpaperFiles.saveBitmap(bitmap, Bitmap.CompressFormat.JPEG, 95, originalFile);
             } catch (Throwable ignored) {
@@ -382,8 +464,8 @@ public final class TswanWallpaperPresets {
         if (index < 0 || index >= PRESETS.length || callback == null) {
             return;
         }
-        final int w = 220;
-        final int h = 320;
+        final int w = 198;
+        final int h = 270;
         final String key = previewKey(PRESETS[index].id, DEFAULT_PREVIEW_BRIGHTNESS, DEFAULT_PREVIEW_DIM, w, h);
         Bitmap cached = PREVIEW_CACHE.get(key);
         if (cached != null && !cached.isRecycled()) {
@@ -417,7 +499,7 @@ public final class TswanWallpaperPresets {
             if (cached != null && !cached.isRecycled()) {
                 return cached;
             }
-            Bitmap rendered = renderWallpaper(presetIndex, safeW, safeH, safeBright, safeDim, PREVIEW_TILE_SIZE);
+            Bitmap rendered = renderWallpaper(presetIndex, safeW, safeH, safeBright, safeDim, 0, 0, PREVIEW_TILE_SIZE);
             if (rendered != null && !rendered.isRecycled()) {
                 PREVIEW_CACHE.put(key, rendered);
             }
@@ -429,6 +511,89 @@ public final class TswanWallpaperPresets {
         return presetId + "_" + brightness + "_" + dim + "_" + w + "x" + h;
     }
 
+    public static String getTintTitle(int tint) {
+        for (int i = 0; i < TINT_COLORS.length; i++) {
+            if (TINT_COLORS[i] == tint) {
+                return TINT_NAMES[i];
+            }
+        }
+        return tint == 0 ? TINT_NAMES[0] : "Свой";
+    }
+
+    public static View createTintPaletteSection(Activity activity, TswanAppearanceConfig.Palette palette,
+                                                int initialTint, Utilities.Callback<Integer> onSelected) {
+        LinearLayout wrap = new LinearLayout(activity);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+
+        final TextView valueTv = new TextView(activity);
+        LinearLayout header = makeSliderHeader(activity, "Палитра оттенков", getTintTitle(initialTint), palette, valueTv);
+        wrap.addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 2, 0, 2, 6));
+
+        HorizontalScrollView hsv = new HorizontalScrollView(activity);
+        hsv.setHorizontalScrollBarEnabled(false);
+        hsv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(AndroidUtilities.dp(2), AndroidUtilities.dp(2), AndroidUtilities.dp(2), AndroidUtilities.dp(2));
+
+        final int[] selectedRef = {initialTint};
+        final FrameLayout[] swatches = new FrameLayout[TINT_COLORS.length];
+        final ImageView[] icons = new ImageView[TINT_COLORS.length];
+
+        final Runnable updateSelection = () -> {
+            valueTv.setText(getTintTitle(selectedRef[0]));
+            for (int i = 0; i < TINT_COLORS.length; i++) {
+                int c = TINT_COLORS[i];
+                boolean isSel = selectedRef[0] == c;
+                GradientDrawable bg = new GradientDrawable();
+                bg.setShape(GradientDrawable.OVAL);
+                if (c == 0) {
+                    bg.setColor(palette.getHubBg());
+                    bg.setStroke(AndroidUtilities.dp(isSel ? 2.2f : 1.1f),
+                            isSel ? palette.getAccent() : palette.getHubCardStroke());
+                    icons[i].setImageResource(isSel ? R.drawable.msg_select : R.drawable.msg_reset);
+                    icons[i].setColorFilter(isSel ? palette.getAccent() : palette.getHubSubtitle());
+                    icons[i].setVisibility(View.VISIBLE);
+                } else {
+                    bg.setColor(c);
+                    boolean light = ColorUtils.calculateLuminance(c) > 0.55;
+                    int strokeColor = isSel ? (light ? 0xFF0F172A : Color.WHITE) : 0x44FFFFFF;
+                    bg.setStroke(AndroidUtilities.dp(isSel ? 2.4f : 1f), strokeColor);
+                    icons[i].setImageResource(R.drawable.msg_select);
+                    icons[i].setColorFilter(light ? 0xFF0F172A : Color.WHITE);
+                    icons[i].setVisibility(isSel ? View.VISIBLE : View.GONE);
+                }
+                swatches[i].setBackground(bg);
+            }
+        };
+
+        for (int i = 0; i < TINT_COLORS.length; i++) {
+            final int color = TINT_COLORS[i];
+            FrameLayout swatch = new FrameLayout(activity);
+            swatch.setContentDescription(TINT_NAMES[i]);
+            ImageView icon = new ImageView(activity);
+            icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            swatch.addView(icon, LayoutHelper.createFrame(15, 15, Gravity.CENTER));
+            swatches[i] = swatch;
+            icons[i] = icon;
+            swatch.setOnClickListener(v -> {
+                selectedRef[0] = color;
+                updateSelection.run();
+                if (onSelected != null) {
+                    onSelected.run(color);
+                }
+            });
+            row.addView(swatch, LayoutHelper.createLinear(28, 28, 0, 0, i == TINT_COLORS.length - 1 ? 0 : 8, 0));
+        }
+        updateSelection.run();
+        hsv.addView(row, new HorizontalScrollView.LayoutParams(
+                HorizontalScrollView.LayoutParams.WRAP_CONTENT, HorizontalScrollView.LayoutParams.WRAP_CONTENT));
+        wrap.addView(hsv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        return wrap;
+    }
+
     public static void showPicker(BaseFragment fragment) {
         if (fragment == null || fragment.getParentActivity() == null) {
             return;
@@ -438,9 +603,12 @@ public final class TswanWallpaperPresets {
         final TswanAppearanceConfig.Palette palette = TswanAppearanceConfig.resolvePalette(fragment.getResourceProvider());
         final AlertDialog[] dialogRef = new AlertDialog[1];
         final int[] activeFilter = {CATEGORY_ALL};
-        final int[] previewIndex = {Math.max(0, getCurrentPresetIndex())};
+        final int selected = getCurrentPresetIndex();
+        final int previewIndex = selected >= 0 ? selected : galleryIndices(CATEGORY_ALL).get(0);
         final int[] brightnessState = {clampPercent(TswanAppearanceConfig.getWallpaperPatternBrightness())};
         final int[] dimState = {clampPercent(TswanAppearanceConfig.getWallpaperBgDim())};
+        final int[] tintState = {TswanAppearanceConfig.getWallpaperTint()};
+        final int[] glowState = {clampPercent(TswanAppearanceConfig.getWallpaperGlow())};
 
         LinearLayout container = new LinearLayout(activity);
         container.setOrientation(LinearLayout.VERTICAL);
@@ -460,8 +628,7 @@ public final class TswanWallpaperPresets {
         });
         previewBox.setClipToOutline(true);
 
-        ImageView previewImg = new ImageView(activity);
-        previewImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        LivePreview previewImg = new LivePreview(activity, previewIndex);
         previewBox.addView(previewImg, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         LinearLayout bubblePreview = new LinearLayout(activity);
@@ -470,7 +637,7 @@ public final class TswanWallpaperPresets {
         bubblePreview.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(8), AndroidUtilities.dp(10), AndroidUtilities.dp(8));
 
         TextView inBubble = new TextView(activity);
-        inBubble.setText("Новые неоновые обои");
+        inBubble.setText("Как тебе новые обои?");
         inBubble.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11f);
         inBubble.setTextColor(Color.WHITE);
         inBubble.setPadding(AndroidUtilities.dp(9), AndroidUtilities.dp(4), AndroidUtilities.dp(9), AndroidUtilities.dp(4));
@@ -503,16 +670,9 @@ public final class TswanWallpaperPresets {
         previewBadge.setBackground(badgePill);
         previewBox.addView(previewBadge, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.START, 8, 6, 0, 0));
 
-        final WeakReference<ImageView> liveRef = new WeakReference<>(previewImg);
-        final Runnable refreshLivePreview = () -> {
-            Preset p = PRESETS[previewIndex[0]];
-            previewBadge.setText(p.title);
-            Bitmap bmp = renderLivePreviewBitmap(previewIndex[0], 360, 148, brightnessState[0], dimState[0]);
-            ImageView iv = liveRef.get();
-            if (iv != null && bmp != null && !bmp.isRecycled()) {
-                iv.setImageBitmap(bmp);
-            }
-        };
+        previewBadge.setText(PRESETS[previewIndex].title);
+        final Runnable refreshLivePreview = () -> previewImg.setSettings(brightnessState[0], dimState[0],
+                tintState[0], glowState[0]);
 
         container.addView(previewBox, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 74, 12, 4, 12, 8));
 
@@ -579,7 +739,41 @@ public final class TswanWallpaperPresets {
             }
         });
         slidersBox.addView(dimHeader, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-        slidersBox.addView(dimSeek, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        slidersBox.addView(dimSeek, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 4));
+
+        final TextView glowValue = new TextView(activity);
+        LinearLayout glowHeader = makeSliderHeader(activity, "Мягкое свечение", glowState[0] + "%", palette, glowValue);
+        SeekBar glowSeek = makeThemedSeekBar(activity, glowState[0], accentTint, trackTint);
+        glowSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                glowState[0] = clampPercent(progress);
+                glowValue.setText(glowState[0] + "%");
+                if (fromUser) {
+                    refreshLivePreview.run();
+                }
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+                TswanAppearanceConfig.setWallpaperGlow(glowState[0]);
+                applyCurrentSliderSettings(activity, null);
+            }
+        });
+        slidersBox.addView(glowHeader, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        slidersBox.addView(glowSeek, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 6));
+
+        View tintSection = createTintPaletteSection(activity, palette, tintState[0], color -> {
+            tintState[0] = color;
+            TswanAppearanceConfig.setWallpaperTint(color);
+            refreshLivePreview.run();
+            applyCurrentSliderSettings(activity, null);
+        });
+        slidersBox.addView(tintSection, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         container.addView(slidersBox, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 12, 0, 12, 8));
 
@@ -645,13 +839,7 @@ public final class TswanWallpaperPresets {
             });
             rows.addView(resetRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 10));
 
-            ArrayList<Integer> matched = new ArrayList<>();
-            for (int i = 0; i < PRESETS.length; i++) {
-                if (activeFilter[0] == CATEGORY_ALL || PRESETS[i].category == activeFilter[0]) {
-                    matched.add(i);
-                }
-            }
-
+            ArrayList<Integer> matched = galleryIndices(activeFilter[0]);
             for (int i = 0; i < matched.size(); i += 3) {
                 LinearLayout gridRow = new LinearLayout(activity);
                 gridRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -662,8 +850,6 @@ public final class TswanWallpaperPresets {
                         final Preset p = PRESETS[presetIndex];
                         final boolean isSelected = p.id.equals(activePresetId);
                         View tile = createPreviewTile(activity, presetIndex, p, isSelected, palette, () -> {
-                            previewIndex[0] = presetIndex;
-                            refreshLivePreview.run();
                             applyByIndex(activity, presetIndex, null);
                             if (dialogRef[0] != null) dialogRef[0].dismiss();
                         });
@@ -697,13 +883,15 @@ public final class TswanWallpaperPresets {
                     f == 0 ? 0 : 4, 0, f == 3 ? 0 : 4, 0));
         }
 
+        int gridHeightDp = Math.max(220, Math.min(320,
+                Math.round(AndroidUtilities.displaySize.y / AndroidUtilities.density) - 410));
         container.addView(filterRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-        container.addView(scrollView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 340));
+        container.addView(scrollView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, gridHeightDp));
         refreshLivePreview.run();
         rebuildRows.run();
 
         AlertDialog.Builder builder = new AlertDialog.Builder(activity, fragment.getResourceProvider());
-        builder.setTitle("Неоновые обои TswanFine (" + PRESETS.length + ")");
+        builder.setTitle("Обои TswanFine (" + PRESETS.length + ")");
         builder.setView(container);
         builder.setNegativeButton("Закрыть", null);
         dialogRef[0] = builder.create();
@@ -835,6 +1023,10 @@ public final class TswanWallpaperPresets {
                 theme.setOverrideWallpaper(null);
             }
             TswanAppearanceConfig.selectChatWallpaperPreset("");
+            TswanAppearanceConfig.setWallpaperPatternBrightness(DEFAULT_PREVIEW_BRIGHTNESS);
+            TswanAppearanceConfig.setWallpaperBgDim(DEFAULT_PREVIEW_DIM);
+            TswanAppearanceConfig.setWallpaperTint(0);
+            TswanAppearanceConfig.setWallpaperGlow(0);
             Theme.reloadWallpaper(true);
             TswanAppearanceConfig.applyGlobalPalette(false);
             Toast.makeText(activity, "Стандартные обои возвращены", Toast.LENGTH_SHORT).show();
@@ -856,6 +1048,8 @@ public final class TswanWallpaperPresets {
         final Preset preset = PRESETS[index];
         final int brightness = clampPercent(TswanAppearanceConfig.getWallpaperPatternBrightness());
         final int dim = clampPercent(TswanAppearanceConfig.getWallpaperBgDim());
+        final int tint = TswanAppearanceConfig.getWallpaperTint();
+        final int glow = clampPercent(TswanAppearanceConfig.getWallpaperGlow());
         Theme.ThemeAccent accent = theme.getAccent(false);
         String fileName = theme.generateWallpaperName(accent, false);
         String originalFileName = theme.generateWallpaperName(accent, true);
@@ -870,7 +1064,7 @@ public final class TswanWallpaperPresets {
             Bitmap bitmap = null;
             boolean saved = false;
             try {
-                bitmap = renderWallpaper(index, RENDER_WIDTH, RENDER_HEIGHT, brightness, dim, FULL_TILE_SIZE);
+                bitmap = renderWallpaper(index, RENDER_WIDTH, RENDER_HEIGHT, brightness, dim, tint, glow, FULL_TILE_SIZE);
                 saved = WallpaperFiles.saveBitmap(bitmap, Bitmap.CompressFormat.JPEG, 95, wallpaperFile)
                         && WallpaperFiles.saveBitmap(bitmap, Bitmap.CompressFormat.JPEG, 95, originalFile);
             } catch (Throwable ignored) {
@@ -937,6 +1131,8 @@ public final class TswanWallpaperPresets {
         final Preset preset = PRESETS[index];
         final int brightness = clampPercent(TswanAppearanceConfig.getWallpaperPatternBrightness());
         final int dim = clampPercent(TswanAppearanceConfig.getWallpaperBgDim());
+        final int tint = TswanAppearanceConfig.getWallpaperTint();
+        final int glow = clampPercent(TswanAppearanceConfig.getWallpaperGlow());
         Theme.ThemeAccent accent = theme.getAccent(false);
         String fileName = theme.generateWallpaperName(accent, false);
         String originalFileName = theme.generateWallpaperName(accent, true);
@@ -951,7 +1147,7 @@ public final class TswanWallpaperPresets {
             Bitmap bitmap = null;
             boolean saved = false;
             try {
-                bitmap = renderWallpaper(index, RENDER_WIDTH, RENDER_HEIGHT, brightness, dim, FULL_TILE_SIZE);
+                bitmap = renderWallpaper(index, RENDER_WIDTH, RENDER_HEIGHT, brightness, dim, tint, glow, FULL_TILE_SIZE);
                 saved = WallpaperFiles.saveBitmap(bitmap, Bitmap.CompressFormat.JPEG, 95, wallpaperFile)
                         && WallpaperFiles.saveBitmap(bitmap, Bitmap.CompressFormat.JPEG, 95, originalFile);
             } catch (Throwable ignored) {
@@ -1000,18 +1196,22 @@ public final class TswanWallpaperPresets {
     //  Seamless Neon Outline Doodle Rendering Engine
     // =========================================================================
 
-    private static Bitmap renderWallpaper(int index, int w, int h, int brightness, int dim, int tileSize) {
+    private static Bitmap renderWallpaper(int index, int w, int h, int brightness, int dim, int tint, int glow, int tileSize) {
         final Preset p = PRESETS[index];
         final Bitmap output = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         final Canvas canvas = new Canvas(output);
         final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG | Paint.FILTER_BITMAP_FLAG);
 
-        // 1. Draw backdrop (pure black/obsidian OR rich multi-stop smooth gradient + subtle radial glow)
+        WallpaperFinish finish = new WallpaperFinish(p, w, h, dim, tint, glow);
+        int tintedLayer = tint == 0 ? -1 : canvas.saveLayer(0, 0, w, h, finish.colorPaint);
+        // 1. The backdrop stays visible at zero pattern intensity.
         drawBackdrop(canvas, paint, p, w, h);
 
-        // 2. Composite seamless masked neon doodle layer with exact brightness alpha
+        // 2. Composite static artwork or the original seamless doodle mask.
         final int safeBright = clampPercent(brightness);
-        if (safeBright > 0) {
+        if (p.artworkRes != 0) {
+            if (safeBright > 0) drawArtwork(canvas, paint, p.artworkRes, w, h, safeBright);
+        } else if (safeBright > 0) {
             final Bitmap maskTile = getOrRenderMask(p, tileSize);
             if (maskTile != null && !maskTile.isRecycled()) {
                 final boolean isGradientBg = p.bgColors.length > 1;
@@ -1023,7 +1223,7 @@ public final class TswanWallpaperPresets {
                 final int save = canvas.saveLayer(0, 0, w, h, layerPaint);
 
                 // Repeat seamless tile cleanly: exact 2x across width on 1080px, crisp scaled motif density on previews
-                final float desiredTilePx = (w >= 900) ? (w * 0.5f) : Math.max(w * 0.88f, Math.min(w * 1.15f, 240f));
+                final float desiredTilePx = (w >= LivePreview.WIDTH) ? (w * 0.5f) : Math.max(w * 0.88f, Math.min(w * 1.15f, 240f));
                 final float scale = desiredTilePx / (float) maskTile.getWidth();
                 final Matrix tileMatrix = new Matrix();
                 tileMatrix.setScale(scale, scale);
@@ -1045,14 +1245,128 @@ public final class TswanWallpaperPresets {
             }
         }
 
-        // 3. Apply smooth dim scrim over entire wallpaper so message legibility always scales cleanly
-        final int safeDim = clampPercent(dim);
-        if (safeDim > 0) {
-            final int scrimAlpha = Math.max(0, Math.min(215, Math.round((safeDim / 100f) * 215f)));
-            canvas.drawColor(Color.argb(scrimAlpha, 0, 0, 0));
+        if (tintedLayer >= 0) canvas.restoreToCount(tintedLayer);
+        finish.drawLightAndDim(canvas);
+        return output;
+    }
+
+    private static void drawArtwork(Canvas canvas, Paint paint, int resId, int w, int h, int brightness) {
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inScaled = false;
+        options.inSampleSize = 1;
+        while (RENDER_WIDTH / (2 * options.inSampleSize) >= w && RENDER_HEIGHT / (2 * options.inSampleSize) >= h) {
+            options.inSampleSize *= 2;
+        }
+        Bitmap art = BitmapFactory.decodeResource(ApplicationLoader.applicationContext.getResources(), resId, options);
+        if (art == null) throw new IllegalStateException("Missing wallpaper artwork");
+        try {
+            float scale = Math.max(w / (float) art.getWidth(), h / (float) art.getHeight());
+            float dx = (w - art.getWidth() * scale) * .5f;
+            float dy = (h - art.getHeight() * scale) * .5f;
+            paint.setShader(null);
+            paint.setAlpha(Math.round(brightness * 2.55f));
+            canvas.drawBitmap(art, null, new RectF(dx, dy, w - dx, h - dy), paint);
+        } finally {
+            art.recycle();
+        }
+    }
+
+    // Shared by the preview and the one-time wallpaper export. The chat receives a static JPEG.
+    private static final class WallpaperFinish {
+        final Paint colorPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+        private final Paint light = new Paint(Paint.DITHER_FLAG);
+        private final Shader left, right;
+        private final int dimColor;
+
+        WallpaperFinish(Preset preset, int w, int h, int dim, int tint, int glow) {
+            if (tint != 0) {
+                // Keep some of the original colour in the highlights and tint by luminance.
+                float r = Color.red(tint) / 210f;
+                float g = Color.green(tint) / 210f;
+                float b = Color.blue(tint) / 210f;
+                colorPaint.setColorFilter(new ColorMatrixColorFilter(new float[]{
+                        .26f + .27f*r, .54f*r, .19f*r, 0, 0,
+                        .27f*g, .26f + .54f*g, .19f*g, 0, 0,
+                        .27f*b, .54f*b, .26f + .19f*b, 0, 0,
+                        0, 0, 0, 1, 0
+                }));
+            }
+            int color = tint != 0 ? tint : preset.neonColors[0];
+            int alpha = Math.round(clampPercent(glow) * .94f);
+            int transparent = ColorUtils.setAlphaComponent(color, 0);
+            left = alpha == 0 ? null : new RadialGradient(w*.07f, h*.35f, w*.78f,
+                    ColorUtils.setAlphaComponent(color, alpha), transparent, Shader.TileMode.CLAMP);
+            right = alpha == 0 ? null : new RadialGradient(w*.95f, h*.66f, w*.72f,
+                    ColorUtils.setAlphaComponent(color, alpha*3/4), transparent, Shader.TileMode.CLAMP);
+            dimColor = Color.argb(Math.round(clampPercent(dim) * 2.15f), 0, 0, 0);
         }
 
-        return output;
+        void drawLightAndDim(Canvas canvas) {
+            if (left != null) {
+                light.setShader(left);
+                canvas.drawPaint(light);
+                light.setShader(right);
+                canvas.drawPaint(light);
+            }
+            if (dimColor != 0) canvas.drawColor(dimColor);
+        }
+    }
+
+    /** Decode only the two intensity endpoints off the UI thread, then blend while dragging. */
+    public static final class LivePreview extends View {
+        private static final int WIDTH = 432, HEIGHT = 768;
+        private final int index;
+        private Bitmap base, artwork;
+        private int intensity;
+        private WallpaperFinish finish;
+
+        public LivePreview(Context context, int index) {
+            super(context);
+            this.index = index;
+            setSettings(TswanAppearanceConfig.getWallpaperPatternBrightness(),
+                    TswanAppearanceConfig.getWallpaperBgDim(), TswanAppearanceConfig.getWallpaperTint(),
+                    TswanAppearanceConfig.getWallpaperGlow());
+            WeakReference<LivePreview> ref = new WeakReference<>(this);
+            Utilities.globalQueue.postRunnable(() -> {
+                if (ref.get() == null) return;
+                Bitmap low = renderLivePreviewBitmap(index, WIDTH, HEIGHT, 0, 0);
+                Bitmap high = renderLivePreviewBitmap(index, WIDTH, HEIGHT, 100, 0);
+                AndroidUtilities.runOnUIThread(() -> {
+                    LivePreview view = ref.get();
+                    if (view == null) return;
+                    view.base = low;
+                    view.artwork = high;
+                    view.invalidate();
+                });
+            });
+        }
+
+        public void setSettings(int brightness, int dim, int tint, int glow) {
+            intensity = Math.round(clampPercent(brightness) * 2.55f);
+            finish = new WallpaperFinish(PRESETS[index], WIDTH, HEIGHT, dim, tint, glow);
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            if (base == null || artwork == null) {
+                int[] bg = PRESETS[index].bgColors;
+                canvas.drawColor(bg != null && bg.length > 0 ? bg[0] : Color.BLACK);
+                return;
+            }
+            int save = canvas.save();
+            float scale = Math.max(getWidth() / (float) WIDTH, getHeight() / (float) HEIGHT);
+            canvas.translate((getWidth() - WIDTH * scale) * .5f, (getHeight() - HEIGHT * scale) * .5f);
+            canvas.scale(scale, scale);
+            finish.colorPaint.setAlpha(255);
+            if (intensity < 255) canvas.drawBitmap(base, 0, 0, finish.colorPaint);
+            if (intensity > 0) {
+                finish.colorPaint.setAlpha(intensity);
+                canvas.drawBitmap(artwork, 0, 0, finish.colorPaint);
+            }
+            finish.drawLightAndDim(canvas);
+            canvas.restoreToCount(save);
+        }
     }
 
     private static void drawBackdrop(Canvas canvas, Paint paint, Preset p, int w, int h) {

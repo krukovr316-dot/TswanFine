@@ -1266,7 +1266,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         return fireworksOverlay;
     }
 
+    private boolean tswanCameraActive;
+
     private boolean isTswanEffectsSuppressed() {
+        if (tswanCameraActive) return true;
         try {
             if (!UserConfig.getInstance(currentAccount).isClientActivated()) {
                 return true;
@@ -1282,6 +1285,13 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         if (tswanEffectsOverlay != null) {
             tswanEffectsOverlay.setSuppressed(isTswanEffectsSuppressed());
         }
+    }
+
+    /** Pauses decorative animation while a full-screen camera preview is active. */
+    public void setTswanCameraMode(boolean active) {
+        if (tswanCameraActive == active) return;
+        tswanCameraActive = active;
+        updateTswanEffectsSuppression();
     }
 
     public void refreshTswanEffects() {
