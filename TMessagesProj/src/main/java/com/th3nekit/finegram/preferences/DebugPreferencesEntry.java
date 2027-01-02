@@ -90,13 +90,7 @@ public class DebugPreferencesEntry extends BaseCGPreferencesEntry {
         }
         items.add(UItem.asShadow(null));
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            items.add(UItem.asHeader(getString(R.string.AP_Header_Appearance)));
-            items.add(SettingsHelper.asSwitchCG(newBlurRow, getString(R.string.FG_Debug_NewBlur))
-                    .setChecked(SharedConfig.useNewBlur)
-            );
-            items.add(UItem.asShadow(null));
-        }
+        // newBlurRow removed in Telegram 13.5.0
 
         items.add(UItem.asHeader(getString(R.string.FilterChats)));
         items.add(SettingsHelper.asSwitchCG(forceForumTabsRow, getString(R.string.FG_Debug_ForumTabs))
@@ -152,8 +146,7 @@ public class DebugPreferencesEntry extends BaseCGPreferencesEntry {
         } else if (item.id == fixCallsNotifRow) {
             openFullScreenIntentSettings();
         } else if (item.id == newBlurRow) {
-            SharedConfig.toggleUseNewBlur();
-            SettingsHelper.updateCheckState(view, SharedConfig.useNewBlur);
+            // useNewBlur removed in Telegram 13.5.0
         } else if (item.id == forceForumTabsRow) {
             SharedConfig.toggleForceForumTabs();
             SettingsHelper.updateCheckState(view, SharedConfig.forceForumTabs);

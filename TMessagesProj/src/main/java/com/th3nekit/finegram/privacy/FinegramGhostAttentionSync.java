@@ -5,6 +5,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -49,11 +50,11 @@ final class FinegramGhostAttentionSync {
             return;
         }
         MessagesController controller = MessagesController.getInstance(account);
-        TLObject request;
+        org.telegram.tgnet.TLMethod<?> request;
         if (reactions) {
-            TLRPC.TL_messages_getUnreadReactions req = new TLRPC.TL_messages_getUnreadReactions();
+            TLMethod_messages_getUnreadReactions req = new TLMethod_messages_getUnreadReactions();
             req.peer = controller.getInputPeer(dialogId);
-            if (req.peer == null || req.peer instanceof TLRPC.TL_inputPeerEmpty) {
+            if (req.peer == null || req.peer instanceof TLGen_InputPeer_inputPeerEmpty) {
                 finish(null);
                 return;
             }
@@ -61,14 +62,12 @@ final class FinegramGhostAttentionSync {
             req.offset_id = offsetId;
             if (topicId != 0 && controller.isMonoForum(dialogId)) {
                 req.saved_peer_id = controller.getInputPeer(topicId);
-                if (req.saved_peer_id == null || req.saved_peer_id instanceof TLRPC.TL_inputPeerEmpty) {
+                if (req.saved_peer_id == null || req.saved_peer_id instanceof TLGen_InputPeer_inputPeerEmpty) {
                     finish(null);
                     return;
                 }
-                req.flags |= 2;
             } else if (topicId != 0) {
                 req.top_msg_id = (int) topicId;
-                req.flags |= 1;
             }
             request = req;
         } else {
@@ -76,9 +75,9 @@ final class FinegramGhostAttentionSync {
                 finish(null);
                 return;
             }
-            TLRPC.TL_messages_getUnreadMentions req = new TLRPC.TL_messages_getUnreadMentions();
+            TLMethod_messages_getUnreadMentions req = new TLMethod_messages_getUnreadMentions();
             req.peer = controller.getInputPeer(dialogId);
-            if (req.peer == null || req.peer instanceof TLRPC.TL_inputPeerEmpty) {
+            if (req.peer == null || req.peer instanceof TLGen_InputPeer_inputPeerEmpty) {
                 finish(null);
                 return;
             }
@@ -86,7 +85,6 @@ final class FinegramGhostAttentionSync {
             req.offset_id = offsetId;
             if (topicId != 0) {
                 req.top_msg_id = (int) topicId;
-                req.flags |= 1;
             }
             request = req;
         }
@@ -97,11 +95,11 @@ final class FinegramGhostAttentionSync {
                         finish(null);
                         return;
                     }
-                    if (error != null || !(response instanceof TLRPC.messages_Messages)) {
+                    if (error != null || !(response instanceof TLGen_messages_Messages)) {
                         finish(null);
                         return;
                     }
-                    TLRPC.messages_Messages result = (TLRPC.messages_Messages) response;
+                    TLGen_messages_Messages result = (TLGen_messages_Messages) response;
                     int nextOffset = offsetId;
                     int previousSize = ids.size();
                     for (TLRPC.Message message : result.messages) {

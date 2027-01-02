@@ -25,7 +25,7 @@ import androidx.biometric.BiometricPrompt;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.R;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
@@ -289,8 +289,8 @@ public class PrivacyPreferencesEntry extends BaseCGPreferencesEntry {
         for (String chatIdStr : lockedChatIds) {
             long chatId = Long.parseLong(chatIdStr);
 
-            TLRPC.User user = getMessagesController().getUser(chatId);
-            TLRPC.Chat chat = getMessagesController().getChat(-chatId);
+            TLGen_User user = getMessagesController().getUser(chatId);
+            TLGen_Chat chat = getMessagesController().getChat(-chatId);
 
             if (user != null) {
                 chatsList.add(user.id);

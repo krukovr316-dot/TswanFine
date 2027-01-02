@@ -73,6 +73,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
@@ -2195,7 +2196,7 @@ public class FilterTabsView extends FrameLayout {
         invalidate();
         if (!isEditing && orderChanged) {
             MessagesStorage.getInstance(currentAccount).saveDialogFiltersOrder();
-            TLRPC.TL_messages_updateDialogFiltersOrder req = new TLRPC.TL_messages_updateDialogFiltersOrder();
+            TLMethod_messages_updateDialogFiltersOrder req = new TLMethod_messages_updateDialogFiltersOrder();
             ArrayList<MessagesController.DialogFilter> filters = MessagesController.getInstance(currentAccount).getDialogFilters();
             boolean localPremium = UserConfig.getInstance(currentAccount).isPremium() && !UserConfig.getInstance(currentAccount).isPremiumReal();
             for (int a = 0, N = filters.size(); a < N; a++) {

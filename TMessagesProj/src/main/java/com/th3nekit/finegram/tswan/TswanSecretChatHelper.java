@@ -11,6 +11,7 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.secretmedia.EncryptedFileInputStream;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -58,7 +59,7 @@ public final class TswanSecretChatHelper {
         TLRPC.Message owner = msg.messageOwner;
         if (msg.isQuickReply()
                 || owner instanceof TLRPC.TL_messageService
-                || owner.action != null && !(owner.action instanceof TLRPC.TL_messageActionEmpty)
+                || owner.action != null && !(owner.action instanceof TLGen_MessageAction_messageActionEmpty)
                 || msg.isLiveLocation()
                 || msg.type == MessageObject.TYPE_PHONE_CALL
                 || msg.isSponsored()

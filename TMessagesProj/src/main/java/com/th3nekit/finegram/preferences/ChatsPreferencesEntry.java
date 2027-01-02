@@ -23,7 +23,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.Cells.UserCell;
 import org.telegram.ui.Components.IconBackgroundColors;
@@ -675,8 +675,8 @@ public class ChatsPreferencesEntry extends BaseCGPreferencesEntry {
 
         long chatId = ChatsHelper2.INSTANCE.getCustomChatID();
 
-        TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-chatId);
-        TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(chatId);
+        TLGen_Chat chat = MessagesController.getInstance(currentAccount).getChat(-chatId);
+        TLGen_User user = MessagesController.getInstance(currentAccount).getUser(chatId);
 
         StringBuilder status = new StringBuilder();
         status.append(getString(R.string.EP_CustomChat_Selected_Title));

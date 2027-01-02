@@ -26,7 +26,7 @@ import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
@@ -101,7 +101,7 @@ public final class TswanAccountsBottomSheet {
 
         for (int acc : accounts) {
             final boolean isSelected = acc == currentAccount;
-            final TLRPC.User user = UserConfig.getInstance(acc).getCurrentUser();
+            final TLGen_User user = UserConfig.getInstance(acc).getCurrentUser();
             if (user == null) continue;
 
             final LinearLayout card = new LinearLayout(context);

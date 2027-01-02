@@ -7,7 +7,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BuildVars;
-import org.telegram.tgnet.tl.TL_bots;
+import org.telegram.tlgen.*;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -19,7 +19,7 @@ public final class WidgetProfileDebug {
     private static final String TAG = "WidgetConformance";
 
     private static volatile long botId;
-    private static volatile TL_bots.TL_botProfileWidget widget;
+    private static volatile TLGen_BotProfileWidget widget;
     private static volatile String testId;
 
     private static volatile JSONArray actions;
@@ -48,7 +48,7 @@ public final class WidgetProfileDebug {
                 JSONArray message = test.optJSONArray("message");
                 if (message != null && message.length() > 0) kind = message.getJSONObject(0).optString("kind", kind);
             }
-            TL_bots.TL_botProfileWidget made = new TL_bots.TL_botProfileWidget();
+            TLGen_BotProfileWidget made = new TLGen_BotProfileWidget();
             made.payload = deflate(html.getBytes(StandardCharsets.UTF_8));
             made.can_query = made.background_query = "profile".equals(kind);
             widget = made;
@@ -63,8 +63,8 @@ public final class WidgetProfileDebug {
         }
     }
 
-
-    public static TL_bots.TL_botProfileWidget override(long bot) {
+    /** The test's widget in place of `bot`'s bot_profile_widget, or null. */
+    public static TLGen_BotProfileWidget override(long bot) {
         return BuildVars.DEBUG_PRIVATE_VERSION && bot != 0 && bot == botId ? widget : null;
     }
 

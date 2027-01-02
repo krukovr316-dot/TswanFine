@@ -48,6 +48,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.MessageDrawable;
@@ -241,7 +242,7 @@ public class MessagesAndProfilesPreferencesEntry extends BaseFragment {
             super(context);
             this.type = type;
 
-            TLRPC.User user = getUserConfig().getCurrentUser();
+            TLGen_User user = getUserConfig().getCurrentUser();
 
             if (type == PAGE_PROFILE) {
                 selectedEmojiCollectible = user.emoji_status instanceof TLRPC.TL_emojiStatusCollectible ? (TLRPC.TL_emojiStatusCollectible) user.emoji_status : null;
@@ -400,7 +401,7 @@ public class MessagesAndProfilesPreferencesEntry extends BaseFragment {
                         }
                         case VIEW_TYPE_TEXT_DETAIL: {
                             TextDetailCell detailCell = (TextDetailCell) holder.itemView;
-                            final TLRPC.User me = getUserConfig().getCurrentUser();
+                            final TLGen_User me = getUserConfig().getCurrentUser();
 
                             if (position == idDcPreviewRow) {
                                 StringBuilder sb = new StringBuilder();
@@ -427,7 +428,7 @@ public class MessagesAndProfilesPreferencesEntry extends BaseFragment {
                                 }
                                 detailCell.setImageClickListener(v -> Extra.INSTANCE.getRegistrationDate(MessagesAndProfilesPreferencesEntry.this, getUserConfig().getClientUserId(), 0));
                             } else if (position == birthdayPreviewRow) {
-                                TLRPC.UserFull meFull = getMessagesController().getUserFull(me.id);
+                                TLGen_UserFull meFull = getMessagesController().getUserFull(me.id);
                                 if (meFull != null && meFull.birthday != null) {
                                     String date = UserInfoActivity.birthdayString(meFull.birthday);
                                     detailCell.setTextAndValue(date, getString(R.string.ProfileBirthday), false);
@@ -503,7 +504,7 @@ public class MessagesAndProfilesPreferencesEntry extends BaseFragment {
                 return true;
             });
             listView.setOnItemClickListener((view, position) -> {
-                final TLRPC.User me = getUserConfig().getCurrentUser();
+                final TLGen_User me = getUserConfig().getCurrentUser();
 
                 if (position == timeWithSecondsSwitchRow) {
                     FinegramAppearanceConfig.INSTANCE.setShowSeconds(!FinegramAppearanceConfig.INSTANCE.getShowSeconds());
@@ -1391,7 +1392,7 @@ public class MessagesAndProfilesPreferencesEntry extends BaseFragment {
 
             imageReceiver.setRoundRadius(dp(96));
             CharSequence title;
-            TLRPC.User user = getUserConfig().getCurrentUser();
+            TLGen_User user = getUserConfig().getCurrentUser();
             title = UserObject.getUserName(user);
 
             avatarDrawable.setInfo(currentAccount, user);

@@ -1,5 +1,8 @@
-
-
+// [DICTATION] AI styles for the dictation island. Uses the SAME tones as the composer's AI button / AIEditorAlert
+// (AiTonesController → AiComposeTone, rendered with their custom emoji) and the same request
+// (messages.composeMessageWithAI). "Enhance" = the default style (server: the default "voice" tone, made for transcribed
+// speech — drops filler words and repetitions, fixes punctuation). Only the server's tones are offered; a failed request
+// leaves the text as it was and reports the error.
 package org.telegram.ui.Dictation;
 
 import android.text.TextUtils;
@@ -9,9 +12,10 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.utils.tlutils.TLInputAiComposeToneHelper;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_aicompose;
+import org.telegram.tlgen.*;
 
 import java.util.ArrayList;
 
@@ -20,14 +24,14 @@ public class DictationAi {
 
     public static class Style {
         private final String title;
-        public final long emojiId;
-        public final TL_aicompose.AiComposeTone tone;
+        public final long emojiId;       // custom emoji of a server tone (0 = none)
+        public final TLGen_AiComposeTone tone; // null = Enhance
         public final boolean enhance;
         public boolean proofread;
         public String translateLang;
         public int iconRes;
 
-        Style(String title, long emojiId, TL_aicompose.AiComposeTone tone, boolean enhance) {
+        Style(String title, long emojiId, TLGen_AiComposeTone tone, boolean enhance) {
             this.title = title;
             this.emojiId = emojiId;
             this.tone = tone;
@@ -77,7 +81,7 @@ public class DictationAi {
         final ArrayList<Style> list = new ArrayList<>();
         final AiTonesController c = MessagesController.getInstance(currentAccount).getTonesController();
         if (c != null) {
-            for (TL_aicompose.AiComposeTone tone : c.tones) {
+            for (TLGen_AiComposeTone tone : c.tones) {
                 if (tone == null || TextUtils.isEmpty(tone.title)) continue;
                 list.add(new Style(tone.title, tone.emoji_id, tone, false));
             }
@@ -99,7 +103,7 @@ public class DictationAi {
             return;
         }
         final long started = System.currentTimeMillis();
-        final TLRPC.TL_messages_composeMessageWithAI req = new TLRPC.TL_messages_composeMessageWithAI();
+        final TLMethod_messages_composeMessageWithAI req = new TLMethod_messages_composeMessageWithAI();
         final TLRPC.TL_textWithEntities t = new TLRPC.TL_textWithEntities();
         t.text = text;
         req.text = t;
@@ -108,9 +112,9 @@ public class DictationAi {
         } else if (style.proofread) {
             req.proofread = true;
         } else if (style.enhance) {
-            req.tone = TL_aicompose.InputAiComposeTone.fromDefault("voice");
+            req.tone = TLInputAiComposeToneHelper.ofDefault("voice");
         } else {
-            req.tone = TL_aicompose.InputAiComposeTone.from(style.tone);
+            req.tone = TLInputAiComposeToneHelper.of(style.tone);
         }
         final boolean[] done = new boolean[1];
 

@@ -2,6 +2,7 @@ package org.telegram.messenger;
 
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.io.File;
 import java.lang.reflect.Array;
@@ -71,7 +72,7 @@ final class ProtectedMessageCopyHelper {
                 params.message = media.webpage.url;
             }
             if (canSendPreview && media instanceof TLRPC.TL_messageMediaWebPage
-                    && !(isSecret && media.webpage instanceof TLRPC.TL_webPagePending)) {
+                    && !(isSecret && media.webpage instanceof TLGen_WebPage_webPagePending)) {
                 params.mediaWebPage = (TLRPC.TL_messageMediaWebPage) copyObject(media);
                 if (params.mediaWebPage == null) {
                     return null;
@@ -132,7 +133,7 @@ final class ProtectedMessageCopyHelper {
             params.user.last_name = media.last_name;
             params.user.id = media.user_id;
             if (media.vcard != null && !media.vcard.isEmpty()) {
-                TLRPC.TL_reastrictionReason reason = new TLRPC.TL_reastrictionReason();
+                TLGen_RestrictionReason reason = new TLGen_RestrictionReason();
                 reason.platform = "";
                 reason.reason = "";
                 reason.text = media.vcard;

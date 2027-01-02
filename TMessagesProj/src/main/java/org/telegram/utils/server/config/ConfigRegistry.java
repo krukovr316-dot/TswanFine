@@ -5,7 +5,7 @@ import android.content.SharedPreferences;
 import androidx.annotation.NonNull;
 
 import org.telegram.messenger.FileLog;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -28,13 +28,17 @@ public final class ConfigRegistry {
         entries.put(entry.key(), entry);
     }
 
-
-    public boolean apply(@NonNull SharedPreferences.Editor editor, @NonNull TLRPC.TL_jsonObject object) {
+    /**
+     * Takes a config from the server: the keys that came get their values, the ones that didn't follow their
+     * {@link AbsentPolicy}. Changed values are put into the editor, the caller saves it and then calls
+     * {@link #dispatchChanges()}. True when anything changed.
+     */
+    public boolean apply(@NonNull SharedPreferences.Editor editor, @NonNull TLGen_JSONValue_jsonObject object) {
         final ArrayList<ConfigEntry> changed = new ArrayList<>();
         final HashSet<ConfigEntry> present = new HashSet<>();
 
         for (int a = 0, N = object.value.size(); a < N; a++) {
-            final TLRPC.TL_jsonObjectValue value = object.value.get(a);
+            final TLGen_JSONObjectValue value = object.value.get(a);
             final ConfigEntry entry = entries.get(value.key);
             if (entry == null || value.value == null) {
                 continue;

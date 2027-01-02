@@ -34,8 +34,7 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.UserObject;
-import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_bots;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.SimpleActionBarMenuItem;
@@ -66,7 +65,7 @@ public class BotProfileWidgetActivity extends BaseFragment implements Notificati
     private static final CubicBezierInterpolator EMPHASIZED = new CubicBezierInterpolator(0.2, 0.1, 0.35, 0.9);
 
     private final long userId;
-    private TLRPC.UserFull userFull;
+    private TLGen_UserFull userFull;
     private RootLayout root;
     private BotProfileWidgetPage page;
     private TitlePill pill;
@@ -75,9 +74,9 @@ public class BotProfileWidgetActivity extends BaseFragment implements Notificati
 
 
     public static BotProfileWidgetActivity of(int account, long userId) {
-        TLRPC.User user = MessagesController.getInstance(account).getUser(userId);
+        TLGen_User user = MessagesController.getInstance(account).getUser(userId);
         if (user == null || !user.bot || WidgetSandboxSession.disabledByConfig()) return null;
-        TLRPC.UserFull full = MessagesController.getInstance(account).getUserFull(userId);
+        TLGen_UserFull full = MessagesController.getInstance(account).getUserFull(userId);
         if (WidgetProfileDebug.override(userId) == null && (full == null || full.bot_profile_widget == null)) return null;
         Bundle args = new Bundle();
         args.putLong("user_id", userId);
@@ -116,7 +115,7 @@ public class BotProfileWidgetActivity extends BaseFragment implements Notificati
 
     @Override
     public boolean onFragmentCreate() {
-        TLRPC.User user = getMessagesController().getUser(userId);
+        TLGen_User user = getMessagesController().getUser(userId);
         if (user == null) return false;
         userFull = getMessagesController().getUserFull(userId);
         if (userFull == null) getMessagesController().loadFullUser(user, classGuid, true);
@@ -135,8 +134,8 @@ public class BotProfileWidgetActivity extends BaseFragment implements Notificati
         super.onFragmentDestroy();
     }
 
-    private TL_bots.TL_botProfileWidget widget() {
-        TL_bots.TL_botProfileWidget debug = WidgetProfileDebug.override(userId);
+    private TLGen_BotProfileWidget widget() {
+        TLGen_BotProfileWidget debug = WidgetProfileDebug.override(userId);
         if (debug != null) return debug;
         return userFull != null ? userFull.bot_profile_widget : null;
     }
@@ -203,7 +202,7 @@ public class BotProfileWidgetActivity extends BaseFragment implements Notificati
     }
 
     private void updateWidget() {
-        TL_bots.TL_botProfileWidget widget = widget();
+        TLGen_BotProfileWidget widget = widget();
         if (page == null) return;
         if (widget == null) {
 
@@ -239,7 +238,7 @@ public class BotProfileWidgetActivity extends BaseFragment implements Notificati
     }
 
     private void onMenu(int id) {
-        TLRPC.User user = getMessagesController().getUser(userId);
+        TLGen_User user = getMessagesController().getUser(userId);
         if (id == -1) {
             finishFragment();
         } else if (id == MENU_INFO) {
@@ -270,7 +269,7 @@ public class BotProfileWidgetActivity extends BaseFragment implements Notificati
         }
     }
 
-    private void share(TLRPC.User user) {
+    private void share(TLGen_User user) {
         String username = user == null ? null : UserObject.getPublicUsername(user);
         if (TextUtils.isEmpty(username)) return;
         try {
@@ -327,13 +326,13 @@ public class BotProfileWidgetActivity extends BaseFragment implements Notificati
 
             @Override
             public boolean isStarted() {
-                TLRPC.Dialog dialog = getMessagesController().getDialog(userId);
+                TLGen_Dialog dialog = getMessagesController().getDialog(userId);
                 return dialog != null && dialog.top_message != 0;
             }
 
             @Override
             public boolean hasMainApp() {
-                TLRPC.User bot = getMessagesController().getUser(userId);
+                TLGen_User bot = getMessagesController().getUser(userId);
                 return bot != null && bot.bot_has_main_app;
             }
 
@@ -368,7 +367,7 @@ public class BotProfileWidgetActivity extends BaseFragment implements Notificati
     public void didReceivedNotification(int id, int account, Object... args) {
         if (id == NotificationCenter.userInfoDidLoad) {
             if ((Long) args[0] != userId) return;
-            userFull = (TLRPC.UserFull) args[1];
+            userFull = (TLGen_UserFull) args[1];
             updateWidget();
             updateMenu();
         } else if (id == NotificationCenter.updateInterfaces) {
@@ -652,7 +651,7 @@ public class BotProfileWidgetActivity extends BaseFragment implements Notificati
         }
 
         void updateTexts() {
-            TLRPC.User bot = getMessagesController().getUser(userId);
+            TLGen_User bot = getMessagesController().getUser(userId);
             titlePaint.setColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
             subtitlePaint.setColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
             String name = bot == null ? "" : UserObject.getUserName(bot);

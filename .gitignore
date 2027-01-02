@@ -23,6 +23,13 @@ dist/
 __pycache__/
 *.pyc
 
+# Local working copies and temporary diagnostics
+work/
+*.log
+*.tmp
+*.bak
+*.swp
+
 .kotlin/
 wheels/
 

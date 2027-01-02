@@ -21,6 +21,7 @@ import org.telegram.messenger.Utilities
 import org.telegram.messenger.DispatchQueue
 import org.telegram.messenger.FileLoader
 import org.telegram.tgnet.ConnectionsManager
+import org.telegram.tgnet.TLMethod
 import org.telegram.tgnet.TLObject
 import org.telegram.ui.ActionBar.AlertDialog
 import org.telegram.ui.Components.BulletinFactory
@@ -448,6 +449,7 @@ object FGHookBridge {
 
     @JvmStatic
     fun sendRequest(request: TLObject, callback: PyObject?, account: Int): Int {
+        if (request !is TLMethod<*>) return 0
         val currentAccount = resolveAccount(account)
         return ConnectionsManager.getInstance(currentAccount).sendRequest(request) { response, error ->
             if (callback != null) {

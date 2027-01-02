@@ -17,8 +17,8 @@ import org.json.JSONObject;
 import org.telegram.messenger.web.BuildConfig;
 import org.telegram.messenger.web.R;
 import org.telegram.tgnet.ConnectionsManager;
-import org.telegram.tgnet.TL_smsjobs;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.Components.AlertsCreator;
@@ -102,7 +102,7 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
     }
 
     @Override
-    public boolean showUpdateAppPopup(Context context, TLRPC.TL_help_appUpdate update, int account) {
+    public boolean showUpdateAppPopup(Context context, TLGen_help_AppUpdate_appUpdate update, int account) {
         if (SharedConfig.APP_UPDATES_DISABLED) return true;
         try {
             (new UpdateAppAlertDialog(context, update, account)).show();
@@ -118,17 +118,9 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
     }
 
     @Override
-    public TLRPC.Update parseTLUpdate(int constructor) {
-        if (constructor == TL_smsjobs.TL_updateSmsJob.constructor) {
-            return new TL_smsjobs.TL_updateSmsJob();
-        }
-        return super.parseTLUpdate(constructor);
-    }
-
-    @Override
-    public void processUpdate(int currentAccount, TLRPC.Update update) {
-        if (update instanceof TL_smsjobs.TL_updateSmsJob) {
-            SMSJobController.getInstance(currentAccount).processJobUpdate(((TL_smsjobs.TL_updateSmsJob) update).job_id);
+    public void processUpdate(int currentAccount, TLGen_Update update) {
+        if (update instanceof TLGen_Update_updateSmsJob) {
+            SMSJobController.getInstance(currentAccount).processJobUpdate(((TLGen_Update_updateSmsJob) update).job_id);
         }
     }
 
@@ -169,11 +161,11 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
                                     .show();
                             return;
                         }
-                        ConnectionsManager.getInstance(UserConfig.selectedAccount).sendRequest(new TL_smsjobs.TL_smsjobs_join(), (res, err) -> AndroidUtilities.runOnUIThread(() -> {
+                        ConnectionsManager.getInstance(UserConfig.selectedAccount).sendRequest(new TLMethod_smsjobs_join(), (res, err) -> AndroidUtilities.runOnUIThread(() -> {
                             if (err != null) {
                                 BulletinFactory.showError(err);
-                            } else if (res instanceof TLRPC.TL_boolFalse) {
-                                BulletinFactory.global().createErrorBulletin(LocaleController.getString(R.string.UnknownError)).show();
+                            } else if (TLGen_Bool.boolFalse.is(res)) {
+                                BulletinFactory.global().createErrorBulletin(LocaleController.getString(org.telegram.messenger.R.string.UnknownError)).show();
                             } else {
                                 controller.setState(SMSJobController.STATE_JOINED);
                                 controller.loadStatus(true);
@@ -291,10 +283,10 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
     @Override
     public boolean showUpdaterPreview(BaseFragment fragment) {
         try {
-            final TLRPC.TL_help_appUpdate demo = new TLRPC.TL_help_appUpdate();
+            final TLGen_help_AppUpdate_appUpdate demo = new TLGen_help_AppUpdate_appUpdate();
             demo.version = FGResourcesHelper.getFinegramVersion();
-            demo.build_flavor = FGResourcesHelper.getBuildType();
-            demo.release_date = FGResourcesHelper.getBuildDate();
+            com.th3nekit.finegram.core.updater.UpdateHelper.setBuildFlavor(demo, FGResourcesHelper.getBuildType());
+            com.th3nekit.finegram.core.updater.UpdateHelper.setReleaseDate(demo, FGResourcesHelper.getBuildDate());
             demo.entities = new java.util.ArrayList<>();
             fragment.presentFragment(new FGUpdateScreen(demo, true));
         } catch (Exception e) {
@@ -304,7 +296,7 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
     }
 
     @Override
-    public boolean showUpdaterBottomSheet(BaseFragment fragment, boolean available, TLRPC.TL_help_appUpdate update) {
+    public boolean showUpdaterBottomSheet(BaseFragment fragment, boolean available, TLGen_help_AppUpdate_appUpdate update) {
         if (SharedConfig.APP_UPDATES_DISABLED) return false;
         try {
             fragment.presentFragment(new FGUpdateScreen(available ? update : null));

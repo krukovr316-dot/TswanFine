@@ -41,6 +41,7 @@ import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.R;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ChatActivity;
@@ -340,7 +341,7 @@ public class TswanHiddenChatsActivity extends BaseFragment {
                 if (DialogObject.isEncryptedDialog(dialogId)) {
                     final TLRPC.EncryptedChat enc = storage.getEncryptedChat(DialogObject.getEncryptedChatId(dialogId));
                     if (enc != null) {
-                        final TLRPC.User peerUser = storage.getUser(enc.user_id);
+                        final TLGen_User peerUser = storage.getUser(enc.user_id);
                         AndroidUtilities.runOnUIThread(() -> {
                             mc.putEncryptedChat(enc, true);
                             if (peerUser != null) {
@@ -352,7 +353,7 @@ public class TswanHiddenChatsActivity extends BaseFragment {
                         });
                     }
                 } else if (DialogObject.isUserDialog(dialogId)) {
-                    final TLRPC.User user = storage.getUser(dialogId);
+                    final TLGen_User user = storage.getUser(dialogId);
                     if (user != null) {
                         AndroidUtilities.runOnUIThread(() -> {
                             mc.putUser(user, true);
@@ -362,7 +363,7 @@ public class TswanHiddenChatsActivity extends BaseFragment {
                         });
                     }
                 } else if (DialogObject.isChatDialog(dialogId)) {
-                    final TLRPC.Chat chat = storage.getChat(-dialogId);
+                    final TLGen_Chat chat = storage.getChat(-dialogId);
                     if (chat != null) {
                         AndroidUtilities.runOnUIThread(() -> {
                             mc.putChat(chat, true);
@@ -451,14 +452,14 @@ public class TswanHiddenChatsActivity extends BaseFragment {
                 badgeColor = 0xFF10B981;
                 final TLRPC.EncryptedChat encChat = mc.getEncryptedChat(DialogObject.getEncryptedChatId(dialogId));
                 if (encChat != null) {
-                    final TLRPC.User user = mc.getUser(encChat.user_id);
+                    final TLGen_User user = mc.getUser(encChat.user_id);
                     if (user != null) {
                         entity = user;
                         title = ContactsController.formatName(user.first_name, user.last_name);
                     }
                 }
             } else if (DialogObject.isUserDialog(dialogId)) {
-                final TLRPC.User user = mc.getUser(dialogId);
+                final TLGen_User user = mc.getUser(dialogId);
                 if (user != null) {
                     entity = user;
                     title = ContactsController.formatName(user.first_name, user.last_name);
@@ -474,7 +475,7 @@ public class TswanHiddenChatsActivity extends BaseFragment {
                     badgeColor = palette.getAccent();
                 }
             } else {
-                final TLRPC.Chat chat = mc.getChat(-dialogId);
+                final TLGen_Chat chat = mc.getChat(-dialogId);
                 if (chat != null) {
                     entity = chat;
                     title = chat.title;
@@ -499,11 +500,11 @@ public class TswanHiddenChatsActivity extends BaseFragment {
             }
 
             final AvatarDrawable avatarDrawable = new AvatarDrawable();
-            if (entity instanceof TLRPC.User) {
-                avatarDrawable.setInfo((TLRPC.User) entity);
+            if (entity instanceof TLGen_User) {
+                avatarDrawable.setInfo((TLGen_User) entity);
                 holder.avatarView.setForUserOrChat(entity, avatarDrawable);
-            } else if (entity instanceof TLRPC.Chat) {
-                avatarDrawable.setInfo((TLRPC.Chat) entity);
+            } else if (entity instanceof TLGen_Chat) {
+                avatarDrawable.setInfo((TLGen_Chat) entity);
                 holder.avatarView.setForUserOrChat(entity, avatarDrawable);
             } else {
                 avatarDrawable.setInfo(dialogId, title, null);

@@ -41,8 +41,7 @@ import androidx.media3.extractor.mp4.Mp4Extractor;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.FileLog;
-import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_phone;
+import org.telegram.tlgen.*;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -52,8 +51,8 @@ import java.util.Arrays;
 public final class RtmpStreamPlayer implements BroadcastController.Host {
 
     public interface Listener {
-
-        void onStreamChannels(ArrayList<TL_phone.TL_groupCallStreamChannel> channels);
+        /** Every getGroupCallStreamChannels answer, on the player's thread. */
+        void onStreamChannels(ArrayList<TLGen_GroupCallStreamChannel> channels);
 
 
         void onRejoinRequested();
@@ -101,8 +100,11 @@ public final class RtmpStreamPlayer implements BroadcastController.Host {
     private long unwatchedSinceMs = -1;
     private long videoToggledAtMs = -1;
 
-
-    public RtmpStreamPlayer(int currentAccount, TLRPC.InputGroupCall inputCall, int datacenterId, boolean callAudio, Listener listener) {
+    /**
+     * @param callAudio true inside a call (voice-communication audio, routed with
+     *                  the call), false for a standalone viewer (media audio).
+     */
+    public RtmpStreamPlayer(int currentAccount, TLGen_InputGroupCall inputCall, int datacenterId, boolean callAudio, Listener listener) {
         this.callAudio = callAudio;
         this.listener = listener;
         thread = new HandlerThread("RtmpStreamPlayer");

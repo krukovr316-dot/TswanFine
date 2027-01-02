@@ -52,7 +52,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.UserConfig;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -930,7 +930,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
     }
 
     private LinearLayout createProfileCardView(Context context, int profileColor, int secondColor, String colorLabel, boolean clickableRow, Runnable[] updaterOut) {
-        final TLRPC.User user = UserConfig.getInstance(currentAccount).getCurrentUser();
+        final TLGen_User user = UserConfig.getInstance(currentAccount).getCurrentUser();
         final MessagesController.PeerColor resolved = profileColor != 0
                 ? MessagesController.PeerColor.fromTswanColor(profileColor, secondColor) : null;
         final int c1 = resolved != null ? resolved.getColor1(palette.getHubDark()) : ColorUtils.blendARGB(palette.getHubCardBg(), palette.getAccent(), 0.25f);
@@ -1261,7 +1261,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
     // ==================== TAB 2: ARCHIVE ("АРХИВ") ====================
 
     private void buildArchiveTab(Context context) {
-        final ArrayList<TLRPC.Dialog> archived = MessagesController.getInstance(currentAccount).getDialogs(1);
+        final ArrayList<TLGen_Dialog> archived = MessagesController.getInstance(currentAccount).getDialogs(1);
         final int count = archived != null ? archived.size() : 0;
 
         LinearLayout hero = createCard(context, true);
@@ -1323,7 +1323,7 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
             addSectionHeader(context, "НЕДАВНИЕ В АРХИВЕ");
             int limit = Math.min(8, archived.size());
             for (int i = 0; i < limit; i++) {
-                final TLRPC.Dialog d = archived.get(i);
+                final TLGen_Dialog d = archived.get(i);
                 LinearLayout row = createActionRowCard(context, R.drawable.msg_archive,
                         resolveDialogName(d.id),
                         d.unread_count > 0 ? ("Непрочитано: " + d.unread_count) : "Открыть чат",
@@ -1926,10 +1926,10 @@ public class TswanFineSettingsHubActivity extends BaseFragment {
     private String resolveDialogName(long dialogId) {
         try {
             if (dialogId > 0) {
-                TLRPC.User u = MessagesController.getInstance(currentAccount).getUser(dialogId);
+                TLGen_User u = MessagesController.getInstance(currentAccount).getUser(dialogId);
                 if (u != null) return UserObject.getUserName(u);
             } else if (dialogId < 0) {
-                TLRPC.Chat c = MessagesController.getInstance(currentAccount).getChat(-dialogId);
+                TLGen_Chat c = MessagesController.getInstance(currentAccount).getChat(-dialogId);
                 if (c != null && !TextUtils.isEmpty(c.title)) return c.title;
             }
         } catch (Throwable ignored) {

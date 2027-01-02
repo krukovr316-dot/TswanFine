@@ -13,6 +13,7 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -402,7 +403,7 @@ public final class TswanHiddenChatsManager {
     }
 
     @NonNull
-    public static ArrayList<TLRPC.Dialog> filterVisibleDialogs(int account, @Nullable ArrayList<TLRPC.Dialog> source) {
+    public static ArrayList<TLGen_Dialog> filterVisibleDialogs(int account, @Nullable ArrayList<TLGen_Dialog> source) {
         if (source == null) {
             return new ArrayList<>();
         }
@@ -414,10 +415,10 @@ public final class TswanHiddenChatsManager {
         if (hidden.isEmpty()) {
             return source;
         }
-        ArrayList<TLRPC.Dialog> visible = null;
+        ArrayList<TLGen_Dialog> visible = null;
         final int size = source.size();
         for (int i = 0; i < size; i++) {
-            final TLRPC.Dialog dialog = source.get(i);
+            final TLGen_Dialog dialog = source.get(i);
             if (dialog != null && hidden.contains(dialog.id)) {
                 if (visible == null) {
                     visible = new ArrayList<>(size - 1);
@@ -441,24 +442,24 @@ public final class TswanHiddenChatsManager {
         if (hidden.isEmpty()) {
             return false;
         }
-        if (obj instanceof TLRPC.Dialog) {
-            return hidden.contains(((TLRPC.Dialog) obj).id);
+        if (obj instanceof TLGen_Dialog) {
+            return hidden.contains(((TLGen_Dialog) obj).id);
         }
-        if (obj instanceof TLRPC.User) {
-            return hidden.contains(((TLRPC.User) obj).id);
+        if (obj instanceof TLGen_User) {
+            return hidden.contains(((TLGen_User) obj).id);
         }
-        if (obj instanceof TLRPC.Chat) {
-            return hidden.contains(-((TLRPC.Chat) obj).id);
+        if (obj instanceof TLGen_Chat) {
+            return hidden.contains(-((TLGen_Chat) obj).id);
         }
         if (obj instanceof TLRPC.EncryptedChat) {
             return hidden.contains(DialogObject.makeEncryptedDialogId(((TLRPC.EncryptedChat) obj).id));
         }
-        if (obj instanceof TLRPC.Peer) {
-            final long did = DialogObject.getPeerDialogId((TLRPC.Peer) obj);
+        if (obj instanceof TLGen_Peer) {
+            final long did = DialogObject.getPeerDialogId((TLGen_Peer) obj);
             return did != 0L && hidden.contains(did);
         }
-        if (obj instanceof TLRPC.TL_topPeer) {
-            final TLRPC.Peer peer = ((TLRPC.TL_topPeer) obj).peer;
+        if (obj instanceof TLGen_TopPeer) {
+            final TLGen_Peer peer = ((TLGen_TopPeer) obj).peer;
             if (peer != null) {
                 final long did = DialogObject.getPeerDialogId(peer);
                 return did != 0L && hidden.contains(did);
@@ -468,7 +469,7 @@ public final class TswanHiddenChatsManager {
     }
 
     @NonNull
-    public static ArrayList<TLRPC.TL_topPeer> visibleHints(int account, @Nullable ArrayList<TLRPC.TL_topPeer> hints) {
+    public static ArrayList<TLGen_TopPeer> visibleHints(int account, @Nullable ArrayList<TLGen_TopPeer> hints) {
         if (hints == null) {
             return new ArrayList<>();
         }
@@ -480,10 +481,10 @@ public final class TswanHiddenChatsManager {
         if (hidden.isEmpty()) {
             return hints;
         }
-        ArrayList<TLRPC.TL_topPeer> visible = null;
+        ArrayList<TLGen_TopPeer> visible = null;
         final int size = hints.size();
         for (int i = 0; i < size; i++) {
-            final TLRPC.TL_topPeer hint = hints.get(i);
+            final TLGen_TopPeer hint = hints.get(i);
             final long did = (hint != null && hint.peer != null) ? DialogObject.getPeerDialogId(hint.peer) : 0L;
             if (did != 0L && hidden.contains(did)) {
                 if (visible == null) {

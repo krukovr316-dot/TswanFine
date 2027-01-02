@@ -61,7 +61,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserObject;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarMenu;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
@@ -451,7 +451,7 @@ public class BackupFileImportActivity extends BaseFragment {
                     HashMap<Object, Object> selectedPhotos = new HashMap<>();
                     ArrayList<Object> selectedPhotosOrder = new ArrayList<>();
 
-                    PhotoPickerActivity fragment = new PhotoPickerActivity(0, MediaController.allMediaAlbumEntry, selectedPhotos, selectedPhotosOrder, 0, chatActivity != null, chatActivity, false);
+                    PhotoPickerActivity fragment = new PhotoPickerActivity(0, null, selectedPhotos, selectedPhotosOrder, 0, chatActivity != null, chatActivity, false);
                     fragment.setDocumentsPicker(true);
                     fragment.setDelegate(new PhotoPickerActivity.PhotoPickerActivityDelegate() {
                         @Override
@@ -581,7 +581,7 @@ public class BackupFileImportActivity extends BaseFragment {
             if (chatActivity == null) {
                 return false;
             }
-            TLRPC.User user = chatActivity.getCurrentUser();
+            TLGen_User user = chatActivity.getCurrentUser();
             if (chatActivity.getCurrentEncryptedChat() != null) {
                 return false;
             }

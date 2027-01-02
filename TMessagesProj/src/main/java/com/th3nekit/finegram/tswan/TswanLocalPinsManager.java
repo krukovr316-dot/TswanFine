@@ -7,7 +7,7 @@ import android.text.TextUtils;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.UserConfig;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -250,14 +250,14 @@ public final class TswanLocalPinsManager {
         }
     }
 
-    public static boolean isEffectivelyPinned(int account, int folderId, TLRPC.Dialog dialog) {
+    public static boolean isEffectivelyPinned(int account, int folderId, TLGen_Dialog dialog) {
         if (dialog == null) {
             return false;
         }
         return dialog.pinned || (isEnabled() && isLocallyPinned(account, folderId, dialog.id));
     }
 
-    public static boolean isLocallyPinnedOnly(int account, int folderId, TLRPC.Dialog dialog) {
+    public static boolean isLocallyPinnedOnly(int account, int folderId, TLGen_Dialog dialog) {
         if (dialog == null || dialog.pinned) {
             return false;
         }
